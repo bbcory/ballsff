@@ -25,10 +25,12 @@ css = """
 .weave { position:absolute; inset:0; background:repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 3px, transparent 3px 9px), repeating-linear-gradient(-45deg, rgba(0,0,0,.04) 0 3px, transparent 3px 9px); }
 .m { font-family:"Marker", cursive; }
 #ttl { position:absolute; left:96px; top:248px; width:780px; font-size:72px; line-height:1.08; color:#fff; text-shadow:0 6px 0 rgba(0,0,0,.25); transform:rotate(-2deg); }
-.card { position:absolute; left:128px; top:500px; width:420px; height:588px; border-radius:30px; background:#fff; padding:16px; box-shadow:0 26px 40px rgba(0,0,0,.38); visibility:hidden; }
-.card .in { position:relative; width:388px; height:556px; border-radius:18px; overflow:hidden; color:#fff; }
-.card .num { position:absolute; left:0; top:110px; width:388px; text-align:center; font-family:"League Gothic", sans-serif; font-size:170px; line-height:1; color:rgba(255,255,255,.93); text-shadow:10px 10px 0 rgba(0,0,0,.25); }
-.card .band { position:absolute; left:0; bottom:0; width:388px; height:184px; background:#fff; color:#141518; }
+.card { position:absolute; left:170px; top:500px; width:600px; height:588px; border-radius:30px; background:#fff; padding:16px; box-shadow:0 26px 40px rgba(0,0,0,.38); visibility:hidden; }
+.card .in { position:relative; width:568px; height:556px; border-radius:18px; overflow:hidden; color:#fff; }
+.card .num { position:absolute; left:0; top:24px; width:568px; text-align:center; font-family:"League Gothic", sans-serif; font-size:300px; line-height:1; color:rgba(255,255,255,.93); text-shadow:10px 10px 0 rgba(0,0,0,.25); }
+.card .pg { position:absolute; left:0; top:318px; width:568px; text-align:center; font-size:46px; }
+.card .was { position:absolute; left:0; top:24px; }
+.card .band { position:absolute; left:0; bottom:0; width:568px; height:174px; background:#fff; color:#141518; }
 .card .f { position:absolute; left:20px; top:10px; font-size:32px; font-weight:800; white-space:nowrap; }
 .card .l { position:absolute; left:20px; top:50px; font-family:"League Gothic", sans-serif; line-height:1; white-space:nowrap; text-transform:uppercase; }
 .card .tm { position:absolute; left:20px; bottom:8px; font-size:24px; font-weight:800; letter-spacing:.1em; color:#666; }
@@ -40,8 +42,9 @@ css = """
 .msg .b { display:inline-block; max-width:720px; background:#fff; color:#141518; border-radius:34px 34px 34px 8px; padding:18px 30px; font-size:66px; font-weight:700; line-height:1.18; box-shadow:0 10px 22px rgba(0,0,0,.28); }
 .me { position:absolute; left:96px; width:760px; top:1370px; text-align:right; visibility:hidden; }
 .me span { display:inline-block; background:#1677ff; color:#fff; border-radius:34px 34px 8px 34px; padding:18px 30px; font-size:66px; font-weight:800; box-shadow:0 10px 22px rgba(0,0,0,.28); }
-.chip { position:absolute; top:1510px; width:84px; height:118px; border-radius:12px; border:5px solid #fff; color:#fff; font-family:"League Gothic", sans-serif; font-size:62px; line-height:106px; text-align:center; box-shadow:0 8px 14px rgba(0,0,0,.35); visibility:hidden; }
+.chip { position:absolute; top:1510px; width:96px; height:96px; border-radius:12px; border:5px solid #fff; color:#fff; font-family:"League Gothic", sans-serif; font-size:52px; line-height:86px; text-align:center; box-shadow:0 8px 14px rgba(0,0,0,.35); visibility:hidden; }
 #ruin { position:absolute; left:100px; top:416px; font-size:46px; color:#ffe25a; white-space:nowrap; transform:rotate(-2deg); text-shadow:0 5px 0 rgba(0,0,0,.28); }
+#drop { position:absolute; left:250px; top:920px; padding:6px 34px; border:10px solid #b3121d; border-radius:20px; background:#fff; color:#b3121d; font-family:"League Gothic", sans-serif; font-size:130px; line-height:1.1; white-space:nowrap; visibility:hidden; z-index:5; }
 #redwash { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 45%, rgba(170,20,30,.2), rgba(120,5,15,.86)); opacity:0; }
 #no .b { font-size:110px; background:#ffe25a; }
 #end { position:absolute; left:0; top:0; visibility:hidden; }
@@ -54,7 +57,7 @@ css = """
 .line.bad .p { color:#b3121d; }
 #big { position:absolute; left:96px; top:1240px; font-family:"League Gothic", sans-serif; font-size:170px; line-height:1; color:#ffe25a; white-space:nowrap; text-shadow:0 8px 0 rgba(0,0,0,.28); visibility:hidden; }
 #thr { position:absolute; white-space:nowrap; left:100px; top:1444px; font-size:30px; font-weight:800; color:#eafff3; visibility:hidden; }
-#closer { position:absolute; left:96px; top:1520px; font-size:52px; color:#fff; white-space:nowrap; visibility:hidden; transform:rotate(-2deg); }
+#closer { position:absolute; left:96px; top:1500px; font-size:84px; color:#fff; white-space:nowrap; visibility:hidden; transform:rotate(-2deg); }
 """
 
 cues, js, quiet = [], [], []
@@ -69,21 +72,18 @@ def fx(sel, frm, to, t, dur, ease="power3.out"):
 
 def card(i, p):
     ln = last_name(p["name"])
-    return (f'<div class="card" id="c{i}"><div class="in" style="background:{TEAM.get(p["team"], "#444")}"><div class="num">#{p["number"]}</div>'
-            f'<div class="band"><div class="f">{E(first(p["name"]))}</div><div class="l" style="font-size:{min(86, int(360 / len(ln) / 0.44))}px">{E(ln)}</div>'
+    return (f'<div class="card" id="c{i}"><div class="in" style="background:{TEAM.get(p["team"], "#444")}"><div class="num">{p["ppg"]:.1f}</div><div class="pg m">pts a game</div>'
+            f'<div class="band"><div class="f">{E(first(p["name"]))}</div><div class="l" style="font-size:{min(90, int(520 / len(ln) / 0.44))}px">{E(ln)}</div>'
             f'<div class="tm">{p["pos"]} · {p["team"]}</div></div></div></div>')
 
 body = ['<div class="felt"></div><div class="weave"></div><div id="redwash"></div><div id="play">',
-        f'<div id="ttl" class="m" data-layout-allow-occlusion>{E(ep["title"])}</div><div id="ag" class="m">pts a game</div><div id="ruin" class="m">{E(ep["ruin"])}</div>']
+        f'<div id="ttl" class="m" data-layout-allow-occlusion>{E(ep["title"])}</div><div id="ruin" class="m">{E(ep["ruin"])}</div>']
 for i, p in enumerate(chain):
     body.append(card(i, p))
-    body.append(f'<div class="ppg" id="n{i}" data-layout-allow-occlusion data-layout-allow-overlap>{p["ppg"]:.1f}</div>')
-    if i:
-        body.append(f'<div class="was" id="w{i}">was {chain[i - 1]["ppg"]:.1f}</div>')
-    body.append(f'<div class="chip" id="k{i}" style="left:{96 + i * 92}px;background:{TEAM.get(p["team"], "#444")};transform:rotate({[-5, 3, -2, 4, -4, 2, -3, 3, -2][i]}deg)">{p["number"]}</div>')
+    body.append(f'<div class="chip" id="k{i}" style="left:{96 + i * 104}px;background:{TEAM.get(p["team"], "#444")};transform:rotate({[-5, 3, -2, 4, -4, 2, -3, 3, -2][i]}deg)">{p["ppg"]:.1f}</div>')
 
 # Frame 0: the first card, its number, and the first offer already on the table.
-show("#c0", 0); show("#n0", 0); show("#k0", 0)
+show("#c0", 0); show("#k0", 0)
 js.append('tl.set("#c0", { rotation:-4 }, 0);')
 t = 0.0
 rots = [3, -3, 2, -2, 5, -3, 2, -2]
@@ -102,29 +102,27 @@ for i, s in enumerate(steps, 1):
     swap = reply + 0.4
     # The old card is flicked off the table; the new one drops onto it.
     fx(f"#c{i - 1}", "x:0, rotation:-2", "x:-780, rotation:-24", swap, 0.24, "power2.in")
-    hide(f"#c{i - 1}", swap + 0.25); hide(f"#n{i - 1}", swap + 0.1)
-    if i > 1:
-        hide(f"#w{i - 1}", swap + 0.1)
+    hide(f"#c{i - 1}", swap + 0.25)
     show(f"#c{i}", swap + 0.08)
     fx(f"#c{i}", f"x:520, y:-380, rotation:{rots[i - 1] * 7}", f"x:0, y:0, rotation:{rots[i - 1]}", swap + 0.08, 0.3)
     cues.append([swap, "swish", 1.0])
     cues.append([swap + 0.34, "card", 1.0])
     land = swap + 0.36
-    show(f"#n{i}", land); show(f"#w{i}", land); show(f"#k{i}", land)
-    fx(f"#n{i}", "scale:1.5, y:-20", "scale:1, y:0", land, 0.22, "power3.in" if not sag else "bounce.out")
+    show(f"#k{i}", land)
     fx(f"#k{i}", "y:-60, scale:1.4", "y:0, scale:1", land, 0.2)
     hide(f"#o{i}", swap + 0.5); hide(f"#y{i}", swap + 0.5)
     if sag:
         # The trap: the table goes red, the number is smaller than what he gave up, and everything stops.
-        js.append(f'tl.set("#n{i}", {{ color:"#ffd0d0" }}, {land:.3f});')
         js.append(f'tl.to("#redwash", {{ opacity:1, duration:0.18 }}, {land:.3f});')
         fx("#play", "x:-26", "x:0", land, 0.5, "elastic.out(1,0.2)")
         fx(f"#c{i}", f"rotation:{rots[i - 1]}, y:0", "rotation:11, y:38", land + 0.5, 0.9, "bounce.out")
         cues.append([land, "impact", 0.9]); cues.append([land + 0.5, "low", 1.0])
         body.append(f'<div class="msg" id="sag"><div class="b">{E(s["sag"])}</div></div>')
+        body.append(f'<div id="drop" data-layout-allow-overlap data-layout-allow-occlusion>{chain[i - 1]["ppg"]:.1f} → {s["get"]["ppg"]:.1f}</div>')
+        show("#drop", land + 0.25); fx("#drop", "scale:2.2, rotation:-16", "scale:1, rotation:-8", land + 0.25, 0.22, "power4.in"); hide("#drop", land + 2.0)
         show("#sag", land + 0.7)
-        quiet.append([land, land + 1.9])
-        t = land + 2.0
+        quiet.append([land, land + 2.1])
+        t = land + 2.2
         hide("#sag", t)
         js.append(f'tl.to("#redwash", {{ opacity:0, duration:0.25 }}, {t:.3f});')
     else:
@@ -152,7 +150,7 @@ H = min(104, int(820 / len(chain)))
 for i, p in enumerate(chain):
     c = TEAM.get(p["team"], "#444")
     bad = i > 0 and p["ppg"] < chain[i - 1]["ppg"]
-    end.append(f'<div class="line{" bad" if bad else ""}" id="e{i}" style="top:{420 + i * H}px;transform:rotate({[-.6, .5, -.4, .7, -.5, .4, -.6, .5, -.3][i]}deg)"><div class="d" style="background:{c}">{p["number"]}</div><div class="n">{E(p["name"])}</div><div class="p">{p["ppg"]:.1f}</div></div>')
+    end.append(f'<div class="line{" bad" if bad else ""}" id="e{i}" style="top:{420 + i * H}px;transform:rotate({[-.6, .5, -.4, .7, -.5, .4, -.6, .5, -.3][i]}deg)"><div class="d" style="background:{c}">{p["pos"]}</div><div class="n">{E(p["name"])}</div><div class="p">{p["ppg"]:.1f}</div></div>')
 end.append(f'<div id="big">{S["ppg"]:.1f} → {chain[-1]["ppg"]:.1f}</div><div id="thr">{E(ep["through"])} · {len(steps)} trades</div><div id="closer" class="m">{E(ep["closer"])}</div></div>')
 body.append("".join(end))
 gone("#play", t); show("#end", t)

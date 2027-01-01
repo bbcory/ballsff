@@ -21,7 +21,8 @@
      "name": "Saquon Barkley",
      "pos": "RB",
      "team": "PHI",
-     "pts": 110.4
+     "pts": 110.4,
+     "games": 12
     },
     {
      "name": "Ja'Marr Chase",
@@ -48,7 +49,8 @@
      "name": "A.J. Brown",
      "pos": "WR",
      "team": "NE",
-     "pts": 23.8
+     "pts": 23.8,
+     "games": 4
     },
     {
      "name": "Derrick Henry",
@@ -67,7 +69,8 @@
     "name": "Lamar Jackson",
     "pos": "QB",
     "team": "BAL",
-    "pts": 79.1
+    "pts": 79.1,
+    "games": 5
    },
    "options": [
     {
@@ -149,5 +152,5 @@
  "end_miss": "could've had",
  "closer": "what would you have scored?",
  "mine_label": "my team",
- "best_label": "what was there"
+ "best_label": "best picks"
 }

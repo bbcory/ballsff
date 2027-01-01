@@ -46,19 +46,19 @@ css = """
 #auto .a { position:absolute; left:30px; top:12px; font-size:30px; color:#ff5a63; }
 #auto .n { position:absolute; left:30px; top:52px; font-family:"League Gothic", sans-serif; font-size:116px; line-height:1; text-transform:uppercase; white-space:nowrap; }
 #team { position:absolute; left:110px; top:1478px; }
-#team .h { font-size:34px; white-space:nowrap; }
+#team .h { font-size:46px; white-space:nowrap; }
 .mini { position:absolute; width:336px; height:76px; border:4px solid #15161a; border-radius:10px; font-family:"League Gothic", sans-serif; font-size:52px; line-height:68px; padding-left:16px; white-space:nowrap; overflow:hidden; text-transform:uppercase; visibility:hidden; }
 #end { position:absolute; left:0; top:0; visibility:hidden; }
 #eh { position:absolute; left:110px; top:266px; white-space:nowrap; font-size:42px; line-height:1.05; transform:rotate(-2deg); }
-#ew { position:absolute; white-space:nowrap; left:114px; top:350px; font-size:30px; font-weight:800; color:#555a66; }
+#ew { position:absolute; white-space:nowrap; left:114px; top:334px; font-size:38px; font-weight:800; color:#555a66; }
 .row { position:absolute; left:100px; width:780px; height:158px; border:4px solid #15161a; border-radius:12px; box-shadow:7px 8px 0 rgba(0,0,0,.18); }
 .row .n { position:absolute; left:24px; top:8px; font-family:"League Gothic", sans-serif; font-size:80px; line-height:1; text-transform:uppercase; white-space:nowrap; }
-.row .p { position:absolute; right:24px; top:8px; font-family:"League Gothic", sans-serif; font-size:100px; line-height:1; line-height:1; visibility:hidden; }
-.alt { position:absolute; left:124px; font-size:46px; font-weight:800; white-space:nowrap; visibility:hidden; color:#15161a; }
+.row .p { position:absolute; right:24px; top:6px; font-family:"League Gothic", sans-serif; font-size:86px; line-height:1; line-height:1; visibility:hidden; }
+.alt { position:absolute; left:124px; font-size:44px; font-weight:800; white-space:nowrap; visibility:hidden; color:#15161a; }
 .row .p.low { background:#b3121d; color:#fff; border-radius:12px; padding:0 14px; right:14px; }
 .tot { position:absolute; top:1208px; width:390px; visibility:hidden; }
 .tot .v { font-family:"League Gothic", sans-serif; font-size:180px; line-height:1; white-space:nowrap; }
-.tot .k { font-size:40px; white-space:nowrap; }
+.tot .k { font-size:52px; white-space:nowrap; }
 #closer { position:absolute; left:104px; top:1456px; font-size:58px; color:#c3272f; white-space:nowrap; visibility:hidden; transform:rotate(-2deg); }
 """
 
@@ -84,7 +84,7 @@ body.append('<div id="team"><div class="h m">my team</div>' + "".join(
 TOPS = [640, 884, 1128]
 # How long each round takes: the first pick is quick, the third runs the clock out, the fourth is a snap.
 GAP = [0.5, 0.3, 0.55, 0.24, 0.4]
-STAY = [0.8, 0.6, 1.6, 0.5, 0.75]
+STAY = [0.75, 0.55, 1.55, 0.45, 0.65]
 t = 0.0
 shown = None
 for k, r in enumerate(R):
@@ -153,7 +153,7 @@ Y = [382 + i * 164 for i in range(5)]
 for i, (p, b) in enumerate(zip(mine, best)):
     y, miss = Y[i], b["name"] != p["name"]
     end.append(f'<div class="row" id="rw{i}" style="top:{y}px;background:{COL[p["pos"]]}"><div class="n" style="font-size:{size(p["name"], 80, 440)}px">{E(p["name"])}</div><div class="p{" low" if p["pts"] < 120 else ""}" id="pt{i}">{f1(p["pts"])}</div></div>')
-    end.append(f'<div class="alt" id="al{i}" style="top:{y + 98}px" data-layout-allow-overlap data-layout-allow-occlusion>' + (f'{E(ep["end_miss"])} {E(b.get("short", b["name"].split()[-1]))} {f1(b["pts"])}' if miss else "right pick") + '</div>')
+    end.append(f'<div class="alt" id="al{i}" style="top:{y + 98}px" data-layout-allow-overlap data-layout-allow-occlusion>' + ((f'{p["games"]} games. ' if p.get("games") else '') + f'{E(b.get("short", b["name"].split()[-1]))} had {f1(b["pts"])}' if miss else "right pick") + '</div>')
 end.append(f'<div class="tot" id="sum" style="left:104px"><div class="v" style="color:#b3121d">{f1(total)}</div><div class="k m">{E(ep["mine_label"])}</div></div>'
            f'<div class="tot" id="could" style="left:500px"><div class="v" style="color:#0f7a43">{f1(could)}</div><div class="k m">{E(ep["best_label"])}</div></div>'
            f'<div id="closer" class="m">{E(ep["closer"])}</div></div>')
@@ -183,6 +183,6 @@ slap("#could", at + 0.65, 2, False)
 cues.append([at + 0.65, "stamp", 1.0])
 show("#closer", at + 1.2)
 cues.append([at + 1.2, "popup", 0.9])
-TOTAL = at + 2.9
+TOTAL = at + 2.3
 
 write(out, "draft_clock", css, "\n".join(body), "\n".join(js), TOTAL, {"events": cues, "quiet": quiet})

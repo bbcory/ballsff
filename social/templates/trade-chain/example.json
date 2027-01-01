@@ -77,7 +77,7 @@
    }
   },
   {
-   "from": "dev",
+   "from": "sam",
    "offer": "chase for jefferson? i'm a vikings fan",
    "say": "bro. YES",
    "hold": 0.9,
@@ -99,5 +99,5 @@
  },
  "end_head": "bench guy to Ja'Marr Chase",
  "closer": "veto or legit?",
- "ruin": "one of these ruins it"
+ "ruin": "one of these is a mistake"
 }
