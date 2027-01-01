@@ -68,7 +68,7 @@ export function build(input: BuildInput): BuildResult {
   const bestRows = best.map((r) => row(r, r.pts >= posHigh(r.p.pos) && ["QB", "RB", "WR", "TE"].includes(r.p.pos) ? `MOST BY A ${r.p.pos} THIS SEASON` : undefined));
   const line = beaters.length === 1 ? `${beaters[0]!.p.name.toUpperCase()} ALONE OUTSCORED IT` : `${beaters.length} PLAYERS OUTSCORED IT`;
   const data = {
-    episode: input.episode, week: W, eyebrow: eyebrow(`WEEK ${W}`, "PPR"), title_best: "PERFECT LINEUP", title_worst: "WORST LINEUP",
+    episode: input.episode, season: pool.season, week: W, eyebrow: eyebrow(`WEEK ${W}`, "PPR"), title_best: "PERFECT LINEUP", title_worst: "WORST LINEUP",
     best: { label: `Best possible Week ${W} lineup`, slots: bestRows, total: bTot },
     worst: { label: useProj ? "All projected starters at their spot" : "All starter-level by PPG coming in", slots: worst.map((r) => row(r)), total: wTot },
     beater: { line, players: beaters.map((x) => ({ name: x.p.name, team: x.p.team, pos: x.p.pos, ...num(x.p), pts: x.pts })), total: beatTot },

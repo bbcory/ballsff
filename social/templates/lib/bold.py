@@ -44,15 +44,46 @@ def sans(text, room, top):
     return int(min(top, room / max(wide, 0.1)))
 
 
-def typed(id_, text, y, size=44, cls="", clip=None):
-    """A line somebody typed on the video. Several lines: a list."""
-    rows = text if isinstance(text, list) else [text]
-    size = min(size, *(sans(r, W - 40, size) for r in rows))
+MAIN, READ, SOURCE = 100, 74, 46   # Cory, Jan 1 2027: the main line 96 px and up, anything to be read 72, a source line 44
+
+
+def wrap(text, size, room=W - 36):
+    """A line that doesn't fit becomes two. It never becomes smaller."""
+    out, line = [], ""
+    for w in text.split():
+        if line and sans(f"{line} {w}", room, size) < size:
+            out.append(line); line = w
+        else:
+            line = f"{line} {w}".strip()
+    return out + [line]
+
+
+def typed(id_, text, y, size=READ, cls="", clip=None, up=False):
+    """A line somebody typed on the video, wrapped to the width. up: y is where the last line ends, not where the first begins."""
+    if size < SOURCE:
+        sys.exit(f"bad template: words of {size} px, nothing goes under {SOURCE}")
+    said = text if isinstance(text, list) else [text]
+    floor = 96 if size >= 96 else 72 if size >= 72 else SOURCE
+    size = max(floor, min(sans(t, W - 36, size) for t in said))   # smaller down to the floor, and only then another line
+    rows = [r for t in said for r in wrap(t, size)]
+    top = y - round(len(rows) * size * 1.36) if up else y
     at = f' class="ty clip {cls}" data-start="{clip[0]:.3f}" data-duration="{clip[1]:.3f}"' if clip else f' class="ty {cls}"'
-    return f'<div id="{id_}"{at} style="top:{y}px; font-size:{size}px">' + "".join(f"<div><span>{E(r)}</span></div>" for r in rows) + "</div>"
+    return f'<div id="{id_}"{at} style="top:{top}px; font-size:{size}px">' + "".join(f"<div><span>{E(r)}</span></div>" for r in rows) + "</div>"
 
 
-JERSEY = '<path d="M62 8 L84 8 Q100 30 116 8 L138 8 L196 40 L174 88 L152 78 L152 192 L48 192 L48 78 L26 88 L4 40 Z"/>'
+NICKS = dict(ARI="cardinals", ATL="falcons", BAL="ravens", BUF="bills", CAR="panthers", CHI="bears", CIN="bengals", CLE="browns", DAL="cowboys", DEN="broncos", DET="lions", GB="packers", HOU="texans",
+             IND="colts", JAX="jaguars", KC="chiefs", LA="rams", LAC="chargers", LV="raiders", MIA="dolphins", MIN="vikings", NE="patriots", NO="saints", NYG="giants", NYJ="jets", PHI="eagles", PIT="steelers",
+             SEA="seahawks", SF="49ers", TB="bucs", TEN="titans", WAS="commanders")
+
+
+# What a big season is at each position, by the first number of his stat line (yards or catches).
+BAR = {"QB": 4200, "RB": 1300, "WR": 95, "TE": 75}
+
+
+def team_said(opp):
+    """'03 KC  ->  2003 chiefs"""
+    y, _, t = opp.lstrip("'").partition(" ")
+    return f"{'19' if int(y) > 50 else '20'}{y} {NICKS.get(t) or NICKS.get(OLD.get(t, ''), t)}"
 
 
 def paint(color, edge="#ffffff", shirt="right:-250px; bottom:-60px; width:1000px"):

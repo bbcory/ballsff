@@ -6,9 +6,9 @@ Five episode templates for 9:16 TikTok videos (1080x1920, 30 fps, H.264 + AAC). 
 | --- | --- | --- |
 | challenge-17-0 | Can a random roster go 17-0? | 40.8 s |
 | guess-the-player | Guess the Player | 26.0 s |
-| blind-rank | Blind Rank | 33.6 s |
+| blind-rank | Blind Rank | ~20 s |
 | fleece-or-fair | Fleece or Fair (trade verdict) | 19.3 s |
-| random-week-bracket | Random Week Bracket | 31.3 s |
+| random-week-bracket | Random Week Bracket | ~18 s |
 
 ### Batch 2 (Dec 16, 2026): ten more, picked from research on ~1,400 breakout fantasy/sports TikToks
 
@@ -19,7 +19,7 @@ Each has `build.py`, `audio.py`, `example.json` (real 2026 data) and `template.j
 | birthday-picks | Your birthday picks your RB1 (also month, phone digit, NBA) | yes | ~21 s |
 | stat-shock | Stat Shock | no | ~15 s |
 | sim-10000 | We Simmed It 10,000 Times | no | ~27 s |
-| perfect-lineup | Perfect Lineup / Worst Lineup / who beat it alone | no | ~27 s |
+| perfect-lineup | Perfect Lineup / Worst Lineup / who beat it alone | no | ~17 s |
 | stat-by-stat | Stat by Stat (blind or teammates) | no | ~22 s |
 | points-replay | Points Replay (a big game rebuilt play by play) | no | ~24-30 s |
 | would-you-rather | Would You Rather (redraft OR dynasty, never mixed) | yes | ~35 s |
@@ -89,3 +89,4 @@ Cory on the samples: "very AI made", "kinda boring", "the videos end randomly". 
 - **Outro** (`lib/outro.py`, last step of `render.sh`): every video ends on its own last picture, dark and soft, with the BB coin and one line about the app. Which line: `lib/outro/words.json`. Our own games say "Coming soon to" until the app's switch `gameOpen` is on. The words are finished pictures; after changing `words.json` draw them again with `node social/templates/lib/outro/make.mjs`.
 - **Bright look** (`lib/bold.py`): blind-rank, random-week-bracket, perfect-lineup and perfect-season. Each is a place of its own: a locker room, a football field from above, a diner table with the bill, football cards on a wooden table. Full and bright from the first picture, short lines the way a person types them, a real ending. Their episode data is unchanged. Lengths now 8 to 21 s (they were 29 to 42). Words stay between x 80 and 920 and y 190 and 1450.
 - Nothing on a black card any more in those four, and no closing "comment" card: the outro follows the ending directly.
+- **Sizes and pace** (Cory, Jan 1, 2027: too fast, words too small), on 1080 px: the main line 96 and up, anything to be read 72 and up, a source line 44 and up. `bold.typed` holds to it: a line gets smaller only down to its floor, then it wraps. Less, not quicker: a name with its number stands 1.5 to 2 s, a result at least 1.5 s. So the season shows four players large and the rest in one look, the bracket starts at the last four, blind rank keeps five. Very long names (Valdes-Scantling) and lineups of more than seven can still come out under 72: pick others.
