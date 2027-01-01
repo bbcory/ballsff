@@ -346,8 +346,10 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   /** It was not made at the start and is now: its people are waited for, so that it is whole when its way opens. */
   const behind = !!rest && unmade;
   opened = true;
-  if (elsewhere) unmade = true;
-  if (elsewhere) return hollow(night);
+  if (elsewhere && !town.asLive) {
+    unmade = true;
+    return hollow(night);
+  }
   /** Taken down: whoever was still to come is not made. */
   let dead = false;
   const trash: { dispose(): void }[] = [];
@@ -612,7 +614,22 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       stats["four"] = "failed";
     }
   };
-  if (q.get("four") !== "0") {
+  if (q.get("four") !== "0" && elsewhere) {
+    // (What they wear is said now, as before: said later, the people's shader would be made a second time.)
+    wardrobe.who = [...FULL, ...NEAR, ...MORE, ...walking3()].map((p) => (night ? p.night : p.day)).concat(KEEPER_WEARS);
+    let coming: Promise<void> | null = null;
+    const bring = () =>
+      (coming ??= eight(breathe)
+        .then(async () => {
+          if (dead) return;
+          // (Their shaders are asked for here, not at the first picture of them.)
+          if (!night) (softly(scene), takesSun(scene));
+          await shadersOf(r, picture?.target ?? null, scene, cam, scene);
+        })
+        .catch((e: unknown) => tell("the eight: " + String(e)))
+        .then(() => void (town.folk === bring && (town.folk = undefined))));
+    town.folk = bring;
+  } else if (q.get("four") !== "0") {
     const made = eight(rest ?? (waits ? breathe : undefined));
     // (Nobody appears beside him: the town opens once they are made. Only a download that hangs is not waited for: cover.ts.)
     await (town.on ? Promise.race([made, new Promise<void>((ok) => setTimeout(ok, behind ? COVER_MOST : Math.max(0, COVER_MOST - performance.now())))]) : made);
@@ -793,7 +810,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
     },
     walkers: (t) => [...rovers.filter((o) => ![...nowhere].some((id) => roverOf[id] === o)).map((o) => ({ name: "a walker", x: o.position.x, z: o.position.z, r: 1.3 })), ...place.walkers(t).map(([x, z]) => ({ name: "a walker", x, z, r: SOMEBODY }))],
     gone() {
-      dead = true;
+      [dead, town.folk] = [true, undefined];
       // (In one town the materials stay: room-ready.ts.)
       throwOut(trash, town.on, scene);
     },

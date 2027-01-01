@@ -263,12 +263,12 @@ let next: Stand | null = null;
 /** What waits before the Cage goes with its street (elsewhere-tale.ts). Up here: the walking, made further down, says how. */
 let letCage = () => {};
 /** Which one that is. (Coral Street is a street like the others, but stands by itself: corner.ts.) */
-let nextId: Id | "coral" | null = town.on && !town.elsewhere ? "coral" : null;
+let nextId: Id | "coral" | null = town.on && (!town.elsewhere || town.asLive) ? "coral" : null;
 let building: Id | "coral" | null = null;
 /** near=90: the next street only from so many feet on (to try letting go and building with two streets). */
 const NEAR_BY = num("near", 1e9);
 /** A start elsewhere, and Coral Street has not stood yet: it is asked for first. */
-let unbuilt = !!(town.on && town.elsewhere);
+let unbuilt = !!(town.on && town.elsewhere && !town.asLive);
 /** When a street last failed to be built: not tried again at once (town.ts waiter says so meanwhile, and he can turn around). */
 let failed = -Infinity;
 async function ready(id: Id | "coral" | null) {
@@ -288,7 +288,7 @@ async function ready(id: Id | "coral" | null) {
     const from = new Error().stack?.split("\n")[3]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "";
     pieces.push([from, Math.round(ms)]);
     if (q.has("pieces")) console.log("piece", pieces.length, id, from, Math.round(ms), "ms, at", Math.round(performance.now() - t));
-  }, undefined, undefined, undefined, undefined, undefined, undefined, () => !!town.hurry);
+  }, undefined, undefined, undefined, undefined, undefined, undefined, () => !!town.hurry, () => !!town.asLive);
   try {
     if (id === "coral") {
       await town.coral?.build(rest);
@@ -369,7 +369,7 @@ if (town.on) {
   };
 }
 // (A start elsewhere: Coral Street is put up as soon as he can walk. Not from Gym Street, which it doesn't meet.)
-if (town.on && town.elsewhere) town.behind = () => void (!now || now.id === "street" ? ready("coral") : undefined);
+if (town.on && town.elsewhere && !town.asLive) town.behind = () => void (!now || now.id === "street" ? ready("coral") : undefined);
 if (town.on)
   // (Nothing is built again: what stands goes through evening and morning by itself, day-parts.ts. Who is out there is of the hour it is built at, next time.)
   town.turned = async () => void (night = !!town.night);
@@ -539,7 +539,7 @@ if (LIVE) {
       [here, enter.style.display, sign.style.display] = [null, "none", "none"];
       town.cross("coral", me.x, bend || pushing ? pushed : null);
     };
-    town.there.coral = () => nextId === "coral" && !building;
+    town.there.coral = () => nextId === "coral" && !building && !town.folk;
     // (While he is in a room of Coral Street's, the part beside it is the second one: its shapes and pictures leave the graphics chip, and go back after.)
     let gone: typeof beside | null = null;
     if (town.on) {
@@ -688,7 +688,8 @@ if (LIVE) {
       if (town.on) {
         const at = now, free = (x: number, z: number) => map.free(x, z);
         if (at.id === "street") {
-          const open = town.there.coral?.() !== false, way = { axis: "z" as const, at: MEET.hoops.out, side: 1 as const };
+          // (No barrier where Coral Street stands and only its people are still coming.)
+          const open = town.there.coral?.() !== false || !!town.folk, way = { axis: "z" as const, at: MEET.hoops.out, side: 1 as const };
           gate("hoops-coral", at.scene, () => { const [from, to] = gateAcross(free, way); return { ...way, from, to }; }, open, night, dt, me, r);
           waits ||= !open && me.z > MEET.hoops.out - 14 && Math.cos(me.heading) > 0.3;
         } else ungate("hoops-coral");
