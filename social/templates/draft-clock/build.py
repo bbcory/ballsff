@@ -51,11 +51,11 @@ css = """
 #end { position:absolute; left:0; top:0; visibility:hidden; }
 #eh { position:absolute; left:110px; top:266px; white-space:nowrap; font-size:42px; line-height:1.05; transform:rotate(-2deg); }
 #ew { position:absolute; white-space:nowrap; left:114px; top:350px; font-size:30px; font-weight:800; color:#555a66; }
-.row { position:absolute; left:100px; width:780px; height:148px; border:4px solid #15161a; border-radius:12px; box-shadow:7px 8px 0 rgba(0,0,0,.18); }
+.row { position:absolute; left:100px; width:740px; height:148px; border:4px solid #15161a; border-radius:12px; box-shadow:7px 8px 0 rgba(0,0,0,.18); }
 .row .n { position:absolute; left:24px; top:8px; font-family:"League Gothic", sans-serif; font-size:76px; line-height:1; text-transform:uppercase; white-space:nowrap; }
-.row .p { position:absolute; right:24px; top:12px; font-family:"League Gothic", sans-serif; font-size:118px; line-height:1; visibility:hidden; }
+.row .p { position:absolute; right:24px; top:22px; font-family:"League Gothic", sans-serif; font-size:104px; line-height:1; visibility:hidden; }
 .alt { position:absolute; left:126px; font-size:38px; font-weight:800; white-space:nowrap; visibility:hidden; color:#15161a; }
-.bust { position:absolute; left:560px; width:150px; text-align:center; border:7px solid #b3121d; border-radius:12px; color:#b3121d; background:#fff; font-size:40px; line-height:64px; visibility:hidden; }
+.row .p.low { background:#b3121d; color:#fff; border-radius:12px; padding:0 14px; right:14px; }
 #sum { position:absolute; left:110px; top:1160px; font-family:"League Gothic", sans-serif; font-size:170px; line-height:1; visibility:hidden; white-space:nowrap; }
 #sumw { position:absolute; left:470px; top:1195px; font-size:48px; line-height:1.1; width:320px; visibility:hidden; }
 #could { position:absolute; left:110px; top:1338px; font-size:56px; white-space:nowrap; visibility:hidden; }
@@ -150,10 +150,8 @@ end = [f'<div id="end"><div id="eh" class="m" data-layout-allow-occlusion>{E(ep[
 Y = [388 + i * 156 for i in range(5)]
 for i, (p, b) in enumerate(zip(mine, best)):
     y, miss = Y[i], b["name"] != p["name"]
-    end.append(f'<div class="row" id="rw{i}" style="top:{y}px;background:{COL[p["pos"]]}"><div class="n" style="font-size:{size(p["name"], 76, 470)}px">{E(p["name"])}</div><div class="p" id="pt{i}">{f1(p["pts"])}</div></div>')
-    end.append(f'<div class="alt" id="al{i}" style="top:{y + 92}px" data-layout-allow-overlap data-layout-allow-occlusion>' + (f'{E(ep["end_miss"])} {E(b["name"])} {f1(b["pts"])}' if miss else "right pick") + '</div>')
-    if p["pts"] < 120:
-        end.append(f'<div class="bust m" id="bu{i}" style="top:{y + 18}px" data-layout-allow-overlap data-layout-allow-occlusion>bust</div>')
+    end.append(f'<div class="row" id="rw{i}" style="top:{y}px;background:{COL[p["pos"]]}"><div class="n" style="font-size:{size(p["name"], 76, 440)}px">{E(p["name"])}</div><div class="p{" low" if p["pts"] < 120 else ""}" id="pt{i}">{f1(p["pts"])}</div></div>')
+    end.append(f'<div class="alt" id="al{i}" style="top:{y + 92}px" data-layout-allow-overlap data-layout-allow-occlusion>' + (f'{E(ep["end_miss"])} {E(b.get("short", b["name"].split()[-1]))} {f1(b["pts"])}' if miss else "right pick") + '</div>')
 end.append(f'<div id="sum">{f1(total)}</div><div id="sumw" class="m">points. ouch</div>'
            f'<div id="could" class="m">could have had {f1(could)}</div><div id="closer" class="m">{E(ep["closer"])}</div></div>')
 body.append("".join(end))
@@ -172,7 +170,6 @@ for i, wait in enumerate([0.65, 0.95, 0.6, 0.5, 0.65]):
     low = mine[i]["pts"] < 120
     cues.append([at, "buzz" if mine[i]["pts"] < 40 else "low" if low else "ding", 0.9])
     if low:
-        slap(f"#bu{i}", at + 0.22, [-9, 7, -6, 8, -7][i])
         js.append(f'tl.fromTo("#rw{i}", {{ x:-26 }}, {{ x:0, duration:0.45, ease:"elastic.out(1,0.2)", immediateRender:false }}, {at:.3f});')
     at += wait
 at += 0.1
