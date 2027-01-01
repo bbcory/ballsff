@@ -29,9 +29,9 @@ css = """
   linear-gradient(#0000 0 118px, rgba(38,90,160,.13) 118px 121px) 0 0/100% 121px, linear-gradient(90deg, #0000 0 178px, rgba(38,90,160,.09) 178px 181px) 0 0/181px 100%, #f7f4ea; }
 .rail { position:absolute; left:0; width:1080px; height:96px; background:linear-gradient(#c9a06a,#a9794a); box-shadow:0 8px 24px rgba(0,0,0,.25); }
 .m { font-family:"Marker", "Comic Sans MS", cursive; }
-#t1 { position:absolute; left:110px; top:264px; font-size:58px; line-height:1.05; white-space:nowrap; transform:rotate(-2deg); }
-#t2 { position:absolute; left:114px; top:356px; font-size:34px; color:#c3272f; transform:rotate(-2deg); white-space:nowrap; }
-.say { position:absolute; left:110px; top:452px; width:490px; font-size:44px; line-height:1.08; visibility:hidden; }
+#t1 { position:absolute; left:106px; top:250px; font-size:72px; line-height:1.05; white-space:nowrap; transform:rotate(-2deg); }
+#t2 { position:absolute; left:112px; top:350px; font-size:44px; color:#c3272f; transform:rotate(-2deg); white-space:nowrap; }
+.say { position:absolute; left:110px; top:446px; width:490px; font-size:52px; line-height:1.08; visibility:hidden; }
 #timer { position:absolute; left:626px; top:428px; width:206px; height:206px; border-radius:50%; background:#e2333c; border:12px solid #8f1219; box-shadow:0 14px 0 rgba(0,0,0,.18); }
 #timer::before { content:""; position:absolute; left:73px; top:-42px; width:36px; height:34px; border-radius:10px 10px 0 0; background:#8f1219; }
 .dig { position:absolute; left:0; top:12px; width:182px; text-align:center; font-family:"League Gothic", sans-serif; font-size:170px; line-height:1; color:#fff; visibility:hidden; }
@@ -51,14 +51,14 @@ css = """
 #end { position:absolute; left:0; top:0; visibility:hidden; }
 #eh { position:absolute; left:110px; top:266px; white-space:nowrap; font-size:42px; line-height:1.05; transform:rotate(-2deg); }
 #ew { position:absolute; white-space:nowrap; left:114px; top:350px; font-size:30px; font-weight:800; color:#555a66; }
-.row { position:absolute; left:110px; width:700px; height:106px; border:4px solid #15161a; border-radius:12px; box-shadow:7px 8px 0 rgba(0,0,0,.18); }
-.row .n { position:absolute; left:22px; top:16px; font-family:"League Gothic", sans-serif; font-size:72px; line-height:1; text-transform:uppercase; white-space:nowrap; }
-.row .p { position:absolute; right:22px; top:8px; font-family:"League Gothic", sans-serif; font-size:92px; line-height:1; visibility:hidden; }
-.alt { position:absolute; left:138px; font-size:31px; font-weight:800; white-space:nowrap; visibility:hidden; color:#0d7a36; }
-#sum { position:absolute; left:110px; top:1076px; font-family:"League Gothic", sans-serif; font-size:190px; line-height:1; visibility:hidden; white-space:nowrap; }
-#sumw { position:absolute; left:500px; top:1120px; font-size:40px; line-height:1.1; width:320px; visibility:hidden; }
-#could { position:absolute; left:110px; top:1292px; font-size:46px; white-space:nowrap; visibility:hidden; }
-#closer { position:absolute; left:110px; top:1370px; font-size:52px; color:#c3272f; white-space:nowrap; visibility:hidden; transform:rotate(-2deg); }
+.row { position:absolute; left:110px; width:700px; height:126px; border:4px solid #15161a; border-radius:12px; box-shadow:7px 8px 0 rgba(0,0,0,.18); }
+.row .n { position:absolute; left:22px; top:10px; font-family:"League Gothic", sans-serif; font-size:72px; line-height:1; text-transform:uppercase; white-space:nowrap; }
+.row .p { position:absolute; right:22px; top:18px; font-family:"League Gothic", sans-serif; font-size:92px; line-height:1; visibility:hidden; }
+.alt { position:absolute; left:136px; font-size:30px; font-weight:800; white-space:nowrap; visibility:hidden; color:#15161a; }
+#sum { position:absolute; left:110px; top:1096px; font-family:"League Gothic", sans-serif; font-size:190px; line-height:1; visibility:hidden; white-space:nowrap; }
+#sumw { position:absolute; left:500px; top:1140px; font-size:40px; line-height:1.1; width:320px; visibility:hidden; }
+#could { position:absolute; left:110px; top:1304px; font-size:56px; white-space:nowrap; visibility:hidden; }
+#closer { position:absolute; left:110px; top:1390px; font-size:52px; color:#c3272f; white-space:nowrap; visibility:hidden; transform:rotate(-2deg); }
 """
 
 cues, js = [], []
@@ -147,10 +147,10 @@ body.append("</div>")
 # The end: what those five really scored, one at a time, then the sum, then what was there.
 end = [f'<div id="end"><div id="eh" class="m" data-layout-allow-occlusion>{E(ep["end_head"])}</div><div id="ew">{E(ep["through"])}</div>']
 for i, (p, b) in enumerate(zip(mine, best)):
-    y = 408 + i * 134
-    end.append(f'<div class="row" id="rw{i}" style="top:{y}px;background:{COL[p["pos"]]}"><div class="n" style="font-size:{size(p["name"], 72, 420)}px">{E(p["name"])}</div><div class="p" id="pt{i}">{f1(p["pts"])}</div></div>')
+    y = 410 + i * 138
+    end.append(f'<div class="row" id="rw{i}" style="top:{y}px;background:{COL[p["pos"]]}"><div class="n" style="font-size:{size(p["name"], 66, 420)}px">{E(p["name"])}</div><div class="p" id="pt{i}">{f1(p["pts"])}</div></div>')
     if b["name"] != p["name"]:
-        end.append(f'<div class="alt" id="al{i}" style="top:{y + 98}px">passed on {E(b["name"])} · {f1(b["pts"])}</div>')
+        end.append(f'<div class="alt" id="al{i}" style="top:{y + 82}px" data-layout-allow-overlap data-layout-allow-occlusion>not {E(b["name"])} ({f1(b["pts"])})</div>')
 end.append(f'<div id="sum">{f1(total)}</div><div id="sumw" class="m">points. ouch</div>'
            f'<div id="could" class="m">could have had {f1(could)}</div><div id="closer" class="m">{E(ep["closer"])}</div></div>')
 body.append("".join(end))

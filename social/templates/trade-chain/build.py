@@ -152,8 +152,10 @@ end.append(f'<div id="big">{S["ppg"]:.1f} → {chain[-1]["ppg"]:.1f}</div><div i
 body.append("".join(end))
 gone("#play", t); show("#end", t)
 for i in range(len(chain)):
-    at = t + 0.05 + i * 0.17
-    show(f"#e{i}", at); fx(f"#e{i}", "x:700", "x:0", at, 0.2)
+    at = t + i * 0.17
+    show(f"#e{i}", at)
+    if i:   # the first line is there on the cut, so the screen is never empty
+        fx(f"#e{i}", "x:700", "x:0", at, 0.2)
     cues.append([at, "card", 0.7])
 at = t + 0.05 + len(chain) * 0.17 + 0.35
 show("#big", at); fx("#big", "scale:1.5", "scale:1", at, 0.24, "power4.in"); cues.append([at + 0.2, "impact", 0.9])
