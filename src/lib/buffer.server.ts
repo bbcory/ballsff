@@ -117,3 +117,19 @@ export async function bufferDeletePost(id: string): Promise<BufferResult<true>> 
   if (!r.ok) return r;
   return r.data.deletePost?.message ? { ok: false, error: r.data.deletePost.message } : { ok: true, data: true };
 }
+
+export interface BufferNumbers { id: string; views: number; watch: number }
+
+/**
+ * Views and average seconds watched for a channel's latest sent posts (newest 100, one request). Buffer refreshes
+ * them daily and sends 0 for what the network hasn't reported. Personal API keys only.
+ */
+export async function bufferNumbers(organizationId: string, channelId: string): Promise<BufferResult<BufferNumbers[]>> {
+  const r = await gql<{ posts: { edges: Array<{ node: { id: string; metrics: Array<{ type: string; value: number }> | null } }> } }>(
+    `query Numbers($input: PostsInput!) { posts(first: 100, input: $input) { edges { node { id metrics { type value } } } } }`,
+    { input: { organizationId, filter: { status: ["sent"], channelIds: [channelId] }, sort: [{ field: "dueAt", direction: "desc" }] } },
+  );
+  if (!r.ok) return r;
+  const of = (m: Array<{ type: string; value: number }> | null, type: string) => m?.find((x) => x.type === type)?.value ?? 0;
+  return { ok: true, data: r.data.posts.edges.map(({ node }) => ({ id: node.id, views: of(node.metrics, "views"), watch: of(node.metrics, "averageTimeWatched") })) };
+}

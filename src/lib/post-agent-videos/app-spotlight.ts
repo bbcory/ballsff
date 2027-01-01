@@ -192,11 +192,13 @@ export function spotFor(day: string, ahead = 0): { feature: SpotFeature; sport: 
   return { feature, sport: sports[turn % sports.length] ?? "nba" };
 }
 
-export function spotOf(feature: string, sport: string, seed: number, episode: number) {
+export function spotOf(feature: string, sport: string, seed: number, episode: number, choose?: (options: readonly string[]) => string | undefined) {
   const s = SPOTS[feature as SpotFeature];
   if (!s) return null;
   const rand = seeded(seed);
-  const hook = pick([...s.hooks], rand)!, ask = pick([...s.ask], rand)!;
+  const drawn = pick([...s.hooks], rand)!, ask = pick([...s.ask], rand)!;
+  // Openings that were watched more come up more often (post-agent-learn.ts).
+  const hook = choose?.(s.hooks) ?? drawn;
   return {
     data: {
       episode, feature, sport, name: s.name, hook, ask, colors: [...s.colors[episode % s.colors.length]!], backdrop: episode % BACKDROPS, ending: episode % ENDINGS,
@@ -209,7 +211,7 @@ export function spotOf(feature: string, sport: string, seed: number, episode: nu
 
 export function build(input: BuildInput): BuildResult {
   const { feature, sport } = spotFor(input.day);
-  const s = spotOf(feature, sport, input.seed, input.episode)!;
+  const s = spotOf(feature, sport, input.seed, input.episode, input.choose)!;
   // If the app's screen has changed and can't be recorded, the feature half the list away goes out instead.
   let ahead = Math.floor(SPOT_ORDER.length / 2);
   while (spotFor(input.day, ahead).feature === feature) ahead++;

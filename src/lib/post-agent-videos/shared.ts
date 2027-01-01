@@ -32,6 +32,8 @@ export interface BuildInput {
   pool: LabPool;
   intel: LabIntel;
   recent: Set<string>;
+  /** Which of several openings to use, from how earlier ones were watched; undefined = draw as usual. */
+  choose?: (options: readonly string[]) => string | undefined;
   extra?: VideoExtra;
   /** When the post goes out (UTC ISO). The informative videos only talk about games that haven't started by then. */
   postAt?: string;

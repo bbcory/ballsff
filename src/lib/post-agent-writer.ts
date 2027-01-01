@@ -322,6 +322,13 @@ const WRITERS: Record<PostTemplate, (f: Facts, p: Pick) => Record<string, unknow
 };
 
 /** Write a post without AI. Same output shape the AI writer returns for that template. */
-export function writeWithoutAi(template: PostTemplate, facts: Facts, seed: number): Record<string, unknown> {
-  return WRITERS[template](facts, picker(seed));
+export function writeWithoutAi(template: PostTemplate, facts: Facts, seed: number, choose?: (options: readonly string[]) => string | undefined): Record<string, unknown> {
+  const draw = picker(seed);
+  // `choose` leans toward wording that was watched more; the draw still happens, so nothing else shifts.
+  const p: Pick = <T>(xs: readonly T[]) => {
+    const drawn = draw(xs);
+    const better = choose && xs.every((x) => typeof x === "string") ? choose(xs as unknown as string[]) : undefined;
+    return better === undefined ? drawn : (better as unknown as T);
+  };
+  return WRITERS[template](facts, p);
 }
