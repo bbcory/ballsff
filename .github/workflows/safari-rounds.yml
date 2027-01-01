@@ -838,6 +838,9 @@ jobs:
           # (A runner's Chrome draws no 3D unless told it may.)
           printf '#!/bin/sh\nexec "%s" --enable-unsafe-swiftshader --ignore-gpu-blocklist --mute-audio "$@"\n' "$real" > "$RUNNER_TEMP/shim/chrome"; chmod +x "$RUNNER_TEMP/shim/chrome"
           export BROWSER_EXE="$RUNNER_TEMP/shim/chrome"
+          export PATH="$RUNNER_TEMP/shim:$PATH"
+          # (A Mac has no "timeout".)
+          command -v timeout >/dev/null || { printf '#!/bin/sh\nexec perl -e '"'"'alarm shift; exec @ARGV'"'"' "$@"\n' > "$RUNNER_TEMP/shim/timeout"; chmod +x "$RUNNER_TEMP/shim/timeout"; }
           printf '#!/bin/sh\nfor p in "$@"; do last="$p"; done; kill -9 "$last" 2>/dev/null; exit 0\n' > "$RUNNER_TEMP/shim/taskkill"; chmod +x "$RUNNER_TEMP/shim/taskkill"; export PATH="$RUNNER_TEMP/shim:$PATH"
           cd app && bun install --frozen-lockfile >/dev/null
           : > "$RUNNER_TEMP/tour.log"

@@ -11,11 +11,13 @@ for (const sport of ["nba", "nfl"]) {
     p.on("pageerror", (e: any) => errs.push(e.message.slice(0, 160)));
     const shot = (n: string) => p.screenshot({ path: `${out}/${sport}-${n}.png`, scale: "css", timeout: 90000 }).catch(() => undefined);
     await p.goto(`http://127.0.0.1:5398/zz-walk.html?arcade=1&sport=${sport}&won=1`, { timeout: 300000 });
-    const press = async (re: RegExp) => p.getByText(re).first().click({ timeout: 700 }).then(() => true, () => false);
+    const press = async (re: RegExp) => p.getByText(re).first().click({ timeout: 2500, force: true }).then(() => true, () => false);
+    // (The Break button pulses, so it is never "still": found as a button and pressed anyway.)
+    const snapKey = async () => p.locator("button:visible").filter({ hasText: /^\s*(break|ready)/i }).first().click({ timeout: 2500, force: true }).then(() => true, () => false);
     const began = Date.now();
     let final = false;
     while (!final && Date.now() - began < 900000) {
-      if (!(await press(/tap to skip/i)) && !(await press(/^\s*kick ?off\s*$/i)) && !(await press(/^\s*next snap\s*$/i)) && !(await press(/^\s*(break|ready)\s*$/i)) && sport === "nfl") await p.mouse.click(422, 195).catch(() => undefined);
+      if (!(await press(/tap to skip/i)) && !(await press(/^\s*kick ?off\s*$/i)) && !(await press(/^\s*next snap\s*$/i)) && !(sport === "nfl" && (await snapKey())) && sport === "nfl") await p.mouse.click(422, 195).catch(() => undefined);
       await p.waitForTimeout(600);
       final = await p.evaluate(() => !!(window as any).__final).catch(() => false);
     }

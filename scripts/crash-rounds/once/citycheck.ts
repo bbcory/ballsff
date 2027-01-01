@@ -41,15 +41,15 @@ try {
 try {
   const { b, p, errs, shot } = await open("barrier", A + "&place=street");
   await put(p, "WALK_HOOPS", { x: 0, z: 22, yaw: Math.PI, eye: Math.PI, heading: Math.PI });
-  const st = () => p.evaluate(() => ({ z: +(window as any).WALK_HOOPS?.z?.toFixed(1), words: /one moment/i.test(document.body.innerText) }));
+  const st = () => p.evaluate(() => ({ at: (window as any).TOWN?.town?.at, z: +(window as any).WALK_HOOPS?.z?.toFixed(1), words: /one moment/i.test(document.body.innerText) }));
   let words = false, stop = 0, lifted = false;
   await p.keyboard.down("ArrowDown");
   for (let i = 0; i < 12; i++) { await p.waitForTimeout(500); const s = await st(); words ||= s.words; stop = s.z; }
   await shot("1-stopped");
   // (The key stays down: the pole lifts when Coral stands and he walks on.)
-  for (let i = 0; i < 180 && !lifted; i++) { await p.waitForTimeout(1000); const s = await st(); words ||= s.words; lifted = s.z > stop + 3; }
+  for (let i = 0; i < 180 && !lifted; i++) { await p.waitForTimeout(1000); const s = await st(); words ||= s.words; lifted = s.at !== "hoops" || s.z > stop + 3; }
   await shot("2-after"); await p.keyboard.up("ArrowDown");
-  console.log(`SUMMARY barrier: held him at z ${stop}; lifted and walked on ${lifted} (z ${(await st()).z}); "one moment" seen ${words}; ${errs.length ? "ERR " + errs[0] : "no errors"}`);
+  console.log(`SUMMARY barrier: held him at z ${stop}; lifted and walked on ${lifted} (now on ${(await st()).at}); "one moment" seen ${words}; ${errs.length ? "ERR " + errs[0] : "no errors"}`);
   await b.close();
 } catch (e: any) { console.log(`SUMMARY barrier FAILED: ${String(e.message).slice(0, 200)}`); }
 process.exit(0);
