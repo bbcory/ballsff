@@ -2,6 +2,17 @@
 
 A second Claude session (from Cory's phone) pushes to `main` while a terminal session may have local work in progress. **Terminal session: before you push, run `git pull --rebase`, read this file, and reconcile anything that overlaps your changes.** Newest first. This file is updated with every push from the phone session.
 
+## 2026-12-31 — Nightly check: 12-31 changes not logged below
+
+- About 294 commits (roughly 240 of them work, the rest joins into the next-10, next-11 and quick-34 bundles), almost all in Gameday's football and basketball games, Career, Franchises and the City.
+- For everyone: failures are shown in plain words in one place (`src/lib/shown-error.ts`, `70c5f0e4e`, `7c65d48dd`, `dd29abc97`), never database text or codes, and a member is never told to ask Lovable or about a missing key; admin pages keep the real words. New Year (`2bc38b136`, `8cb460fcb`): nothing flips at midnight except each sport's own season; the finished racing season only comes back January to March. With no signal, a screen file that won't download no longer reloads the app (`9a062b724`).
+- Games (new look): the start of a game is built from the tap on so it costs no loading time (switch `START_SCENE`, on; turned off once in next-10 for a 25 s hang, then fixed); kickoffs by hand against the computer are on (Deep, Squib, Onside); field goals by hand are a slope instead of an edge; kicks run back by hand (rule only, off); blocked kicks for new saves; halftime cards in both sports; a game cut off or half played before an update finishes as it was begun; one Sound and Vibration setting; touchdown dances and replays framed better; beat a Park team and get a piece in its colors (eight per sport). Basketball: a quarter's end is no longer treated as the game's end; SWITCH on defense; computer players play like the men they are.
+- Franchises: new franchises in the new look get the new basketball overalls (`nba.v2.json`, behind "ratings"), fair football trades (a star's offer has a 1st or a starter, two 1sts at most), auto cut always leaves a team under the cap, a failed sim leaves the save unwritten.
+- Career: being let go now happens in about three careers in ten (was 38 of 40); late years from about 34; winning the job in one season is on for new football careers; harder defense on; school offer tiles (seats, TV games, last record, drafted); the rival game in basketball; a six-screen way to make a player, off behind `bb-short-make`.
+- City (site admin / testers): faster first picture and signposts, rain evenings off again (cost too much per frame), walk-out fixes, friends told why a friend left.
+- Review: no edits to `src/routeTree.gen.ts`, the Supabase client files, `.env` or `supabase/config.toml`; no new migrations or tables; no secrets in code; `node:fs` only in scripts and tests; no auto sign-out; no new notifications; no betting wording ("odds" only as game chances); no players matched by name (only made-up high school team names compared). One new `border-white/15` in `two-choice.tsx`, the same style as the game screens around it.
+- CI on `0ee98b562` (latest main): types, build and all six test groups pass. The tests and type check could not finish on this night's machine (it ran out of memory), so CI's result is used.
+
 ## 2026-12-30 — Nightly check: 12-30 changes not logged below
 
 - About 437 commits (roughly 260 of them work, the rest joins into the next-8 and quick-2 bundles), almost all in Career, Gameday's football and basketball games, and the City.
