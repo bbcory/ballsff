@@ -892,7 +892,8 @@ class Game {
     }
     // (His to run back: the same share of kickoffs as ever come back, each from its own place.)
     const engines = () => this.kickoffBack(kicking, savedOff);
-    if (this.opts.returns !== undefined) {
+    // (Not the one that opens the game: that begins with the scene everybody sees, as ever.)
+    if (this.opts.returns !== undefined && this.plays.length > 0) {
       const dice = this.backDice("ko");
       if (dice.next() > TUNE.touchback + (A(K, "kpw") - 80) * 0.006) {
         const at = Math.round(clamp(3 + dice.normal() * 2.5, 1, 9)), seed = dice.int(0x7fffffff);
@@ -1919,7 +1920,7 @@ class Game {
         if (end <= 20) this.stat(P, side, "pi20");
         this.log("punt", 0, `${shortName(P.n)} punts ${yardText(gross)}${said === "fc" ? ", fair catch" : `, returned ${yardText(ran)}`}`);
         this.tick(false);
-        this.turnover(100 - end);
+        this.turnover(end);
       });
       return;
     }

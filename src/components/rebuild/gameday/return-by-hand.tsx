@@ -187,7 +187,7 @@ export function ReturnByHand({ kit, who, back, from, onDone, onCatch, onRest }: 
       if (cv.width !== Math.round(cv.clientWidth * dpr)) st.resize(cv.clientWidth, cv.clientHeight, dpr);
       // (One shot from behind him all the way, no cut: up at the ball while it is high, then with him.)
       const air = !caught;
-      st.aim({ fx: air ? catchX : back0.x, fy: air ? catchY : back0.y, back: 11, height: 5.6, ahead: 9, flip: true, lift: 0, pan: 0.85, speed: 9, lookUp: air ? Math.max(1.2, ball.z * 0.55) : 1.2 }, dt, t <= dt);
+      st.aim({ fx: air ? catchX : back0.x, fy: air ? catchY : back0.y, back: 11, height: 5.6, ahead: 9, flip: true, lift: 0, pan: 0.85, speed: 9, lookUp: air ? 1.2 + Math.min(3.5, ball.z * 0.2) : 1.2 }, dt, t <= dt);
       st.frame(sim, kit, { clock, shake: 0, toGo: 0, side: "d", noRing: true, kickBall: ball.air ? 1 : 0 }, dt);
     };
     raf = requestAnimationFrame(loop);
@@ -247,7 +247,7 @@ export function ReturnByHand({ kit, who, back, from, onDone, onCatch, onRest }: 
       <canvas ref={gl} className="absolute inset-0 block h-full w-full" />
       <div className="absolute inset-0" aria-label="Run it back" onPointerDown={pressed} onPointerMove={moved} onPointerUp={lifted} onPointerCancel={lifted} />
       {!there && slow && <FieldComing onSim={() => go(null)} />}
-      {there && step !== "done" && (
+      {there && step === "air" && (
         <div className="pointer-events-none absolute inset-x-0 top-[calc(.75rem+var(--safe-top,0px))] flex justify-center">
           <span className="rounded-2xl bg-background/85 px-4 py-2 text-center text-[13px] font-semibold">
             {back.kind === "ko" ? "Kickoff to you" : "Punt to you"}
