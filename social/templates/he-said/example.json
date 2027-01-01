@@ -1,0 +1,12 @@
+{
+ "episode": 1,
+ "through": "PPR, weeks 1-16",
+ "who": "marcus",
+ "title": "marcus has 3 takes",
+ "takes": [
+  {"say": "Saquon is back", "big": "9.2", "unit": "points a game", "more": "12 games", "right": false, "react": "sit down"},
+  {"say": "JSN is a one year wonder", "big": "382.0", "unit": "points", "more": "most of any WR", "right": false, "react": "one year??"},
+  {"say": "Chuba Hubbard is a top 3 RB", "big": "347.2", "unit": "points", "more": "2nd. only Gibbs is ahead", "right": true, "react": "oh no he's right"}
+ ],
+ "closer": "guess which one he screenshots"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "what-if",
+  "title": "The what-if season",
+  "what": "The man he drafted against the man he passed on, week by week.",
+  "formats": ["story"],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "fields": {"all": "through, title (two lines), mine and other {name, team, weeks (16, null = no game), label}, says {week: line}, end (two lines), closer"},
+  "example": "example.json"
+}
