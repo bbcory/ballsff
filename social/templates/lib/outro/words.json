@@ -1,9 +1,9 @@
 {
-  "games_open": false,
   "name": "BB Sports and Fantasy",
   "where": "on the App Store",
   "lines": {
     "soon": "Coming soon to",
+    "now": "Available now in",
     "more": "All this and more in",
     "league": "Win your league with",
     "lineup": "Set your lineup with",
@@ -21,6 +21,7 @@
     "birthday-picks": "league",
     "blind-rank": "rank",
     "challenge-17-0": "season",
+    "draft-clock": "league",
     "fleece-or-fair": "trade",
     "game-day": "lineup",
     "go-nuclear": "league",
@@ -36,6 +37,7 @@
     "start-sit": "lineup",
     "stat-by-stat": "stats",
     "stat-shock": "stats",
+    "trade-chain": "trade",
     "waiver-wire": "waivers",
     "would-you-rather": "league"
   }
