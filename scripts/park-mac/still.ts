@@ -17,7 +17,7 @@ for (let k = 0; k <= TIMES; k++)
     await c.addInitScript(() => { if (!location.pathname.includes("park-town")) return; const w = window as any; let was = performance.now(), up = 0; const go = () => { const n = performance.now(); if (!up && document.title === "done" && w.TOWN) up = n; if (up && was < up + 10000) w.__still = Math.max(w.__still || 0, n - was); was = n; requestAnimationFrame(go); }; requestAnimationFrame(go); });
     if (PROBE) await c.addInitScript(() => {
       if (!location.pathname.includes("park-town")) return;
-      const w = window as any, log: [string, number, number][] = [], said: [number, string][] = [], now = () => performance.now();
+      const w = window as any, log: [string, number, number][] = [], said: [number, string][] = [], now = () => performance.now(); w.__said = said;
       const note = (k: string, a: number) => { const d = now() - a; if (d > 3) log.push([k, a, d]); };
       const wrap = (name: string, orig: any) => function (this: any, fn: any, ...rest: any[]) { if (typeof fn !== "function") return orig.call(this, fn, ...rest); const from = String(fn).replace(/\s+/g, " ").slice(0, 70); return orig.call(this, function (this: any, ...args: any[]) { const a = now(); try { return fn.apply(this, args); } finally { note(`${name} ${from}`, a); } }, ...rest); };
       const raf = window.requestAnimationFrame.bind(window);
@@ -67,6 +67,7 @@ for (let k = 0; k <= TIMES; k++)
       if (!f) throw new Error("the town never stood");
       const cover = Date.now() - asked;
       await p.waitForTimeout(11500);
+      if (PROBE) console.log(`ALL ${PLACE} ${s.name} ${k}: steps ${await f.evaluate(() => { const st = (window as any).TOWN.town.steps as [string, number][]; return st.filter((x) => x[0] !== "a piece").map((x) => `${x[0]} ${x[1]}`).join(" | ") + " || said " + ((window as any).__said || []).filter((x: [number, string]) => /street|chip/.test(x[1])).map((x: [number, string]) => `${x[1]} @${Math.round(x[0])}`).join(" | ") + " || now " + Math.round(performance.now()); })}`);
       const r = await f.evaluate(() => ({ at: (window as any).TOWN.town.at, still: Math.round((window as any).__still ?? -1), gaps: (window as any).__gaps ?? [] }));
       console.log(`SUMMARY ${PLACE} ${s.name} ${k}${k ? "" : " (warm-up, not counted)"}: on ${r.at}, cover ${cover} ms, longest still ${r.still} ms`);
       for (const g of r.gaps) console.log(`STILL ${PLACE} ${s.name} ${k}: ${g.ms} ms at ${g.at} after the cover\n    ran: ${g.by.join(" | ") || "nothing seen"}\n    said: ${g.said.join(" | ")}\n    steps: ${g.steps.join(" | ")}\n    files: ${g.files.join(" ")}`);
