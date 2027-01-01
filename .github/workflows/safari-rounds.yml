@@ -853,6 +853,10 @@ jobs:
             grep -a '^PIC ' "$RUNNER_TEMP/$e.log" | while read -r _ name n data; do echo "$data" | base64 -d > "$RUNNER_TEMP/shots/ending/$name-$n.jpg"; done
             echo "SUMMARY big ending $e: exit $rc; $(grep -a '^SAY' "$RUNNER_TEMP/$e.log" | cut -c1-400 | tr '\n' ' ')" | tee -a "$RUNNER_TEMP/tour.log"
           done
+          bun scripts/city/hoops-serve.ts 5396 > "$RUNNER_TEMP/hoops.log" 2>&1 &
+          for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:5396/town.html && break; sleep 2; done
+          PW="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" timeout 900 bun ../tool/scripts/crash-rounds/once/citycheck.ts "$RUNNER_TEMP/shots/city" > "$RUNNER_TEMP/city.log" 2>&1
+          grep -a '^SUMMARY' "$RUNNER_TEMP/city.log" | tee -a "$RUNNER_TEMP/tour.log"; pkill -f hoops-serve
           STRICT=0 bash scripts/gameday/modes-server.sh > "$RUNNER_TEMP/modes.log" 2>&1 &
           for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:5261/ && break; sleep 2; done
           OUT="$RUNNER_TEMP/shots/drills" timeout 900 bun scripts/gameday/drills.ts > "$RUNNER_TEMP/drills.log" 2>&1; rc=$?
