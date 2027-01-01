@@ -116,7 +116,9 @@ async function main() {
         bad.push(job.id);
         const msg = e instanceof Error ? e.message : String(e);
         console.error(`failed ${job.id}: ${msg}`);
-        await call({ action: "done", id: job.id, ok: false, path: job.path, error: msg.slice(0, 1500) }).catch(() => {});
+        const after = await call({ action: "done", id: job.id, ok: false, path: job.path, error: msg.slice(0, 1500) }).catch(() => null);
+        // The app wrote a different video in its place: this run makes that one too.
+        if (after?.again) bad.pop();
       }
     }
   }

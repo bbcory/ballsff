@@ -11,6 +11,7 @@
  */
 
 import { planFun, type Use } from "./post-agent-rotation";
+import type { Taste } from "./post-agent-learn";
 
 export type PostPlatform = "x" | "tiktok";
 export type PostFormat = "image" | "video";
@@ -90,11 +91,11 @@ const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)
  * made or planned, so nothing repeats too soon. Sunday's
  * afternoon TikTok moves to just before the games (games own 1–7 PM).
  */
-export function planDay(day: string, kickoffs: readonly string[] = [], uses: readonly Use[] = []): PlannedPost[] {
+export function planDay(day: string, kickoffs: readonly string[] = [], uses: readonly Use[] = [], taste?: Taste): PlannedPost[] {
   const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
   const list = LIST_TOPIC[dow]!;
   const sunday = dow === 0;
-  const [a, b, c] = planFun(day, uses) as [VideoTemplate, VideoTemplate, VideoTemplate];
+  const [a, b, c] = planFun(day, uses, taste) as [VideoTemplate, VideoTemplate, VideoTemplate];
   // Sunday's informative one goes out before the 1 PM games. A Game Day Breakdown goes out at the game's own time.
   const [first, fallback] = INFO_WEEK[dow]!;
   const game = first === "game" ? gameDayTime(day, kickoffs) : null;

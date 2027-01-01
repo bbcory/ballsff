@@ -28,6 +28,7 @@ import {
 } from "./post-agent";
 import { spareSpot } from "./post-agent-spare";
 import { gapTo, isFun, LOOK_BACK_DAYS, tryOrder, type Use } from "./post-agent-rotation";
+import { addReading, chooseWording, MAIN_DAYS, mainIds, scorePosts, tasteFrom, unknownIds, type Readings, type Scored, type Taste } from "./post-agent-learn";
 import type { VideoExtra } from "./post-agent-videos/shared";
 import { finishedWeek, fullRecapWeek, gameState, recapWeek, seasonCohort, settledAt, upcomingAt, type Timing } from "./post-agent-timing";
 
@@ -79,6 +80,64 @@ async function videoUses(today: string): Promise<Array<Use & { made: boolean }>>
   return ((data ?? []) as Array<Use & { status: string }>).map((r) => ({ day: r.day, slot: r.slot, template: r.template, made: r.status !== "planned" }));
 }
 
+/* --------------------------------------------------------------- what the numbers say */
+
+/** Templates a slot has already given up on because their video failed its check. */
+const failedOf = (r: { checks?: Record<string, unknown> | null }) => (Array.isArray(r.checks?.["failed"]) ? (r.checks["failed"] as unknown[]).map(String) : []);
+/** A video that fails its check is replaced by another template at most this many times per slot. */
+const MAX_STAND_INS = 2;
+/** How far back results count. */
+const TASTE_DAYS = 28;
+
+interface Learned { scored: Scored[]; taste: Taste }
+
+/** Scores from the readings kept on sent rows. Any trouble = nothing learned, and everything runs as before. */
+async function learned(now: number): Promise<Learned> {
+  try {
+    const conn = await db();
+    const { data } = await conn.from("post_queue").select("template, caption, checks, data").eq("platform", "tiktok").eq("status", "posted")
+      .gte("posted_at", new Date(now - TASTE_DAYS * 86_400_000).toISOString()).limit(500);
+    const scored = scorePosts(((data ?? []) as Array<Pick<QueueRow, "template" | "caption" | "checks" | "data">>)
+      .map((r) => ({ template: r.template, text: `${r.caption} ${String(r.data?.["hook"] ?? "")}`, readings: (r.checks?.["result"] ?? {}) as Readings })));
+    const recent = await conn.from("post_queue").select("checks").eq("platform", "tiktok").gte("day", addDays(easternDay(now), -3)).limit(100);
+    const broken = new Set(((recent.data ?? []) as Array<Pick<QueueRow, "checks">>).flatMap(failedOf));
+    return { scored, taste: tasteFrom(scored, broken) };
+  } catch {
+    return { scored: [], taste: tasteFrom([]) };
+  }
+}
+
+/**
+ * Once a day: each sent TikTok's views and average seconds watched, from Buffer onto its own row (checks.result).
+ * After 11 AM ET, when Buffer has done its daily refresh. A failed read is simply tried again tomorrow.
+ */
+export async function readResults(now = Date.now(), settings?: PostAgentSettings) {
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date(now)));
+  if (hour < 11) return { results: 0 };
+  const { once } = await import("./notify.server");
+  if (!(await once(`post-agent-results:${easternDay(now)}`))) return { results: 0 };
+  const s = settings ?? await readSettings();
+  const { bufferChannels, pickChannel, bufferNumbers } = await import("./buffer.server");
+  const ch = await bufferChannels();
+  const channel = ch.ok ? pickChannel(ch.data, "tiktok", s.tiktokChannelId) : null;
+  if (!channel) return { results: 0, resultsError: ch.ok ? "no TikTok channel" : ch.error };
+  const numbers = await bufferNumbers(channel.organizationId, channel.id);
+  if (!numbers.ok) return { results: 0, resultsError: numbers.error };
+  const of = new Map(numbers.data.map((n) => [n.id, n]));
+  const conn = await db();
+  const { data } = await conn.from("post_queue").select("id, buffer_post_id, posted_at, checks").eq("platform", "tiktok").eq("status", "posted")
+    .gte("posted_at", new Date(now - 21 * 86_400_000).toISOString()).order("posted_at", { ascending: false }).limit(100);
+  const writes = ((data ?? []) as Array<Pick<QueueRow, "id" | "buffer_post_id" | "checks"> & { posted_at: string }>).flatMap((r) => {
+    const n = of.get(r.buffer_post_id ?? "");
+    const result = n ? addReading(r.checks?.["result"] as Readings | undefined, r.posted_at, now, n.views, n.watch) : null;
+    return result ? [{ id: r.id, checks: { ...r.checks, result } }] : [];
+  }).slice(0, 40);
+  for (let i = 0; i < writes.length; i += 8) {
+    await Promise.all(writes.slice(i, i + 8).map((w) => conn.from("post_queue").update({ checks: w.checks as never }).eq("id", w.id).eq("status", "posted")));
+  }
+  return { results: writes.length };
+}
+
 /** Lay out today and tomorrow. Existing rows are never touched. */
 export async function ensurePlan(now = Date.now()) {
   const conn = await db();
@@ -89,8 +148,9 @@ export async function ensurePlan(now = Date.now()) {
   const kickoffs = ((games ?? []) as Array<{ kickoff: string | null }>).map((g) => g.kickoff).filter((k): k is string => Boolean(k));
   // Today first, then tomorrow around it: each day sees what went out before it and what is already laid out.
   const uses = await videoUses(today);
+  const { taste } = await learned(now);
   const rows = [today, addDays(today, 1)].flatMap((day) => {
-    const plan = planDay(day, kickoffs, uses);
+    const plan = planDay(day, kickoffs, uses, taste);
     for (const p of plan) if (p.platform === "tiktok" && !uses.some((u) => u.day === day && u.slot === p.slot)) uses.push({ day, slot: p.slot, template: p.template, made: false });
     return plan.map((p) => ({ day, slot: p.slot, platform: p.platform, format: p.format, template: p.template, kind: p.kind, post_at: easternToUtc(day, p.time) }));
   }
@@ -593,7 +653,7 @@ function viewFor(template: PostTemplate, snap: Snapshot, timing: Timing): { snap
   return { snap: { ...snap, pool: { ...snap.pool, players: c.players } }, through: c.through };
 }
 
-async function buildVideo(row: QueueRow, template: PostTemplate, snap: Snapshot, recent: Set<string>, extra: VideoExtra, episode: number, timing: Timing, through: number): Promise<Built | BuildFail> {
+async function buildVideo(row: QueueRow, template: PostTemplate, snap: Snapshot, recent: Set<string>, extra: VideoExtra, episode: number, timing: Timing, through: number, choose?: Choose): Promise<Built | BuildFail> {
   const { videoBuilder } = await import("./post-agent-videos");
   const mod = videoBuilder(template);
   if (!mod) return { fail: `No builder for ${template}` };
@@ -603,7 +663,7 @@ async function buildVideo(row: QueueRow, template: PostTemplate, snap: Snapshot,
   // repeat themselves: Start/Sit runs four days running, so each one skips players an earlier one this week called.
   const info = (INFO_TEMPLATES as readonly string[]).includes(template);
   const fresh = WEEKLY_RECAPS.has(template) ? new Set<string>() : info ? await sameFormatIds(template, snap.pool.week, row.id) : recent;
-  const r = mod.build({ day: row.day, seed: daySeed(row.day, row.slot * 97), episode, pool: snap.pool, intel: snap.intel, recent: fresh, extra, postAt: row.post_at, timing, through, ...(snap.all ? { league: snap.all } : {}) });
+  const r = mod.build({ day: row.day, seed: daySeed(row.day, row.slot * 97), episode, pool: snap.pool, intel: snap.intel, recent: fresh, extra, postAt: row.post_at, timing, through, ...(snap.all ? { league: snap.all } : {}), ...(choose ? { choose } : {}) });
   if ("fail" in r) return r;
   // Same number check the tests run: anything printed on the video has to come from the facts.
   const ok = allowedNumbers(r.facts);
@@ -611,6 +671,13 @@ async function buildVideo(row: QueueRow, template: PostTemplate, snap: Snapshot,
   if (bad.length) return { fail: `The video would show numbers that aren't in the facts: ${[...new Set(bad)].slice(0, 5).join(", ")}` };
   return { template, data: r.data, facts: r.facts, ask: r.ask, ...(r.forbid ? { forbid: r.forbid } : {}) };
 }
+
+type Choose = (options: readonly string[]) => string | undefined;
+/** Leans a template's openings toward the ones that were watched more. */
+const chooser = (scored: readonly Scored[], template: string, seed: number): Choose => {
+  const mine = scored.filter((s) => s.template === template), rand = seeded(seed);
+  return (options) => chooseWording(options, mine, rand);
+};
 
 /** An informative slot that can't be made tries these, the one that has waited longest first (Game Day only on its own slot: it needs the timing). */
 const INFO_BACKUPS: PostTemplate[] = ["intel-report", "start-sit", "waiver-wire"];
@@ -637,7 +704,7 @@ function toolFor(template: PostTemplate) {
  * or the post is dropped. `ai.off` is shared across one run: after a hard AI failure the rest of the run
  * skips straight to the no-AI writer instead of waiting on calls that will fail the same way.
  */
-async function writePost(built: Built, platform: PostPlatform, seed: number, ai: { off: boolean; why?: string }) {
+async function writePost(built: Built, platform: PostPlatform, seed: number, ai: { off: boolean; why?: string }, choose?: Choose) {
   const maxTags = platform === "tiktok" ? 3 : 1;
   const problemsOf = (out: Record<string, unknown>) => {
     const problems = checkPost(built.template, out, built.facts, maxTags);
@@ -675,7 +742,9 @@ async function writePost(built: Built, platform: PostPlatform, seed: number, ai:
     }
   }
   const { writeWithoutAi } = await import("./post-agent-writer");
-  const out = writeWithoutAi(built.template, built.facts, seed);
+  let out = writeWithoutAi(built.template, built.facts, seed, choose);
+  // A wording that fails the check never costs the post: the plain draw gets its turn.
+  if (choose && problemsOf(out).length) out = writeWithoutAi(built.template, built.facts, seed);
   const problems = problemsOf(out);
   if (!problems.length) return { ok: true as const, out, attempts: 0, writer: "no-ai" as const, note: aiNote };
   return { ok: false as const, error: `Couldn't write it (${aiNote || "AI skipped"}; no-AI writer: ${problems.slice(0, 3).join("; ")})`, out };
@@ -704,14 +773,20 @@ function merge(template: PostTemplate, data: Record<string, unknown>, w: Record<
 export async function writeDue(now = Date.now(), max = 4) {
   const conn = await db();
   const { data } = await conn.from("post_queue").select("*").eq("status", "planned")
-    .gte("post_at", new Date(now).toISOString()).lte("post_at", new Date(now + WRITE_AHEAD_MS).toISOString())
+    .gte("post_at", new Date(now - LATEST_MS).toISOString()).lte("post_at", new Date(now + WRITE_AHEAD_MS).toISOString())
     .order("post_at").limit(20);
-  const rows = ((data ?? []) as QueueRow[]).filter((r) => writeFrom(r.post_at) <= now).slice(0, max);
+  // A stand-in for a video that failed its check is still written after its time, while it can go out.
+  const rows = ((data ?? []) as QueueRow[]).filter((r) => writeFrom(r.post_at) <= now && (Date.parse(r.post_at) >= now || (failedOf(r).length > 0 && worthMaking(r, now)))).slice(0, max);
   if (!rows.length) return { written: 0, dropped: 0 };
   const full = await snapshot();
   if (!full) return { written: 0, dropped: 0, error: "no Lab snapshot" };
   const recent = await recentIds(now);
   const uses = await videoUses(easternDay(now));
+  const { scored, taste } = await learned(now);
+  // Who has led a video in the last few days, and the players most viewers wouldn't know.
+  const { data: led } = await conn.from("post_queue").select("id, day, template, facts").eq("platform", "tiktok")
+    .in("status", ["ready", "rendering", "rendered", "queued", "posted"]).gte("day", addDays(easternDay(now), -MAIN_DAYS)).limit(100);
+  const leads = ((led ?? []) as Array<Pick<QueueRow, "id" | "day" | "template" | "facts">>).map((r) => ({ id: r.id, day: r.day, ids: mainIds(r.template, r.facts?.["ids"]) }));
   const picks = await import("./content-picks");
   const { buildForecasts } = await import("./prediction-engine");
   const { packageValue } = await import("./trade-engine");
@@ -739,13 +814,19 @@ export async function writeDue(now = Date.now(), max = 4) {
   const extraFor = async () => (extra ??= await videoExtra(snap, replayRow ? { dataAt, postAt: Date.parse(replayRow.post_at) } : null));
   let written = 0, dropped = 0;
   const ai: { off: boolean; why?: string } = { off: false };
+  const unknown = unknownIds(snap.pool.players as LabPlayer[]);
   for (const row of rows) {
     let built: Built | BuildFail;
+    let words: Awaited<ReturnType<typeof writePost>> | null = null;
+    const failed = failedOf(row);
+    const write = (b: Built) => writePost(b, row.platform, daySeed(row.day, row.slot), ai, row.platform === "tiktok" ? chooser(scored, b.template, daySeed(row.day, row.slot * 131)) : undefined);
     try {
       const moment = row.platform === "x" && row.slot === 4 ? await buildMoment(now).catch(() => null) : null;
       // What may be said depends on when this goes out: whose games are over, on, or still to come.
       const timing: Timing = { dataAt, postAt: Date.parse(row.post_at) };
-      const one = async (template: PostTemplate): Promise<Built | BuildFail> => {
+      const near = new Set(leads.filter((l) => l.id !== row.id && Math.abs(Date.parse(l.day) - Date.parse(row.day)) < MAIN_DAYS * 86_400_000).flatMap((l) => l.ids));
+      const avoid = row.platform === "tiktok" ? new Set([...recent, ...near]) : recent;
+      const one = async (template: PostTemplate, recent: Set<string>): Promise<Built | BuildFail> => {
         const { snap: v, through } = viewFor(template, snap, timing);
         const ids = new Set(v.pool.players.map((p) => p.id));
         const fc = v === snap ? forecasts : forecasts.filter((f) => ids.has(f.id));
@@ -757,44 +838,73 @@ export async function writeDue(now = Date.now(), max = 4) {
           : template === "random-week-bracket" ? buildBracket(row, v, await episode(template), through)
           : template === "guess-the-player" ? await buildGuess(row, v, recent, await episode(template))
           : template === "perfect-season" ? await buildPerfect(row, await episode(template))
-          : videoBuilder(template) ? await buildVideo(row, template, v, recent, await extraFor(), await episode(template), timing, through)
+          : videoBuilder(template) ? await buildVideo(row, template, v, recent, await extraFor(), await episode(template), timing, through, chooser(scored, template, daySeed(row.day, row.slot * 131)))
           : { fail: `Unknown template ${template}` };
       };
-      // Fun slots go through the rotation (post-agent-rotation.ts): the planned one unless it just went out, then
-      // whichever has waited longest. An informative slot stays informative (another of the four, or nothing).
+      // Fun slots go through the rotation (post-agent-rotation.ts): what the numbers favour among the templates that
+      // are due. An informative slot stays informative (another of the four, or nothing).
       const others = uses.filter((u) => !(u.day === row.day && u.slot === row.slot));
-      const order: PostTemplate[] = row.platform !== "tiktok" ? [row.template]
-        : isFun(row.template) ? tryOrder(row.template, row.day, row.slot, others.filter((u) => u.made), others.filter((u) => !u.made))
+      const order: PostTemplate[] = (row.platform !== "tiktok" ? [row.template]
+        : isFun(row.template) ? tryOrder(row.template, row.day, row.slot, others.filter((u) => u.made), others.filter((u) => !u.made), taste)
         : (INFO_TEMPLATES as readonly string[]).includes(row.template) ? [row.template, ...INFO_BACKUPS.filter((t) => t !== row.template).sort((a, b) => Math.min(99, gapTo(b, row.day, others)) - Math.min(99, gapTo(a, row.day, others)))]
-        : [row.template];
+        : [row.template]).filter((t) => !failed.includes(t));
       // The first reason is kept for the admin page.
-      let why = order[0] === row.template ? "" : "It went out too recently.";
+      let why = order[0] === row.template ? "" : failed.length ? "Its video failed the check." : "It went out too recently.";
+      // The informative posts and the week's recaps are the news: they name whoever the week calls for.
+      const news = (t: PostTemplate) => (INFO_TEMPLATES as readonly string[]).includes(t) || WEEKLY_RECAPS.has(t);
+      const build = async (t: PostTemplate) => {
+        // People viewers know first; anyone healthy if that can't be made.
+        if (row.platform === "tiktok" && isFun(t) && !news(t)) {
+          const known = await one(t, new Set([...avoid, ...unknown])).catch(() => null);
+          if (known && !("fail" in known)) return known;
+        }
+        return one(t, news(t) ? recent : avoid).catch((e): BuildFail => ({ fail: `Couldn't build it: ${e instanceof Error ? e.message : String(e)}` }));
+      };
       built = moment ?? { fail: why || "Nothing could be made for this slot." };
-      if (!moment) for (const t of order) {
-        const b = await one(t).catch((e): BuildFail => ({ fail: `Couldn't build it: ${e instanceof Error ? e.message : String(e)}` }));
-        if (!("fail" in b)) { built = t === row.template ? b : { ...b, swap: `Swapped from ${row.template}: ${why}` }; break; }
-        built = { fail: (why ||= b.fail) };
+      if (moment) words = await write(moment);
+      else {
+        // One whose main player led a video a few days ago is kept back, in case nothing else can be made.
+        let again: Built | null = null;
+        const take = async (t: PostTemplate, b: Built) => {
+          const w = await write(b);
+          if (!w.ok) { why ||= w.error; return false; }
+          built = t === row.template ? b : { ...b, swap: `Swapped from ${row.template}: ${why}` };
+          words = w;
+          return true;
+        };
+        for (const t of order) {
+          const b = await build(t);
+          if ("fail" in b) { built = { fail: (why ||= b.fail) }; continue; }
+          if (row.platform === "tiktok" && !news(t) && mainIds(b.template, b.facts["ids"]).some((id) => near.has(id))) {
+            again ??= b;
+            why ||= "Its main player was in a video a few days ago.";
+            continue;
+          }
+          if (await take(t, b)) break;
+          built = { fail: why };
+        }
+        if (!words && again) await take(again.template, again);
       }
     } catch (e) {
       built = { fail: `Couldn't build it: ${e instanceof Error ? e.message : String(e)}` };
+      words = null;
     }
     if ("fail" in built) {
       await conn.from("post_queue").update({ status: "dropped", error: built.fail, updated_at: nowIso() }).eq("id", row.id).eq("status", "planned");
+      const use = uses.find((u) => row.platform === "tiktok" && u.day === row.day && u.slot === row.slot);
+      if (use) use.template = "";
       dropped++;
       continue;
     }
+    const w = words;
+    if (!w?.ok) continue;
     for (const id of (built.facts["ids"] as string[]) ?? []) recent.add(id);
+    if (row.platform === "tiktok") leads.push({ id: row.id, day: row.day, ids: mainIds(built.template, built.facts["ids"]) });
     const use = uses.find((u) => row.platform === "tiktok" && u.day === row.day && u.slot === row.slot);
-    const w = await writePost(built, row.platform, daySeed(row.day, row.slot), ai);
-    if (use) Object.assign(use, w.ok ? { template: built.template, made: true } : { template: "" });
-    if (!w.ok) {
-      await conn.from("post_queue").update({ status: "dropped", facts: built.facts, data: built.data, error: w.error, updated_at: nowIso() }).eq("id", row.id).eq("status", "planned");
-      dropped++;
-      continue;
-    }
+    if (use) Object.assign(use, { template: built.template, made: true });
     await conn.from("post_queue").update({
       status: "ready", template: built.template, data: merge(built.template, built.data, w.out), facts: built.facts,
-      caption: String(w.out["caption"] ?? ""), checks: { writer: w.writer, attempts: w.attempts, passed: true, at: nowIso(), ...(row.checks?.["rewrites"] ? { rewrites: row.checks["rewrites"] } : {}), ...(w.writer === "no-ai" && w.note ? { why: w.note } : {}), ...(built.swap ? { swap: built.swap } : {}) }, error: null, updated_at: nowIso(),
+      caption: String(w.out["caption"] ?? ""), checks: { writer: w.writer, attempts: w.attempts, passed: true, at: nowIso(), ...(row.checks?.["rewrites"] ? { rewrites: row.checks["rewrites"] } : {}), ...(w.writer === "no-ai" && w.note ? { why: w.note } : {}), ...(built.swap ? { swap: built.swap } : {}), ...(failed.length ? { failed } : {}) }, error: null, updated_at: nowIso(),
     }).eq("id", row.id).eq("status", "planned");
     written++;
   }
@@ -850,11 +960,20 @@ export async function finishRender(id: string, ok: boolean, path: string, error?
   if (!row || (row as QueueRow).status !== "rendering") return { ok: false, error: "not rendering" };
   if (!ok) {
     const r = row as QueueRow;
+    // The video check found it broken: the same data would fail the same way again, so something else is made now.
+    const check = /(video|layout) check/i.test(error ?? "");
+    const failed = failedOf(r);
+    if (check && r.platform === "tiktok" && r.template !== "app-spotlight" && failed.length < MAX_STAND_INS) {
+      await conn.from("post_queue").update({ status: "planned", attempts: 0, checks: { ...r.checks, failed: [...failed, r.template] }, error: `Another one is being made. Render failed: ${(error ?? "").slice(0, 240)}`, updated_at: nowIso() }).eq("id", id);
+      // Written straight away, so this same render run can make it. If that fails, the half-hourly run writes it.
+      await writeDue(Date.now()).catch(() => null);
+      return { ok: true, again: true };
+    }
     // An app screen changed and can't be recorded any more: after two tries the day's spare feature goes instead.
-    const spare = r.template === "app-spotlight" && r.attempts >= 2 ? spareSpot(r.data ?? {}) : null;
+    const spare = r.template === "app-spotlight" && (check || r.attempts >= 2) ? spareSpot(r.data ?? {}) : null;
     if (spare) {
       await conn.from("post_queue").update({ status: "ready", attempts: 0, data: spare.data, facts: spare.facts, caption: spare.caption, error: `Used the spare: ${(error ?? "").slice(0, 280)}`, updated_at: nowIso() }).eq("id", id);
-      return { ok: true };
+      return { ok: true, again: true };
     }
     await conn.from("post_queue").update({ status: r.attempts >= 3 ? "failed" : "ready", error: `Render failed: ${(error ?? "").slice(0, 300)}`, updated_at: nowIso() }).eq("id", id);
     return { ok: true };
@@ -898,7 +1017,7 @@ async function stillHealthy(rows: QueueRow[], now: number): Promise<QueueRow[]> 
     const rewrites = Number(r.checks?.["rewrites"] ?? 0);
     const again = rewrites < 2 && Date.parse(r.post_at) - now >= REWRITE_MS;
     await conn.from("post_queue").update(again
-      ? { status: "planned", template: r.kind in LIMITS ? (r.kind as PostTemplate) : r.template, checks: { rewrites: rewrites + 1 }, error: `Being written again: ${why}`, updated_at: nowIso() }
+      ? { status: "planned", template: r.kind in LIMITS ? (r.kind as PostTemplate) : r.template, checks: { rewrites: rewrites + 1, ...(failedOf(r).length ? { failed: failedOf(r) } : {}) }, error: `Being written again: ${why}`, updated_at: nowIso() }
       : { status: "dropped", error: `Dropped before posting: ${why}`, updated_at: nowIso() }).eq("id", r.id).eq("status", r.status);
   }
   return keep;
@@ -1046,9 +1165,10 @@ export async function runPostAgent(now = Date.now()) {
   const written = await writeDue(now);
   const queue = await queueDue(now, s);
   const sync = await syncQueued(now);
+  const results = await readResults(now, s).catch(() => ({ results: 0 }));
   const warn = s.enabled ? await warnUnmade(now).catch(() => ({ warned: 0 })) : { warned: 0 };
   const summary = await dailySummary(now).catch(() => ({ summary: 0 }));
-  return { enabled: s.enabled, planned, ...recheck, ...warn, ...written, ...queue, ...sync, ...summary };
+  return { enabled: s.enabled, planned, ...recheck, ...warn, ...written, ...queue, ...sync, ...results, ...summary };
 }
 
 /** Every 2 minutes (the old social-publish schedule): only the cheap hand-off and check. */
