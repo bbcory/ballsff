@@ -50,7 +50,7 @@ css = """
 .mini { position:absolute; width:336px; height:76px; border:4px solid #15161a; border-radius:10px; font-family:"League Gothic", sans-serif; font-size:52px; line-height:68px; padding-left:16px; white-space:nowrap; overflow:hidden; text-transform:uppercase; visibility:hidden; }
 #end { position:absolute; left:0; top:0; visibility:hidden; }
 #eh { position:absolute; left:110px; top:266px; white-space:nowrap; font-size:42px; line-height:1.05; transform:rotate(-2deg); }
-#ew { position:absolute; left:114px; top:350px; font-size:30px; font-weight:800; color:#555a66; }
+#ew { position:absolute; white-space:nowrap; left:114px; top:350px; font-size:30px; font-weight:800; color:#555a66; }
 .row { position:absolute; left:110px; width:700px; height:106px; border:4px solid #15161a; border-radius:12px; box-shadow:7px 8px 0 rgba(0,0,0,.18); }
 .row .n { position:absolute; left:22px; top:16px; font-family:"League Gothic", sans-serif; font-size:72px; line-height:1; text-transform:uppercase; white-space:nowrap; }
 .row .p { position:absolute; right:22px; top:8px; font-family:"League Gothic", sans-serif; font-size:92px; line-height:1; visibility:hidden; }
@@ -75,7 +75,7 @@ def slap(sel, t, rot, sound=True):
         cues.append([t + 0.14, "slap", 0.8])
 
 body = ['<div class="board"></div><div class="rail" style="top:0"></div><div class="rail" style="bottom:0"></div>',
-        '<div id="play"><div id="t1" class="m">' + E(ep["title"]) + '</div><div id="t2" class="m">' + E(ep["sub"]) + '</div>',
+        '<div id="play"><div id="t1" class="m" data-layout-allow-occlusion>' + E(ep["title"]) + '</div><div id="t2" class="m">' + E(ep["sub"]) + '</div>',
         '<div id="timer">' + "".join(f'<div class="dig" id="d{i}">{i}</div>' for i in range(4)) + '</div>']
 body.append('<div id="team"><div class="h m">my team</div>' + "".join(
     f'<div class="mini" id="mi{i}" style="left:{(i % 2) * 356}px;top:{50 + (i // 2) * 88}px;background:{COL[p["pos"]]}">{E(p["name"])}</div>' for i, p in enumerate(mine)) + '</div>')
@@ -145,7 +145,7 @@ for k, r in enumerate(R):
 body.append("</div>")
 
 # The end: what those five really scored, one at a time, then the sum, then what was there.
-end = [f'<div id="end"><div id="eh" class="m">{E(ep["end_head"])}</div><div id="ew">{E(ep["through"])}</div>']
+end = [f'<div id="end"><div id="eh" class="m" data-layout-allow-occlusion>{E(ep["end_head"])}</div><div id="ew">{E(ep["through"])}</div>']
 for i, (p, b) in enumerate(zip(mine, best)):
     y = 408 + i * 134
     end.append(f'<div class="row" id="rw{i}" style="top:{y}px;background:{COL[p["pos"]]}"><div class="n" style="font-size:{size(p["name"], 72, 420)}px">{E(p["name"])}</div><div class="p" id="pt{i}">{f1(p["pts"])}</div></div>')
