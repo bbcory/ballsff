@@ -17,13 +17,13 @@ for (const [id, line] of Object.entries(W.lines)) {
   writeFileSync(join(dir, "o.html"), `<!doctype html><meta charset="utf-8"><style>
 ${font("Barlow", 500, "barlow-latin-500.woff2")}${font("Barlow", 600, "barlow-latin-600.woff2")}${font("Barlow Condensed", 700, "barlow-condensed-latin-700.woff2")}
 *{margin:0;padding:0;box-sizing:border-box} html,body{width:1080px;height:1920px;background:transparent;overflow:hidden}
-/* Left edge and width are TikTok's safe area (x 120 to 780), where the videos' own words start too. */
-#o{position:absolute;left:120px;top:590px;width:660px;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.55)}
-img{display:block;width:176px;height:176px;filter:drop-shadow(0 10px 26px rgba(0,0,0,.5))}
-.a{margin-top:34px;font:500 46px/1.15 Barlow;letter-spacing:-.005em}
-.b{margin-top:4px;font:700 82px/1.02 "Barlow Condensed";letter-spacing:-.008em;white-space:nowrap}
-.c{margin-top:18px;font:500 36px/1.2 Barlow;color:rgba(255,255,255,.72)}
-</style><div id="o"><img src="${data("public/brand/logo-mark-512.png", "image/png")}"><div class="a">${line}</div><div class="b">${W.name}</div><div class="c">${W.where}</div></div>`);
+/* In the middle of what TikTok leaves free: its buttons take the right edge, its tabs the top, its caption the bottom. */
+#o{position:absolute;left:90px;top:430px;width:840px;text-align:center;color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.55)}
+img{display:block;width:350px;height:350px;margin:0 auto;filter:drop-shadow(0 14px 34px rgba(0,0,0,.5))}
+.a{margin-top:44px;font:500 62px/1.15 Barlow;letter-spacing:-.005em}
+.b{margin-top:8px;font:700 142px/.96 "Barlow Condensed";letter-spacing:-.01em}
+.c{margin-top:30px;font:500 48px/1.2 Barlow;color:rgba(255,255,255,.76)}
+</style><div id="o"><img src="${data("public/brand/logo-mark-512.png", "image/png")}"><div class="a">${line}</div><div class="b">${W.name.replace(" and ", "<br>and ")}</div><div class="c">${W.where}</div></div>`);
   execFileSync(CHROME, ["--headless=new", "--disable-gpu", "--no-sandbox", "--hide-scrollbars", "--force-device-scale-factor=1", "--default-background-color=00000000",
     "--window-size=1080,1920", "--virtual-time-budget=3000", `--screenshot=${join(HERE, `${id}.png`)}`, `file://${join(dir, "o.html")}`], { stdio: "pipe", timeout: 60_000 });
 }

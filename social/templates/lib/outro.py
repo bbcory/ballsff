@@ -55,7 +55,7 @@ def add(video, out, name, over=0.0):
         # The video's own sound runs out under it instead of stopping dead.
         (f"[0:a]aresample=48000,apad,afade=t=out:st={max(0, at - .05):.3f}:d=0.6[own]" if sound else "anullsrc=r=48000:cl=stereo[own]"),
         f"[2:a]aresample=48000,pan=stereo|c0=c0|c1=c0,adelay={int((at + 0.16) * 1000)}:all=1,apad[tone]",
-        "[own][tone]amix=inputs=2:normalize=0:duration=longest[a]",
+        "[own][tone]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.8:attack=2:release=40:level=false[a]",
     ])
     tmp = out + ".outro.mp4"
     subprocess.run([FF, "-v", "error", "-y", "-i", video, "-loop", "1", "-framerate", f"{fps:g}", "-i", os.path.join(HERE, f"{name}.png"), "-i", os.path.join(HERE, "sound.wav"),
