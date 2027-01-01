@@ -341,12 +341,13 @@ async function hollow(night: boolean): Promise<Stand> {
   };
 }
 async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand> {
-  // (A start on another street: this one is not made until he can walk, and then behind play.)
-  const elsewhere = town.on && !rest && !opened && (q.has("at") || q.has("place"));
+  // (A start on the Field or Gym Street: this one is not made with the start, but after that street, on the Field still under the cover.
+  //  A start on Hoops Street makes it first, as ever: made after that street instead, the cover stayed seconds longer.)
+  const elsewhere = town.on && !rest && !opened && (q.get("place") === "field" || q.get("place") === "gym");
   /** It was not made at the start and is now: its people are waited for, so that it is whole when its way opens. */
   const behind = !!rest && unmade;
   opened = true;
-  if (elsewhere) unmade = true;
+  if (elsewhere) unmade = town.unmade = true;
   if (elsewhere) return hollow(night);
   /** Taken down: whoever was still to come is not made. */
   let dead = false;

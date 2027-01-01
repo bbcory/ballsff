@@ -263,12 +263,12 @@ let next: Stand | null = null;
 /** What waits before the Cage goes with its street (elsewhere-tale.ts). Up here: the walking, made further down, says how. */
 let letCage = () => {};
 /** Which one that is. (Coral Street is a street like the others, but stands by itself: corner.ts.) */
-let nextId: Id | "coral" | null = town.on && !town.elsewhere ? "coral" : null;
+let nextId: Id | "coral" | null = town.on && !town.unmade ? "coral" : null;
 let building: Id | "coral" | null = null;
 /** near=90: the next street only from so many feet on (to try letting go and building with two streets). */
 const NEAR_BY = num("near", 1e9);
 /** A start elsewhere, and Coral Street has not stood yet: it is asked for first. */
-let unbuilt = !!(town.on && town.elsewhere);
+let unbuilt = !!(town.on && town.unmade);
 /** When a street last failed to be built: not tried again at once (town.ts waiter says so meanwhile, and he can turn around). */
 let failed = -Infinity;
 async function ready(id: Id | "coral" | null) {
@@ -371,7 +371,9 @@ if (town.on) {
   };
 }
 // (A start elsewhere: Coral Street is put up as soon as he can walk. Not from Gym Street, which it doesn't meet.)
-if (town.on && town.elsewhere) town.behind = () => (!now || now.id === "street" ? ready("coral") : undefined);
+// (Asked for twice while it is being put up, the second gets the same wait: the cover's must not be told it stands when it has only begun.)
+let coralComing: Promise<void> | null = null;
+if (town.on && town.unmade) town.behind = () => coralComing ?? (!now || now.id === "street" ? (coralComing = ready("coral").finally(() => void (coralComing = null))) : undefined);
 if (town.on)
   // (Nothing is built again: what stands goes through evening and morning by itself, day-parts.ts. Who is out there is of the hour it is built at, next time.)
   town.turned = async () => void (night = !!town.night);

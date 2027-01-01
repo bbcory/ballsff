@@ -71,6 +71,8 @@ export interface Town {
   elsewhere?: boolean;
   /** A start elsewhere: Coral Street is put up too, under the cover (hoops.ts). Asked for again where one who failed is still not there. */
   behind?: () => Promise<void> | void;
+  /** Coral Street was not made with the start (corner.ts). */
+  unmade?: boolean;
   /** He stands before a way that is not open yet: what is being built goes in large pieces (slice.ts). */
   hurry?: boolean;
   /** The picture of where he stands, drawn again: a street's first picture has just gone over it (football.ts). */
