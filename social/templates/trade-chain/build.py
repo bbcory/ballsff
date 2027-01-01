@@ -31,8 +31,8 @@ css = """
 .card .pg { position:absolute; left:0; top:318px; width:568px; text-align:center; font-size:46px; }
 .card .was { position:absolute; left:0; top:24px; }
 .card .band { position:absolute; left:0; bottom:0; width:568px; height:174px; background:#fff; color:#141518; }
-.card .f { position:absolute; left:20px; top:10px; font-size:32px; font-weight:800; white-space:nowrap; }
-.card .l { position:absolute; left:20px; top:50px; font-family:"League Gothic", sans-serif; line-height:1; white-space:nowrap; text-transform:uppercase; }
+.card .f { position:absolute; left:24px; top:8px; font-size:34px; font-weight:800; white-space:nowrap; }
+.card .l { position:absolute; left:24px; top:52px; font-family:"League Gothic", sans-serif; line-height:1; white-space:nowrap; text-transform:uppercase; }
 .card .tm { position:absolute; left:20px; bottom:8px; font-size:24px; font-weight:800; letter-spacing:.1em; color:#666; }
 .ppg { position:absolute; left:578px; top:610px; width:260px; text-align:left; color:#fff; font-family:"League Gothic", sans-serif; font-size:236px; line-height:1; text-shadow:0 10px 0 rgba(0,0,0,.28); visibility:hidden; white-space:nowrap; }
 #ag { position:absolute; left:584px; top:870px; font-size:50px; color:#fff; white-space:nowrap; }
@@ -43,7 +43,7 @@ css = """
 .me { position:absolute; left:96px; width:760px; top:1370px; text-align:right; visibility:hidden; }
 .me span { display:inline-block; background:#1677ff; color:#fff; border-radius:34px 34px 8px 34px; padding:18px 30px; font-size:66px; font-weight:800; box-shadow:0 10px 22px rgba(0,0,0,.28); }
 .chip { position:absolute; top:1510px; width:96px; height:96px; border-radius:12px; border:5px solid #fff; color:#fff; font-family:"League Gothic", sans-serif; font-size:52px; line-height:86px; text-align:center; box-shadow:0 8px 14px rgba(0,0,0,.35); visibility:hidden; }
-#ruin { position:absolute; left:100px; top:416px; font-size:46px; color:#ffe25a; white-space:nowrap; transform:rotate(-2deg); text-shadow:0 5px 0 rgba(0,0,0,.28); }
+#ruin { position:absolute; left:100px; top:414px; font-size:52px; color:#ffe25a; white-space:nowrap; transform:rotate(-2deg); text-shadow:0 5px 0 rgba(0,0,0,.28); }
 #drop { position:absolute; left:250px; top:1244px; padding:6px 34px; border:10px solid #b3121d; border-radius:20px; background:#fff; color:#b3121d; font-family:"League Gothic", sans-serif; font-size:130px; line-height:1.1; white-space:nowrap; visibility:hidden; z-index:5; }
 #redwash { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 45%, rgba(170,20,30,.2), rgba(120,5,15,.86)); opacity:0; }
 #no .b { font-size:110px; background:#ffe25a; }
@@ -73,8 +73,8 @@ def fx(sel, frm, to, t, dur, ease="power3.out"):
 def card(i, p):
     ln = last_name(p["name"])
     return (f'<div class="card" id="c{i}"><div class="in" style="background:{TEAM.get(p["team"], "#444")}"><div class="num" data-layout-allow-overlap data-layout-allow-occlusion>{p["ppg"]:.1f}</div><div class="pg m" data-layout-allow-overlap data-layout-allow-occlusion>pts a game</div>'
-            f'<div class="band"><div class="f" data-layout-allow-overlap data-layout-allow-occlusion>{E(first(p["name"]))}</div><div class="l" data-layout-allow-overlap data-layout-allow-occlusion style="font-size:{min(90, int(520 / len(ln) / 0.44))}px">{E(ln)}</div>'
-            f'<div class="tm" data-layout-allow-overlap data-layout-allow-occlusion>{p["pos"]} · {p["team"]}</div></div></div></div>')
+            f'<div class="band"><div class="f" data-layout-allow-overlap data-layout-allow-occlusion>{E(first(p["name"]))} · {p["pos"]} {p["team"]}</div><div class="l" data-layout-allow-overlap data-layout-allow-occlusion style="font-size:{min(118, int(520 / len(ln) / 0.44))}px">{E(ln)}</div>'
+            f'</div></div></div></div>')
 
 body = ['<div class="felt"></div><div class="weave"></div><div id="redwash"></div><div id="play">',
         f'<div id="ttl" class="m" data-layout-allow-occlusion>{E(ep["title"])}</div><div id="ruin" class="m">{E(ep["ruin"])}</div>']
@@ -142,7 +142,7 @@ for j in range(3):
 quiet.append([t + 0.4, t + 2.0])
 hide("#dots", t + 1.85)
 show("#no", t + 1.85); fx("#no", "scale:1.8", "scale:1", t + 1.85, 0.18, "power3.in"); fx("#play", "x:-24", "x:0", t + 2.0, 0.45, "elastic.out(1,0.2)"); cues.append([t + 1.85, "buzz", 0.9])
-t += 2.9
+t += 3.1
 body.append("</div>")
 
 end = [f'<div id="end"><div id="eh" class="m">{E(ep["end_head"])}</div>']
@@ -160,10 +160,9 @@ for i in range(len(chain)):
     if i:   # the whole list is there on the cut, so the screen is never empty
         fx(f"#e{i}", f"x:{50 + i * 30}", "x:0", at, 0.2)
     if i == 0: cues.append([at, "card", 0.9])
-at = t + 0.5
-show("#big", at); fx("#big", "scale:1.5", "scale:1", at, 0.24, "power4.in"); cues.append([at + 0.2, "impact", 0.9])
-show("#thr", at + 0.2)
-show("#closer", at + 0.45); cues.append([at + 0.45, "popup", 1.0])
-TOTAL = at + 2.1
+show("#big", t); fx("#big", "scale:1.25", "scale:1", t, 0.2, "power4.in"); cues.append([t + 0.15, "impact", 0.9])
+show("#thr", t)
+show("#closer", t)
+TOTAL = t + 2.2
 
 write(out, "trade_chain", css, "\n".join(body), "\n".join(js), TOTAL, {"events": cues, "quiet": quiet})

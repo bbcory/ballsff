@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draft against the clock: a draft whiteboard, name stickers, a kitchen timer. Five picks at three seconds, one autopick, then
+"""Draft against the clock: a draft whiteboard, name stickers, a kitchen timer. Four or five picks at three seconds, one autopick, then
 what the picks really scored. build.py <out_dir> [episode.json]"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
@@ -7,7 +7,7 @@ from frame import E, load, need, write
 
 out, ep = load(__file__)
 R = ep["rounds"]
-need(len(R) == 5, "five rounds")
+need(4 <= len(R) <= 5, "four or five rounds")
 for r in R:
     need(len(r["options"]) == 3, "three names a round")
     need(r["act"] == "auto" and r.get("auto") or r["act"] == "take" and 0 <= r["take"] < 3, "a round is a take or an autopick")
@@ -51,15 +51,16 @@ css = """
 #end { position:absolute; left:0; top:0; visibility:hidden; }
 #eh { position:absolute; left:110px; top:266px; white-space:nowrap; font-size:42px; line-height:1.05; transform:rotate(-2deg); }
 #ew { position:absolute; white-space:nowrap; left:114px; top:334px; font-size:38px; font-weight:800; color:#555a66; }
-.row { position:absolute; left:100px; width:780px; height:158px; border:4px solid #15161a; border-radius:12px; box-shadow:7px 8px 0 rgba(0,0,0,.18); }
-.row .n { position:absolute; left:24px; top:8px; font-family:"League Gothic", sans-serif; font-size:80px; line-height:1; text-transform:uppercase; white-space:nowrap; }
-.row .p { position:absolute; right:24px; top:6px; font-family:"League Gothic", sans-serif; font-size:86px; line-height:1; line-height:1; visibility:hidden; }
-.alt { position:absolute; left:124px; font-size:44px; font-weight:800; white-space:nowrap; visibility:hidden; color:#15161a; }
-.row .p.low { background:#b3121d; color:#fff; border-radius:12px; padding:0 14px; right:14px; }
-.tot { position:absolute; top:1208px; width:390px; visibility:hidden; }
-.tot .v { font-family:"League Gothic", sans-serif; font-size:180px; line-height:1; white-space:nowrap; }
-.tot .k { font-size:52px; white-space:nowrap; }
-#closer { position:absolute; left:104px; top:1456px; font-size:58px; color:#c3272f; white-space:nowrap; visibility:hidden; transform:rotate(-2deg); }
+.pk { position:absolute; left:100px; top:400px; width:760px; height:760px; border:8px solid #15161a; border-radius:30px; box-shadow:14px 18px 0 rgba(0,0,0,.18); text-align:center; visibility:hidden; }
+.pk .n { position:absolute; left:0; top:34px; width:100%; font-family:"League Gothic", sans-serif; line-height:1; text-transform:uppercase; white-space:nowrap; }
+.pk .p { position:absolute; left:0; top:190px; width:100%; font-family:"League Gothic", sans-serif; font-size:350px; line-height:1; }
+.pk .p.low { color:#b3121d; }
+.pk .g { position:absolute; left:0; top:540px; width:100%; font-size:50px; font-weight:800; }
+.pk .x { position:absolute; left:20px; right:20px; bottom:30px; background:#fff; border-radius:18px; font-size:60px; line-height:110px; white-space:nowrap; }
+.tot { position:absolute; left:104px; width:760px; visibility:hidden; }
+.tot .v { font-family:"League Gothic", sans-serif; font-size:300px; line-height:1; white-space:nowrap; }
+.tot .k { font-size:64px; white-space:nowrap; }
+#closer { position:absolute; left:104px; top:1300px; font-size:58px; color:#c3272f; white-space:nowrap; visibility:hidden; transform:rotate(-2deg); }
 """
 
 cues, js = [], []
@@ -83,12 +84,12 @@ body.append('<div id="team"><div class="h m">my team</div>' + "".join(
 
 TOPS = [640, 884, 1128]
 # How long each round takes: the first pick is quick, the third runs the clock out, the fourth is a snap.
-GAP = [0.5, 0.3, 0.55, 0.24, 0.4]
-STAY = [0.75, 0.55, 1.55, 0.45, 0.65]
+GAP = [0.5, 0.3, 0.55, 0.34, 0.34]
+STAY = [0.75, 0.55, 1.55, 0.65, 0.65]
 t = 0.0
 shown = None
 for k, r in enumerate(R):
-    tilt = [(-1.4, 0.9, -0.6), (0.8, -1.2, 1.1), (-0.5, 1.3, -1.1), (1.2, -0.7, 0.6), (-1.0, 0.5, -1.3)][k]
+    tilt = [(-1.4, 0.9, -0.6), (0.8, -1.2, 1.1), (-0.5, 1.3, -1.1), (-1.0, 0.5, -1.3), (1.2, -0.7, 0.6)][k]
     parts = [f'<div class="round" id="r{k}"><div class="say m" id="say{k}">{E(r["say"])}</div>']
     for j, p in enumerate(r["options"]):
         parts.append(f'<div class="st" id="s{k}_{j}" style="top:{TOPS[j]}px;background:{COL[p["pos"]]};transform:rotate({tilt[j]}deg)">'
@@ -147,42 +148,44 @@ body.append("</div>")
 
 # The end: what those five really scored, one at a time, then the sum, then what was there.
 end = [f'<div id="end"><div id="eh" class="m" data-layout-allow-occlusion>{E(ep["end_head"])}</div><div id="ew">{E(ep["through"])}</div>']
-order = sorted(range(5), key=lambda i: -mine[i]["pts"])   # best first, the worst bust last
+order = sorted(range(len(R)), key=lambda i: -mine[i]["pts"])   # best first, the worst bust last
 mine, best = [mine[i] for i in order], [best[i] for i in order]
-Y = [382 + i * 164 for i in range(5)]
+N = len(R)
 for i, (p, b) in enumerate(zip(mine, best)):
-    y, miss = Y[i], b["name"] != p["name"]
-    end.append(f'<div class="row" id="rw{i}" style="top:{y}px;background:{COL[p["pos"]]}"><div class="n" style="font-size:{size(p["name"], 80, 440)}px">{E(p["name"])}</div><div class="p{" low" if p["pts"] < 120 else ""}" id="pt{i}">{f1(p["pts"])}</div></div>')
-    end.append(f'<div class="alt" id="al{i}" style="top:{y + 98}px" data-layout-allow-overlap data-layout-allow-occlusion>' + ((f'{p["games"]} games. ' if p.get("games") else '') + f'{E(b.get("short", b["name"].split()[-1]))} had {f1(b["pts"])}' if miss else "right pick") + '</div>')
-end.append(f'<div class="tot" id="sum" style="left:104px"><div class="v" style="color:#b3121d">{f1(total)}</div><div class="k m">{E(ep["mine_label"])}</div></div>'
-           f'<div class="tot" id="could" style="left:500px"><div class="v" style="color:#0f7a43">{f1(could)}</div><div class="k m">{E(ep["best_label"])}</div></div>'
+    miss = b["name"] != p["name"]
+    under = f'passed on {b.get("short", b["name"].split()[-1])}: {f1(b["pts"])}' if miss else "right pick"
+    games = f'in {p["games"]} games' if p.get("games") else "PPR points"
+    end.append(f'<div class="pk" id="pk{i}" style="background:{COL[p["pos"]]}"><div class="n" style="font-size:{size(p["name"], 130, 690)}px">{E(p["name"])}</div>'
+               f'<div class="p{" low" if p["pts"] < 120 else ""}" id="pt{i}">{f1(p["pts"])}</div><div class="g">{games}</div><div class="x m" id="al{i}">{E(under)}</div></div>')
+end.append(f'<div class="tot" id="sum" style="top:400px"><div class="v" style="color:#b3121d">{f1(total)}</div><div class="k m">{E(ep["mine_label"])}</div></div>'
+           f'<div class="tot" id="could" style="top:830px"><div class="v" style="color:#0f7a43">{f1(could)}</div><div class="k m">{E(ep["best_label"])}</div></div>'
            f'<div id="closer" class="m">{E(ep["closer"])}</div></div>')
 body.append("".join(end))
 
 t_end = t   # on the cut, never a bare board between
 gone("#play", t_end)
 show("#end", t_end)
-for i in range(5):
-    show(f"#rw{i}", t_end)
-# Score and what was there, together, one card at a time: the bad ones shake and get stamped, the second one hangs.
-at = t_end + 0.25
-quiet = [[t_end, t_end + 2.2]]
-for i, wait in enumerate([0.28, 0.28, 0.34, 0.6, 0.55]):
-    slap(f"#pt{i}", at, 0, False)
-    show(f"#al{i}", at)
+# One pick at a time, best first, the worst bust last and longest.
+at = t_end
+quiet = []
+for i in range(N):
+    last_one = i == N - 1
+    show(f"#pk{i}", at)
     low = mine[i]["pts"] < 120
-    cues.append([at, "buzz" if mine[i]["pts"] < 40 else "low" if low else "ding", 0.9])
+    slap(f"#al{i}", at + (0.6 if last_one else 0.4), -1.5, False)
+    cues.append([at, "card", 0.8])
+    cues.append([at + 0.05, "buzz" if mine[i]["pts"] < 40 else "low" if low else "ding", 0.9])
     if low:
-        js.append(f'tl.fromTo("#rw{i}", {{ x:-26 }}, {{ x:0, duration:0.4, ease:"elastic.out(1,0.2)", immediateRender:false }}, {at:.3f});')
-    at += wait
-at += 0.1
+        js.append(f'tl.fromTo("#pk{i}", {{ x:-34 }}, {{ x:0, duration:0.45, ease:"elastic.out(1,0.2)", immediateRender:false }}, {at:.3f});')
+    at += 1.75 if last_one else 0.95
+    gone(f"#pk{i}", at)
 cues.append([at - 0.6, "riser:0.6", 0.6])
-slap("#sum", at, -2, False)
+show("#sum", at)
 cues.append([at, "impact", 0.9])
-slap("#could", at + 0.65, 2, False)
-cues.append([at + 0.65, "stamp", 1.0])
-show("#closer", at + 1.2)
-cues.append([at + 1.2, "popup", 0.9])
-TOTAL = at + 2.3
+slap("#could", at + 0.6, 2, False)
+cues.append([at + 0.6, "stamp", 1.0])
+show("#closer", at + 1.1)
+cues.append([at + 1.1, "popup", 0.9])
+TOTAL = at + 3.0
 
 write(out, "draft_clock", css, "\n".join(body), "\n".join(js), TOTAL, {"events": cues, "quiet": quiet})

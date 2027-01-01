@@ -94,33 +94,6 @@
    ]
   },
   {
-   "say": "ok focus. round 4",
-   "clock": 3,
-   "act": "take",
-   "take": 0,
-   "after": "fine",
-   "options": [
-    {
-     "name": "Jaylen Warren",
-     "pos": "RB",
-     "team": "PIT",
-     "pts": 190.5
-    },
-    {
-     "name": "RJ Harvey",
-     "pos": "RB",
-     "team": "DEN",
-     "pts": 125.0
-    },
-    {
-     "name": "Courtland Sutton",
-     "pos": "WR",
-     "team": "DEN",
-     "pts": 75.9
-    }
-   ]
-  },
-  {
    "say": "last one. te",
    "clock": 3,
    "act": "take",
