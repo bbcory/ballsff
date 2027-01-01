@@ -42,7 +42,7 @@ css = """
 .row .l { position:absolute; left:0; top:0; width:170px; height:188px; border-radius:30px 0 0 30px; text-align:center; font-size:150px; line-height:198px; color:#10221e; }
 .tile { position:absolute; left:0; top:0; width:374px; height:156px; border-radius:24px; border:7px solid #fff; color:#fff; text-align:center; z-index:3; }
 .tile .n { position:absolute; left:0; top:42px; width:100%; }
-.tile .p { position:absolute; left:0; top:54px; width:100%; height:98px; line-height:98px; font-size:96px; visibility:hidden; }
+.tile .p { position:absolute; left:190px; top:42px; width:170px; height:98px; line-height:98px; font-size:96px; visibility:hidden; }
 .tile .u { position:absolute; left:0; top:6px; width:100%; font-size:28px; font-weight:800; }
 .halo { position:absolute; left:0; top:0; width:400px; height:182px; border:16px solid #ff2d55; border-radius:34px; visibility:hidden; z-index:4; }
 .say { position:absolute; left:60px; width:960px; visibility:hidden; z-index:8; }
@@ -122,7 +122,7 @@ for n, i in enumerate(order):
     if big:
         t += 0.35
     show(f"#p{i}", t)
-    js.append(f'tl.to("#n{i}", {{ y:-14, scale:0.64, duration:0.12 }}, {t:.3f});')
+    js.append(f'tl.to("#n{i}", {{ x:-86, scale:0.58, duration:0.12 }}, {t:.3f});')
     fx(f"#p{i}", "scale:2", "scale:1", t, 0.14, "power4.in")
     cues.append([t + 0.12, "impact" if big else "slap", 0.9])
     t += 0.6 if big else 0.28
