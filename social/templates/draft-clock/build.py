@@ -158,7 +158,7 @@ end.append(f'<div id="sum">{f1(total)}</div><div id="sumw" class="m">points. ouc
            f'<div id="could" class="m">could have had {f1(could)}</div><div id="closer" class="m">{E(ep["closer"])}</div></div>')
 body.append("".join(end))
 
-t_end = t + 0.05
+t_end = t   # on the cut, never a bare board between
 gone("#play", t_end)
 show("#end", t_end)
 for i in range(5):
