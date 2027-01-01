@@ -1,18 +1,115 @@
 {
  "episode": 1,
  "through": "points a game, weeks 1-16, PPR",
- "title": "how far can i trade my worst bench guy",
- "start": {"name": "Courtland Sutton", "pos": "WR", "team": "DEN", "number": 14, "ppg": 5.4},
+ "title": "5.4 a game. how far can i trade him?",
+ "start": {
+  "name": "Courtland Sutton",
+  "pos": "WR",
+  "team": "DEN",
+  "number": 14,
+  "ppg": 5.4
+ },
  "steps": [
-  {"from": "dev", "offer": "worthy for sutton?", "say": "sure", "hold": 1.0, "get": {"name": "Xavier Worthy", "pos": "WR", "team": "KC", "number": 1, "ppg": 6.0}},
-  {"from": "marcus", "offer": "i need a wr. aaron jones?", "say": "YES", "hold": 1.0, "get": {"name": "Aaron Jones", "pos": "RB", "team": "MIN", "number": 33, "ppg": 11.3}},
-  {"from": "tay", "offer": "jones for jaylen warren", "say": "ok", "hold": 0.7, "get": {"name": "Jaylen Warren", "pos": "RB", "team": "PIT", "number": 30, "ppg": 12.7}},
-  {"from": "big nick", "offer": "i'll do henry for warren", "say": "wait. he said yes??", "hold": 1.5, "get": {"name": "Derrick Henry", "pos": "RB", "team": "BAL", "number": 22, "ppg": 14.2}},
-  {"from": "jay", "offer": "SAQUON for henry. today only", "say": "ITS SAQUON. accept", "hold": 1.7, "get": {"name": "Saquon Barkley", "pos": "RB", "team": "PHI", "number": 26, "ppg": 9.2}, "sag": "...i should've looked"},
-  {"from": "my cousin", "offer": "jefferson for saquon. i miss him", "say": "DONE. no takebacks", "hold": 1.2, "get": {"name": "Justin Jefferson", "pos": "WR", "team": "MIN", "number": 17, "ppg": 14.3}},
-  {"from": "dev", "offer": "chase for jefferson?", "say": "bro", "hold": 1.4, "get": {"name": "Ja'Marr Chase", "pos": "WR", "team": "CIN", "number": 1, "ppg": 19.3}}
+  {
+   "from": "dev",
+   "offer": "worthy for sutton? i'm bored",
+   "say": "sure",
+   "hold": 0.9,
+   "get": {
+    "name": "Xavier Worthy",
+    "pos": "WR",
+    "team": "KC",
+    "number": 1,
+    "ppg": 6.0
+   }
+  },
+  {
+   "from": "marcus",
+   "offer": "i need a wr. aaron jones?",
+   "say": "YES",
+   "hold": 0.8,
+   "get": {
+    "name": "Aaron Jones",
+    "pos": "RB",
+    "team": "MIN",
+    "number": 33,
+    "ppg": 11.3
+   }
+  },
+  {
+   "from": "tay",
+   "offer": "warren for jones? bye week help",
+   "say": "ok",
+   "hold": 0.5,
+   "get": {
+    "name": "Jaylen Warren",
+    "pos": "RB",
+    "team": "PIT",
+    "number": 30,
+    "ppg": 12.7
+   }
+  },
+  {
+   "from": "big nick",
+   "offer": "i'm 1-5. henry for warren",
+   "say": "you serious??",
+   "hold": 1.0,
+   "get": {
+    "name": "Derrick Henry",
+    "pos": "RB",
+    "team": "BAL",
+    "number": 22,
+    "ppg": 14.2
+   }
+  },
+  {
+   "from": "jay",
+   "offer": "SAQUON for henry. today only",
+   "say": "ITS SAQUON. yes",
+   "hold": 1.5,
+   "get": {
+    "name": "Saquon Barkley",
+    "pos": "RB",
+    "team": "PHI",
+    "number": 26,
+    "ppg": 9.2
+   },
+   "sag": "...i should've looked"
+  },
+  {
+   "from": "my cousin",
+   "offer": "jefferson for saquon. i went to penn state",
+   "say": "DONE. no takebacks",
+   "hold": 1.2,
+   "get": {
+    "name": "Justin Jefferson",
+    "pos": "WR",
+    "team": "MIN",
+    "number": 18,
+    "ppg": 16.3
+   }
+  },
+  {
+   "from": "dev",
+   "offer": "chase for jefferson? i'm a vikings fan",
+   "say": "bro. YES",
+   "hold": 0.9,
+   "get": {
+    "name": "Ja'Marr Chase",
+    "pos": "WR",
+    "team": "CIN",
+    "number": 1,
+    "ppg": 19.3
+   }
+  }
  ],
- "last": {"me": "gibbs for chase?", "from": "marcus", "reply": "lol no", "name": "Jahmyr Gibbs", "ppg": 29.1},
+ "last": {
+  "me": "chase for your gibbs?",
+  "from": "marcus",
+  "reply": "lol no",
+  "name": "Jahmyr Gibbs",
+  "ppg": 29.1
+ },
  "end_head": "bench guy to Ja'Marr Chase",
- "closer": "the league wants a vote"
+ "closer": "veto or legit?"
 }

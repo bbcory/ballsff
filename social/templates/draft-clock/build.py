@@ -29,36 +29,37 @@ css = """
   linear-gradient(#0000 0 118px, rgba(38,90,160,.13) 118px 121px) 0 0/100% 121px, linear-gradient(90deg, #0000 0 178px, rgba(38,90,160,.09) 178px 181px) 0 0/181px 100%, #f7f4ea; }
 .rail { position:absolute; left:0; width:1080px; height:96px; background:linear-gradient(#c9a06a,#a9794a); box-shadow:0 8px 24px rgba(0,0,0,.25); }
 .m { font-family:"Marker", cursive; }
-#t1 { position:absolute; left:106px; top:250px; font-size:72px; line-height:1.05; white-space:nowrap; transform:rotate(-2deg); }
-#t2 { position:absolute; left:112px; top:350px; font-size:44px; color:#c3272f; transform:rotate(-2deg); white-space:nowrap; }
-.say { position:absolute; left:110px; top:446px; width:490px; font-size:52px; line-height:1.08; visibility:hidden; }
-#timer { position:absolute; left:626px; top:428px; width:206px; height:206px; border-radius:50%; background:#e2333c; border:12px solid #8f1219; box-shadow:0 14px 0 rgba(0,0,0,.18); }
+#t1 { position:absolute; left:106px; top:246px; font-size:82px; line-height:1.05; white-space:nowrap; transform:rotate(-2deg); }
+#t2 { position:absolute; left:112px; top:356px; font-size:50px; color:#c3272f; transform:rotate(-2deg); white-space:nowrap; }
+.say { position:absolute; left:110px; top:456px; width:520px; font-size:56px; line-height:1.08; visibility:hidden; }
+#timer { position:absolute; left:660px; top:420px; width:206px; height:206px; border-radius:50%; background:#e2333c; border:12px solid #8f1219; box-shadow:0 14px 0 rgba(0,0,0,.18); }
 #timer::before { content:""; position:absolute; left:73px; top:-42px; width:36px; height:34px; border-radius:10px 10px 0 0; background:#8f1219; }
 .dig { position:absolute; left:0; top:12px; width:182px; text-align:center; font-family:"League Gothic", sans-serif; font-size:170px; line-height:1; color:#fff; visibility:hidden; }
 .round { position:absolute; left:0; top:0; visibility:hidden; }
-.st { position:absolute; left:110px; width:700px; height:154px; border-radius:14px; border:5px solid #15161a; box-shadow:9px 11px 0 rgba(0,0,0,.2); }
+.st { position:absolute; left:100px; width:780px; height:180px; border-radius:14px; border:5px solid #15161a; box-shadow:9px 11px 0 rgba(0,0,0,.2); }
 .st .n { position:absolute; left:28px; top:8px; font-family:"League Gothic", sans-serif; line-height:1; white-space:nowrap; text-transform:uppercase; }
-.st .w { position:absolute; left:30px; bottom:6px; font-size:26px; font-weight:800; letter-spacing:.06em; white-space:nowrap; }
-.mark { position:absolute; left:90px; width:740px; height:196px; border:11px solid #c3272f; border-radius:50%; opacity:0; }
-.strike { position:absolute; left:130px; width:660px; height:12px; border-radius:8px; background:#15161a; transform:scaleX(0); transform-origin:left center; }
-.after { position:absolute; left:110px; top:1172px; font-size:50px; color:#c3272f; white-space:nowrap; transform:rotate(-3deg); visibility:hidden; }
-#auto { position:absolute; left:128px; top:880px; width:664px; height:150px; visibility:hidden; background:#15161a; color:#fff; border-radius:16px; transform:rotate(-4deg); box-shadow:10px 14px 0 rgba(0,0,0,.25); }
+.st .w { position:absolute; left:30px; bottom:8px; font-size:34px; font-weight:800; letter-spacing:.06em; white-space:nowrap; }
+.mark { position:absolute; left:80px; width:820px; height:222px; border:11px solid #c3272f; border-radius:50%; opacity:0; }
+.strike { position:absolute; left:120px; width:740px; height:12px; border-radius:8px; background:#15161a; transform:scaleX(0); transform-origin:left center; }
+.after { position:absolute; left:110px; top:1262px; font-size:64px; color:#c3272f; white-space:nowrap; transform:rotate(-3deg); visibility:hidden; }
+#auto { position:absolute; left:110px; top:900px; width:760px; height:180px; visibility:hidden; background:#15161a; color:#fff; border-radius:16px; transform:rotate(-4deg); box-shadow:10px 14px 0 rgba(0,0,0,.25); }
 #auto .a { position:absolute; left:30px; top:12px; font-size:30px; color:#ff5a63; }
-#auto .n { position:absolute; left:30px; top:48px; font-family:"League Gothic", sans-serif; font-size:94px; line-height:1; text-transform:uppercase; white-space:nowrap; }
-#team { position:absolute; left:110px; top:1258px; }
+#auto .n { position:absolute; left:30px; top:52px; font-family:"League Gothic", sans-serif; font-size:116px; line-height:1; text-transform:uppercase; white-space:nowrap; }
+#team { position:absolute; left:110px; top:1356px; }
 #team .h { font-size:34px; white-space:nowrap; }
 .mini { position:absolute; width:336px; height:76px; border:4px solid #15161a; border-radius:10px; font-family:"League Gothic", sans-serif; font-size:52px; line-height:68px; padding-left:16px; white-space:nowrap; overflow:hidden; text-transform:uppercase; visibility:hidden; }
 #end { position:absolute; left:0; top:0; visibility:hidden; }
 #eh { position:absolute; left:110px; top:266px; white-space:nowrap; font-size:42px; line-height:1.05; transform:rotate(-2deg); }
 #ew { position:absolute; white-space:nowrap; left:114px; top:350px; font-size:30px; font-weight:800; color:#555a66; }
-.row { position:absolute; left:110px; width:700px; height:126px; border:4px solid #15161a; border-radius:12px; box-shadow:7px 8px 0 rgba(0,0,0,.18); }
-.row .n { position:absolute; left:22px; top:10px; font-family:"League Gothic", sans-serif; font-size:72px; line-height:1; text-transform:uppercase; white-space:nowrap; }
-.row .p { position:absolute; right:22px; top:18px; font-family:"League Gothic", sans-serif; font-size:92px; line-height:1; visibility:hidden; }
-.alt { position:absolute; left:136px; font-size:30px; font-weight:800; white-space:nowrap; visibility:hidden; color:#15161a; }
-#sum { position:absolute; left:110px; top:1096px; font-family:"League Gothic", sans-serif; font-size:190px; line-height:1; visibility:hidden; white-space:nowrap; }
-#sumw { position:absolute; left:500px; top:1140px; font-size:40px; line-height:1.1; width:320px; visibility:hidden; }
-#could { position:absolute; left:110px; top:1304px; font-size:56px; white-space:nowrap; visibility:hidden; }
-#closer { position:absolute; left:110px; top:1390px; font-size:52px; color:#c3272f; white-space:nowrap; visibility:hidden; transform:rotate(-2deg); }
+.row { position:absolute; left:100px; width:780px; height:148px; border:4px solid #15161a; border-radius:12px; box-shadow:7px 8px 0 rgba(0,0,0,.18); }
+.row .n { position:absolute; left:24px; top:8px; font-family:"League Gothic", sans-serif; font-size:76px; line-height:1; text-transform:uppercase; white-space:nowrap; }
+.row .p { position:absolute; right:24px; top:12px; font-family:"League Gothic", sans-serif; font-size:118px; line-height:1; visibility:hidden; }
+.alt { position:absolute; left:126px; font-size:38px; font-weight:800; white-space:nowrap; visibility:hidden; color:#15161a; }
+.bust { position:absolute; left:560px; width:150px; text-align:center; border:7px solid #b3121d; border-radius:12px; color:#b3121d; background:#fff; font-size:40px; line-height:64px; visibility:hidden; }
+#sum { position:absolute; left:110px; top:1160px; font-family:"League Gothic", sans-serif; font-size:170px; line-height:1; visibility:hidden; white-space:nowrap; }
+#sumw { position:absolute; left:470px; top:1195px; font-size:48px; line-height:1.1; width:320px; visibility:hidden; }
+#could { position:absolute; left:110px; top:1338px; font-size:56px; white-space:nowrap; visibility:hidden; }
+#closer { position:absolute; left:110px; top:1412px; font-size:54px; color:#c3272f; white-space:nowrap; visibility:hidden; transform:rotate(-2deg); }
 """
 
 cues, js = [], []
@@ -80,7 +81,7 @@ body = ['<div class="board"></div><div class="rail" style="top:0"></div><div cla
 body.append('<div id="team"><div class="h m">my team</div>' + "".join(
     f'<div class="mini" id="mi{i}" style="left:{(i % 2) * 356}px;top:{50 + (i // 2) * 88}px;background:{COL[p["pos"]]}">{E(p["name"])}</div>' for i, p in enumerate(mine)) + '</div>')
 
-TOPS = [652, 824, 996]
+TOPS = [648, 850, 1052]
 # How long each round takes: the first pick is quick, the third runs the clock out, the fourth is a snap.
 GAP = [0.62, 0.55, 0.78, 0.42, 0.62]
 STAY = [0.85, 0.75, 1.7, 0.6, 0.9]
@@ -91,8 +92,8 @@ for k, r in enumerate(R):
     parts = [f'<div class="round" id="r{k}"><div class="say m" id="say{k}">{E(r["say"])}</div>']
     for j, p in enumerate(r["options"]):
         parts.append(f'<div class="st" id="s{k}_{j}" style="top:{TOPS[j]}px;background:{COL[p["pos"]]};transform:rotate({tilt[j]}deg)">'
-                     f'<div class="n" style="font-size:{size(p["name"], 94, 640)}px">{E(p["name"])}</div><div class="w">{p["pos"]} · {p["team"]}</div></div>'
-                     f'<div class="strike" id="x{k}_{j}" style="top:{TOPS[j] + 74}px"></div>')
+                     f'<div class="n" style="font-size:{size(p["name"], 112, 730)}px">{E(p["name"])}</div><div class="w">{p["pos"]} · {p["team"]}</div></div>'
+                     f'<div class="strike" id="x{k}_{j}" style="top:{TOPS[j] + 88}px"></div>')
     if r["act"] == "take":
         parts.append(f'<div class="mark" data-layout-allow-overlap id="mk{k}" style="top:{TOPS[r["take"]] - 21}px"></div>')
     parts.append(f'<div class="after m" id="af{k}">{E(r["after"])}</div></div>')
@@ -146,11 +147,13 @@ body.append("</div>")
 
 # The end: what those five really scored, one at a time, then the sum, then what was there.
 end = [f'<div id="end"><div id="eh" class="m" data-layout-allow-occlusion>{E(ep["end_head"])}</div><div id="ew">{E(ep["through"])}</div>']
+Y = [388 + i * 156 for i in range(5)]
 for i, (p, b) in enumerate(zip(mine, best)):
-    y = 410 + i * 138
-    end.append(f'<div class="row" id="rw{i}" style="top:{y}px;background:{COL[p["pos"]]}"><div class="n" style="font-size:{size(p["name"], 66, 420)}px">{E(p["name"])}</div><div class="p" id="pt{i}">{f1(p["pts"])}</div></div>')
-    if b["name"] != p["name"]:
-        end.append(f'<div class="alt" id="al{i}" style="top:{y + 82}px" data-layout-allow-overlap data-layout-allow-occlusion>not {E(b["name"])} ({f1(b["pts"])})</div>')
+    y, miss = Y[i], b["name"] != p["name"]
+    end.append(f'<div class="row" id="rw{i}" style="top:{y}px;background:{COL[p["pos"]]}"><div class="n" style="font-size:{size(p["name"], 76, 470)}px">{E(p["name"])}</div><div class="p" id="pt{i}">{f1(p["pts"])}</div></div>')
+    end.append(f'<div class="alt" id="al{i}" style="top:{y + 92}px" data-layout-allow-overlap data-layout-allow-occlusion>' + (f'{E(ep["end_miss"])} {E(b["name"])} {f1(b["pts"])}' if miss else "right pick") + '</div>')
+    if p["pts"] < 120:
+        end.append(f'<div class="bust m" id="bu{i}" style="top:{y + 18}px" data-layout-allow-overlap data-layout-allow-occlusion>bust</div>')
 end.append(f'<div id="sum">{f1(total)}</div><div id="sumw" class="m">points. ouch</div>'
            f'<div id="could" class="m">could have had {f1(could)}</div><div id="closer" class="m">{E(ep["closer"])}</div></div>')
 body.append("".join(end))
@@ -159,32 +162,28 @@ t_end = t + 0.05
 gone("#play", t_end)
 show("#end", t_end)
 for i in range(5):
-    slap(f"#rw{i}", t_end + 0.07 * i, [-0.7, 0.6, -0.4, 0.8, -0.6][i], i == 0)
-# The numbers come out unevenly: quick, then the bad one hangs, and the last one makes you wait.
-at = t_end + 0.9
-quiet = [[t_end, t_end + 5.6]]
-for i, wait in enumerate([0.75, 1.05, 0.6, 0.55, 1.1]):
+    show(f"#rw{i}", t_end)
+# Score and what was there, together, one card at a time: the bad ones shake and get stamped, the second one hangs.
+at = t_end + 0.35
+quiet = [[t_end, t_end + 3.6]]
+for i, wait in enumerate([0.65, 0.95, 0.6, 0.5, 0.65]):
     slap(f"#pt{i}", at, 0, False)
+    show(f"#al{i}", at)
     low = mine[i]["pts"] < 120
     cues.append([at, "buzz" if mine[i]["pts"] < 40 else "low" if low else "ding", 0.9])
     if low:
-        js.append(f'tl.fromTo("#rw{i}", {{ x:-18 }}, {{ x:0, duration:0.45, ease:"elastic.out(1,0.2)", immediateRender:false }}, {at:.3f});')
+        slap(f"#bu{i}", at + 0.22, [-9, 7, -6, 8, -7][i])
+        js.append(f'tl.fromTo("#rw{i}", {{ x:-26 }}, {{ x:0, duration:0.45, ease:"elastic.out(1,0.2)", immediateRender:false }}, {at:.3f});')
     at += wait
-at += 0.25
-cues.append([at - 0.9, "riser:0.9", 0.6])
+at += 0.1
+cues.append([at - 0.7, "riser:0.7", 0.6])
 slap("#sum", at, -2, False)
 cues.append([at, "impact", 0.9])
-show("#sumw", at + 0.45)
-at += 1.2
-for i in range(5):
-    if best[i]["name"] != mine[i]["name"]:
-        show(f"#al{i}", at)
-        cues.append([at, "pop", 0.8])
-        at += 0.28
-show("#could", at + 0.2)
-cues.append([at + 0.2, "stamp", 1.0])
-show("#closer", at + 1.0)
-cues.append([at + 1.0, "popup", 0.9])
-TOTAL = at + 2.7
+show("#sumw", at + 0.35)
+show("#could", at + 0.8)
+cues.append([at + 0.8, "stamp", 1.0])
+show("#closer", at + 1.35)
+cues.append([at + 1.35, "popup", 0.9])
+TOTAL = at + 3.0
 
 write(out, "draft_clock", css, "\n".join(body), "\n".join(js), TOTAL, {"events": cues, "quiet": quiet})
