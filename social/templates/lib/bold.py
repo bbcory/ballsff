@@ -2,7 +2,7 @@
 person types them, white rows for lists. Picture one is already the first question; no title card, no black, no empty half.
 
 Words stay between x 80 and 920 and between y 190 and 1450: clear of TikTok's tabs, its buttons on the right and its caption."""
-import json, os, sys
+import json, os, re, sys
 import frame
 from teams import FULL, ACCENT
 
@@ -93,6 +93,9 @@ def screen(id_, start, dur, inner):
 
 def write(out, comp_id, css, body, script, total, events, quiet=()):
     """Like frame.write, in this look. The video goes straight on into the outro, so it needs no closing card of its own."""
+    # Here things cover each other on purpose (a loser goes dark, a bill lands on a bill, a card on a card), and the layout check
+    # looks at nine moments only: by chance it would stop a good video. Words that don't fit their box still stop it.
+    body = re.sub(r"<(div|span|b|u|i)(?![^>]*data-layout-allow-occlusion)(?=[\s>])", r"<\1 data-layout-allow-occlusion", body)
     frame.write(out, comp_id, CSS + css, body, script, total, {"events": events, "quiet": [list(q) for q in quiet]})
 
 

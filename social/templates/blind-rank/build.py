@@ -12,14 +12,14 @@ truth = sorted(D, key=lambda n: -D[n]["ppg"])
 TRUE = {n: i + 1 for i, n in enumerate(truth)}
 score = sum(1 for n, s, _ in ORDER if TRUE[n] == s)
 ORD = {1: "1st", 2: "2nd", 3: "3rd", 4: "4th", 5: "5th"}
-PER = [2.5, 2.1, 2.1, 2.1, 2.4]
+PER = [2.0, 1.55, 1.5, 1.45, 1.6]
 rev = [sum(PER[:k]) for k in range(5)]
-lock = [rev[k] + PER[k] - 0.62 for k in range(5)]
+lock = [rev[k] + PER[k] - 0.5 for k in range(5)]
 T_TRUTH = sum(PER)
-told = {n: T_TRUTH + 0.75 + (5 - TRUE[n]) * 0.5 for n in D}   # from the real last up to the real first
-T_SORT = T_TRUTH + 0.75 + 5 * 0.5 + 0.35
+told = {n: T_TRUTH + 0.55 + (5 - TRUE[n]) * 0.48 for n in D}   # from the real last up to the real first
+T_SORT = T_TRUTH + 0.55 + 5 * 0.48 + 0.4
 T_END = T_SORT + 1.05
-TOTAL = T_END + 2.6
+TOTAL = T_END + 2.2
 LX, LW, LY, LH = 60, 176, 960, 560      # the lockers
 
 
@@ -36,7 +36,7 @@ lockers = "".join(f'<div class="lk" style="left:{LX + i * (LW + 12)}px"><div cla
 hung = "".join(f'<div class="hg" id="r{k}" style="left:{LX + (s - 1) * (LW + 12)}px" {FREE}>{shirt(D[n]["team"], n, "", LW - 8)}'
                f'<div class="np" style="font-size:{min(40, gothic(last(n).upper(), LW - 30, 40))}px">{E(last(n).upper())}</div>'
                f'<div class="tr" id="t{k}"><u>{D[n]["ppg"]:g}</u><i style="background:{GREEN if TRUE[n] == s else RED}">{"&#10003;" if TRUE[n] == s else "is #" + str(TRUE[n])}</i></div></div>' for k, (n, s, _) in enumerate(ORDER))
-says = "".join(typed(f"say{k}", (o[2] or f"#{o[1]}").lower(), 838, 50, "y", clip=(rev[k] + PER[k] - 1.3, 1.3)) for k, o in enumerate(ORDER))
+says = "".join(typed(f"say{k}", (o[2] or f"#{o[1]}").lower(), 838, 50, "y", clip=(rev[k] + PER[k] - 1.15, 1.15)) for k, o in enumerate(ORDER))
 body = (f'<div id="wall" {FREE}></div><div id="rail"></div><div id="peg"></div>' + lockers + '<div id="bench"></div>' +
         "".join(hook(k, ORDER[k][0], ORDER[k][2]) for k in range(5)) + hung + says +
         typed("rule", f"blind ranking 5 {POS}s. no moving them after", 190, 50, clip=(0, T_TRUTH)) +
@@ -84,6 +84,7 @@ for k, (n, slot, _) in enumerate(ORDER):
         js += f'tl.to("#r{k}", {{ x: {(TRUE[n] - slot) * (LW + 12)}, duration: 0.8, ease: "power2.inOut" }}, {T_SORT:.3f});\n'
         if lift:
             js += f'tl.to("#r{k}", {{ y: {lift}, duration: 0.4, ease: "power2.out", yoyo: true, repeat: 1 }}, {T_SORT:.3f});\n'
+js += f'tl.to(".tr", {{ opacity: 0, duration: 0.08 }}, {T_SORT - 0.02:.3f});\ntl.to(".tr", {{ opacity: 1, duration: 0.12 }}, {T_SORT + 0.82:.3f});\n'
 js += f'tl.fromTo("#sc", {{ scale: 1.5, transformOrigin: "20% 50%" }}, {{ scale: 1, duration: 0.22, ease: "power4.in" }}, {T_END:.3f});\n'
 js += f'tl.fromTo("#fin", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.15 }}, {T_END + 0.5:.3f});\n'
 ev = [[rev[k], "whoosh", 0.7] for k in range(1, 5)] + [[lock[k] + 0.32, "stamp", 0.9] for k in range(5)] + [[T_TRUTH, "impact"]]

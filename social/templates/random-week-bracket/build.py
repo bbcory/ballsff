@@ -7,12 +7,12 @@ from bold import E, X, W, YELLOW, INK, FREE, full, trim, shade, last, first, got
 OUT, S = load(__file__)
 P, LOG, POS = S["players"], S["log"], str(S["position"]).upper()
 need(len(P) == 8 and len(LOG) == 7, "the bracket needs 8 players and 7 games")
-DUR = [2.4, 1.9, 1.9, 1.9, 2.3, 2.3, 3.6]
-LEFT4 = 1.7   # who is left, before the semifinals
+DUR = [2.0, 1.4, 1.35, 1.35, 2.3, 2.1, 3.3]
+LEFT4 = 1.5   # who is left, before the semifinals
 mt = [sum(DUR[:k]) + (LEFT4 if k > 3 else 0) for k in range(7)]
 T_4 = sum(DUR[:4])
 T_CH = sum(DUR) + LEFT4
-TOTAL = T_CH + 3.0
+TOTAL = T_CH + 2.5
 ROUND = ["first round"] * 4 + ["semifinal"] * 2 + ["final"]
 
 
@@ -22,7 +22,7 @@ def half(k, side, pi, pts):
     zone = (f'<div class="ez" style="top:{0 if up else 420}px; background-color:{c}"><div class="hatch"></div>'
             f'<div class="en" style="top:{(292 if up else 26)}px; font-size:{gothic(big, 860, 330) * .93:.0f}px; color:#fff; -webkit-text-stroke:{6}px {shade(c, .55)}">{E(big)}</div></div>')
     note = f'<div class="nb" style="top:{650 if up else 250}px">{E(first(p["name"]))}, #{pi + 1} seed</div>'
-    out_ = f'<div class="nb yl" style="top:{725 if up else 325}px">didn\'t play that week</div>' if pts == 0 else ""
+    out_ = f'<div class="nb yl" style="top:{690 if up else 290}px">didn\'t play that week</div>' if pts == 0 else ""
     return (f'<div class="hf" id="h{k}{side}" style="top:{0 if up else 960}px" {FREE}><div class="grass" style="top:{620 if up else 0}px; height:{340 if up else 420}px"></div>{zone}{note}'
             f'<div class="pt" id="p{k}{side}" style="top:{640 if up else 130}px">0</div><div class="dim" id="d{k}{side}"></div><div class="gone" id="g{k}{side}">{out_}</div></div>')
 
@@ -44,7 +44,7 @@ body = ("".join(duel(k) for k in range(7)) +
                f'<div class="stripe" style="top:330px"></div><div class="stripe" style="top:960px"></div>'
                f'<div class="en" id="cl" style="top:470px; font-size:{gothic(big, 860, 480) * .93:.0f}px; color:#fff; -webkit-text-stroke:8px {shade(full(c["team"]), .55)}">{E(big)}</div>' +
                typed("how", how, 1030, 62, "y") + typed("seed", sting, 1215, 50)) +
-        typed("rule", [f"top 8 fantasy {POS}s. a random week decides"], 190, 50) +
+        typed("rule", [f"top 8 fantasy {POS}s. one random week each time"], 190, 50) +
         "".join(typed(f"rd{i}", lbl, d2, 50, clip=(s, d)).replace("left:", "left:").replace('style="', 'style="left:350px; width:400px; ') for i, (lbl, d2, s, d) in enumerate([("semifinal", 925, mt[4], mt[6] - mt[4]), ("final", 925, mt[6], DUR[6])])))
 css = fonts(OUT, ("barlow-condensed-latin-700.woff2", "Barlow Condensed", 700)) + f"""
 .hf {{ position:absolute; left:0; width:1080px; height:960px; overflow:hidden; }}
@@ -57,7 +57,7 @@ css = fonts(OUT, ("barlow-condensed-latin-700.woff2", "Barlow Condensed", 700)) 
 .duo {{ position:absolute; left:{X}px; width:{W}px; }}
 .duo .nm {{ height:196px; line-height:196px; padding:0 30px; margin-bottom:10px; border:8px solid #fff; box-sizing:border-box; color:#fff; font-family:"League Gothic", sans-serif; white-space:nowrap; line-height:180px; }}
 .nb {{ position:absolute; left:{X}px; font-family:"Barlow Condensed"; font-weight:700; font-size:54px; line-height:1.15; color:#fff; white-space:nowrap; text-shadow:0 3px 0 rgba(0,0,0,.3); }}
-.nb.yl {{ background:{YELLOW}; color:{INK}; padding:0 16px; border-radius:10px; text-shadow:none; }}
+.nb.yl {{ background:{YELLOW}; color:{INK}; padding:2px 22px; border-radius:14px; text-shadow:none; font-size:84px; }}
 .pt {{ position:absolute; right:150px; width:420px; text-align:right; font-family:"League Gothic", sans-serif; font-size:250px; line-height:1; color:#fff; font-variant-numeric:tabular-nums; text-shadow:0 8px 0 rgba(0,0,0,.25); opacity:0; }}
 .gone, .dim {{ opacity:0; position:absolute; inset:0; }}
 .gone {{ z-index:3; }}
@@ -68,7 +68,7 @@ css = fonts(OUT, ("barlow-condensed-latin-700.woff2", "Barlow Condensed", 700)) 
 js, ev = "", []
 for k, (a, b, week, pa, pb, win) in enumerate(LOG):
     t, fin = mt[k], k == 6
-    spin, show = (1.2 if fin else 0.62), (0.8 if fin else 0.45)
+    spin, show = (1.3 if fin else 0.42 if k and k < 4 else 0.7), (0.45 if fin else 0.12)
     steps = 15 if fin else 9
     if k:
         js += f'tl.fromTo("#h{k}a", {{ x: -140 }}, {{ x: 0, duration: 0.25, ease: "power3.out" }}, {t:.3f});\ntl.fromTo("#h{k}b", {{ x: 140 }}, {{ x: 0, duration: 0.25, ease: "power3.out" }}, {t:.3f});\n'

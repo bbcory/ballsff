@@ -12,15 +12,15 @@ OUT, S = load(__file__)
 PICKS, GAMES = S["picks"], S["games"]
 NP, NG, PERFECT = len(PICKS), len(GAMES), S.get("perfect", False)
 need(4 <= NP <= 9 and NG >= 10, "perfect season needs its picks and games")
-PICK = 1.4
-pt = [k * PICK for k in range(NP)]
-T_S = NP * PICK
+LONG = [1.5, 0.95] + [0.7] * (NP - 3) + [0.9]   # dealt: eight in about six seconds
+pt = [sum(LONG[:k]) for k in range(NP)]
+T_S = sum(LONG)
 gt, t, wins = [], T_S + 0.6, 0
 for k, g in enumerate(GAMES):
     if k == NG - 1 and wins == NG - 1:
         t += 1.5   # one game from perfect: hold it
     gt.append(t)
-    t += (0.36 if k < 10 else 0.4) + (0.0 if g["win"] else 1.0)
+    t += (0.36 if wins == k else 0.24) + (0.0 if g["win"] else 1.0)
     wins += 1 if g["win"] else 0
 T_END = t + 0.2
 # What the playoffs did is its own beat: a last line about a game nobody saw looked like a mistake (graders, Jan 1 2027).
@@ -31,6 +31,13 @@ T_OUT = T_PO + (1.3 if after else 0)
 TOTAL = T_OUT + 2.5
 losses = [k for k, g in enumerate(GAMES) if not g["win"]]
 won_it = after.startswith(("won", "champ")) or "title game" in after and after.startswith("won")
+
+
+def halves(line):
+    """One long line as two, so it can be big."""
+    w = line.split()
+    cut = min(range(1, len(w)), key=lambda i: abs(len(" ".join(w[:i])) - len(" ".join(w[i:])))) if len(w) > 3 else 0
+    return [" ".join(w[:cut]), " ".join(w[cut:])] if cut else [line]
 
 
 def nick(team):
@@ -46,7 +53,7 @@ def words(line):
 def pick(k, p):
     """A football card, on the table."""
     c, e = full(p["abbr"]), trim(p["abbr"])
-    return (f'<div class="card clip" id="s{k}" data-start="{pt[k]:.3f}" data-duration="{PICK + (0.3 if k < NP - 1 else 0):.3f}" {FREE}><div class="ph" style="background:radial-gradient(circle at 50% 40%, {shade(c, 1.45)}, {shade(c, .62)})">'
+    return (f'<div class="card clip" id="s{k}" data-start="{pt[k]:.3f}" data-duration="{LONG[k] + (0.3 if k < NP - 1 else 0):.3f}" {FREE}><div class="ph" style="background:radial-gradient(circle at 50% 40%, {shade(c, 1.45)}, {shade(c, .62)})">'
             f'{shirt(p["abbr"], p["name"], "", 560)}<div class="yr" style="background:{e if e != "#ffffff" else INK}">{p["season"]}</div></div>'
             f'<div class="nm" {FREE} style="font-size:{min(104, int(660 / (len(p["name"]) * .46)))}px">{E(p["name"].upper())}</div><div class="st" {FREE}>{E(nick(p["team"]))} {E(p["pos"])}. {E(words(p["line"]))}</div></div>')
 
@@ -63,7 +70,7 @@ body = ('<div id="wood"></div>' + "".join(pick(k, p) for k, p in enumerate(PICKS
         typed("rule2", ["can it go 17-0?"], 170, 62, clip=(T_S, T_END - T_S)) +
         typed("sim", ["played out in our season simulator"], 262, 38, clip=(T_S, T_END - T_S)) +
         typed("fin", ["17-0. every single game."] if PERFECT else [f"{S['record']}. so close." if len(losses) == 1 else f"{S['record']}. nope."], 170, 72, "y", clip=(T_END, (T_PO if after else TOTAL) - T_END)) +
-        (typed("po", ["then the playoffs..."], 170, 72, clip=(T_PO, T_OUT - T_PO)) + typed("end", [after + "."], 170, 76, "y", clip=(T_OUT, TOTAL - T_OUT)) if after else "") +
+        (typed("po", ["then the playoffs..."], 170, 72, clip=(T_PO, T_OUT - T_PO)) + typed("end", halves(after + "."), 120, 92, "y", clip=(T_OUT, TOTAL - T_OUT)) if after else "") +
         f'<div id="red"></div>')
 css = fonts(OUT, ("bebas-neue-latin-400.woff2", "Bebas Neue", 400), ("barlow-latin-600.woff2", "Barlow", 600)) + f"""
 #wood {{ position:absolute; inset:0; background-color:#c48a52; background-image:repeating-linear-gradient(90deg, rgba(94,52,20,.5) 0 6px, transparent 6px 216px), repeating-linear-gradient(91deg, rgba(255,226,180,.16) 0 9px, transparent 9px 31px, rgba(94,52,20,.1) 31px 37px, transparent 37px 58px); }}
@@ -92,7 +99,7 @@ for k in range(NP):
         ev.append([pt[k], "swish", 0.8])
     else:
         js += f'tl.set("#s0", {{ rotation: {lean} }}, 0);\n'
-    at = pt[k] + PICK - 0.34
+    at = pt[k] + LONG[k] - 0.3
     js += f'tl.set("#c{k}", {{ opacity: 1 }}, {at:.3f});\ntl.fromTo("#c{k}", {{ y: -420, scale: 2.4 }}, {{ y: 0, scale: 1, duration: 0.26, ease: "power3.in", immediateRender: false }}, {at:.3f});\n'
     ev.append([at + 0.24, "stamp", 0.6])
 js += f'tl.to(".mi", {{ y: 700, duration: 0.35, ease: "power2.in", stagger: 0.02 }}, {T_S + 0.02:.3f});\n'
