@@ -1,133 +1,25 @@
 {
  "episode": 1,
- "through": "weeks 1-16, PPR",
- "title": "3 seconds. pick.",
- "sub": "no stats. beat my team",
- "rounds": [
-  {
-   "say": "gibbs just went. your pick",
-   "clock": 2,
-   "act": "take",
-   "take": 1,
-   "after": "my guy",
-   "options": [
-    {
-     "name": "Bijan Robinson",
-     "pos": "RB",
-     "team": "ATL",
-     "pts": 265.1
-    },
-    {
-     "name": "Saquon Barkley",
-     "pos": "RB",
-     "team": "PHI",
-     "pts": 110.4,
-     "games": 12
-    },
-    {
-     "name": "Ja'Marr Chase",
-     "pos": "WR",
-     "team": "CIN",
-     "pts": 289.7
-    }
-   ],
-   "react": "MY guy..."
-  },
-  {
-   "say": "round 2",
-   "clock": 2,
-   "act": "take",
-   "take": 1,
-   "after": "he's due",
-   "options": [
-    {
-     "name": "Justin Jefferson",
-     "pos": "WR",
-     "team": "MIN",
-     "pts": 228.2
-    },
-    {
-     "name": "A.J. Brown",
-     "pos": "WR",
-     "team": "NE",
-     "pts": 23.8,
-     "games": 4
-    },
-    {
-     "name": "Derrick Henry",
-     "pos": "RB",
-     "team": "BAL",
-     "pts": 212.4
-    }
-   ],
-   "react": "23.8??"
-  },
-  {
-   "say": "round 3. uhhh",
-   "clock": 2,
-   "act": "auto",
-   "after": "no no no",
-   "auto": {
-    "name": "Lamar Jackson",
-    "pos": "QB",
-    "team": "BAL",
-    "pts": 79.1,
-    "games": 5
-   },
-   "options": [
-    {
-     "name": "Tee Higgins",
-     "pos": "WR",
-     "team": "CIN",
-     "pts": 220.2
-    },
-    {
-     "name": "Breece Hall",
-     "pos": "RB",
-     "team": "NYJ",
-     "pts": 112.8
-    },
-    {
-     "name": "DJ Moore",
-     "pos": "WR",
-     "team": "BUF",
-     "pts": 176.3
-    }
-   ],
-   "react": "5 games??"
-  },
-  {
-   "say": "last one. te",
-   "clock": 2,
-   "act": "take",
-   "take": 0,
-   "after": "finally",
-   "options": [
-    {
-     "name": "George Kittle",
-     "pos": "TE",
-     "team": "SF",
-     "pts": 203.9
-    },
-    {
-     "name": "Sam LaPorta",
-     "pos": "TE",
-     "team": "DET",
-     "pts": 142.2
-    },
-    {
-     "name": "Mark Andrews",
-     "pos": "TE",
-     "team": "BAL",
-     "pts": 98.4
-    }
-   ],
-   "react": "ok one good one"
-  }
+ "through": "PPR points, weeks 1-16",
+ "column": 5,
+ "board": [
+  [["Gibbs","RB"],["McCaffrey","RB"],["Lamb","WR"],["Nacua","WR"],null,["Chase","WR"],["Robinson","RB"],["Jefferson","WR"],["St. Brown","WR"],["Taylor","RB"]],
+  [["Achane","RB"],["McBride","TE"],["Collins","WR"],["LaPorta","TE"],null,["Nabers","WR"],["Walker","RB"],["London","WR"],["Jeanty","RB"],["Cook","RB"]],
+  [["Jacobs","RB"],["Adams","WR"],["Williams","RB"],["Hubbard","RB"],null,["Higgins","WR"],["Allen","QB"],["Brown","RB"],["Hall","RB"],["Wilson","WR"]],
+  [["Flowers","WR"],["Mahomes","QB"],["Olave","WR"],["Bowers","TE"],null,["Pickens","WR"],["Burrow","QB"],["Evans","WR"],["Moore","WR"],["Andrews","TE"]]
  ],
- "end_head": "what they actually scored",
- "end_miss": "could've had",
- "closer": "my dog drafts better",
- "mine_label": "my team",
- "best_label": "best picks"
+ "rounds": [
+  {"choices": [["Bijan Robinson","RB","ATL"],["Saquon Barkley","RB","PHI"],["Ja'Marr Chase","WR","CIN"]], "pick": 1,
+   "pts": 110.4, "games": 12, "short": "Saquon", "best": {"short": "Chase", "pts": 289.7}, "react": "my guy..."},
+  {"choices": [["George Kittle","TE","SF"],["Sam LaPorta","TE","DET"],["Mark Andrews","TE","BAL"]], "pick": 0,
+   "pts": 203.9, "short": "Kittle", "best": {"short": "Kittle", "pts": 203.9}, "react": "ok one good one"},
+  {"choices": [["Tee Higgins","WR","CIN"],["Breece Hall","RB","NYJ"],["DJ Moore","WR","BUF"]], "pick": -1,
+   "auto": ["Lamar Jackson","QB","BAL"], "say": "no no no",
+   "pts": 79.1, "games": 5, "short": "Lamar", "best": {"short": "Higgins", "pts": 220.2}, "react": "5 games??"},
+  {"choices": [["George Pickens","WR","DAL"],["A.J. Brown","WR","NE"],["Terry McLaurin","WR","WAS"]], "pick": 1,
+   "pts": 23.8, "games": 4, "short": "A.J. Brown", "best": {"short": "Pickens", "pts": 233.9}, "react": "23.8??"}
+ ],
+ "total": 417.2,
+ "right": 947.7,
+ "closer": "my dog drafts better"
 }

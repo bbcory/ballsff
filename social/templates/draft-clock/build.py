@@ -1,223 +1,199 @@
 #!/usr/bin/env python3
-"""Draft against the clock: a bright draft table, big team-color name cards slammed down, a kitchen timer, a marker circling the
-pick, one autopick; then each pick beside the name he passed on (worst last), the two totals, and him roasting himself.
-build.py <out_dir> [episode.json]"""
+"""Draft against the clock, in a draft room: the big board on the wall fills with sticker labels around him, his turn, three
+seconds, he grabs one (once he doesn't), then the points in draft order. build.py <out_dir> [episode.json]"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from frame import E, load, need, write
 
 out, ep = load(__file__)
-R = ep["rounds"]
-need(4 <= len(R) <= 5, "four or five rounds")
-for r in R:
-    need(len(r["options"]) == 3, "three names a round")
-    need(r["act"] == "auto" and r.get("auto") or r["act"] == "take" and 0 <= r["take"] < 3, "a round is a take or an autopick")
+R, B, mine = ep["rounds"], ep["board"], int(ep["column"]) - 1
+need(len(R) == 4 and len(B) == 4 and all(len(row) == 10 for row in B), "four rounds of ten")
+need(round(sum(r["pts"] for r in R), 1) == ep["total"], "total is the four picks added up")
+need(round(sum(r["best"]["pts"] for r in R), 1) == ep["right"], "right is the four best added up")
 
-mine = [r["auto"] if r["act"] == "auto" else r["options"][r["take"]] for r in R]
-# What was there to be had each round: the best of the three names (or the one he got, if that was better).
-best = [max(r["options"] + [m], key=lambda p: p["pts"]) for r, m in zip(R, mine)]
-total, could = round(sum(p["pts"] for p in mine), 1), round(sum(p["pts"] for p in best), 1)
-
-TEAM = {"ARI": "#97233f", "ATL": "#a71930", "BAL": "#3a27a8", "BUF": "#0a4bbd", "CAR": "#0085ca", "CHI": "#1a2552", "CIN": "#e8480a", "CLE": "#c9490c",
-        "DAL": "#0a47a8", "DEN": "#e8500e", "DET": "#0076b6", "GB": "#25543f", "HOU": "#0d3a58", "IND": "#0a4586", "JAX": "#00798c", "KC": "#d01130",
-        "LV": "#33363c", "LAC": "#0073b0", "LA": "#0a47a8", "MIA": "#00808a", "MIN": "#5b2d9a", "NE": "#0a3266", "NO": "#7d6a38", "NYG": "#1b3a8c",
-        "NYJ": "#14704c", "PHI": "#00606a", "PIT": "#1c1c1f", "SF": "#b80f0f", "SEA": "#0a3a63", "TB": "#c50a0a", "TEN": "#2f6fb5", "WAS": "#7a1c1c"}
-tc = lambda p: TEAM.get(p["team"], "#333")
-f1 = lambda n: f"{n:,.1f}"
-size = lambda name, big, fit: min(big, int(fit / max(1, len(name)) / 0.44))
-short = lambda p: p.get("short", p["name"].split()[-1])
+A = 'data-layout-allow-overlap data-layout-allow-occlusion data-layout-allow-overflow'
+POS = {"QB": "#ffd84d", "RB": "#7ed957", "WR": "#5ec8ff", "TE": "#ffa94d"}
+CW, CH, BX, BY = 100, 122, 40, 420
+cell = lambda r, c: (BX + c * CW, BY + r * CH)
+fit = lambda n, big, w: min(big, int(w / max(1, len(n)) / 0.43))
 
 css = """
-@font-face { font-family:"Marker"; src:url("https://cdn.jsdelivr.net/fontsource/fonts/permanent-marker@latest/latin-400-normal.woff2") format("woff2"); }
-#root { background:#ffc62b; color:#131418; }
+#root { background:#7a4c2a; }
 #glow, #grain, #flash { display:none; }
-.bg { position:absolute; inset:0; background:radial-gradient(ellipse 900px 1000px at 50% 45%, #ffe07a 0, #ffc62b 60%, #f2a900 100%); }
-.stripes { position:absolute; inset:0; background:repeating-linear-gradient(-52deg, rgba(255,255,255,.22) 0 46px, transparent 46px 120px); }
-.m { font-family:"Marker", cursive; }
-.g { font-family:"League Gothic", sans-serif; text-transform:uppercase; line-height:1; white-space:nowrap; }
-#t1 { position:absolute; left:84px; top:238px; font-size:88px; line-height:1.05; white-space:nowrap; transform:rotate(-2deg); }
-.say { position:absolute; left:88px; top:372px; font-size:54px; line-height:1.15; white-space:nowrap; color:#7a1020; visibility:hidden; }
-#timer { position:absolute; left:842px; top:300px; width:180px; height:180px; border-radius:50%; background:#d2142c; border:12px solid #fff; box-shadow:0 14px 0 rgba(0,0,0,.25); }
-#timer .dig { position:absolute; left:0; top:0; width:156px; height:156px; text-align:center; font-family:"League Gothic", sans-serif; font-size:140px; line-height:160px; color:#fff; visibility:hidden; }
-.cd { position:absolute; left:80px; width:920px; height:270px; border-radius:30px; border:9px solid #fff; box-shadow:0 20px 0 rgba(0,0,0,.24); color:#fff; visibility:hidden; }
-.cd .n { position:absolute; left:34px; top:24px; }
-.cd .w { position:absolute; left:38px; bottom:18px; font-size:46px; font-weight:800; letter-spacing:.08em; }
-.dim { position:absolute; left:80px; width:920px; height:270px; border-radius:30px; background:rgba(255,214,90,.74); opacity:0; }
-.ink { position:absolute; left:40px; width:1000px; height:340px; overflow:visible; visibility:hidden; }
-.pen { position:absolute; left:0; top:0; width:76px; height:300px; visibility:hidden; z-index:6; }
-.stamp { position:absolute; left:520px; width:450px; text-align:center; padding:6px 0; border:11px solid #d2142c; border-radius:22px; background:#fff; color:#d2142c; font-size:74px; line-height:1.25; white-space:nowrap; visibility:hidden; z-index:5; }
-#auto { position:absolute; left:60px; top:700px; width:960px; height:420px; border-radius:36px; background:#131418; border:12px solid #d2142c; color:#fff; text-align:center; visibility:hidden; z-index:7; box-shadow:0 30px 60px rgba(0,0,0,.5); }
-#auto .a { position:absolute; left:0; top:26px; width:100%; font-size:72px; color:#ff8795; }
-#auto .n { position:absolute; left:0; top:140px; width:100%; font-size:190px; }
-#auto .q { position:absolute; left:0; top:334px; width:100%; font-size:52px; }
-#team { position:absolute; left:80px; top:1420px; width:920px; }
-#team .h { font-size:46px; white-space:nowrap; }
-.mini { position:absolute; width:448px; height:84px; border:5px solid #fff; border-radius:14px; color:#fff; font-size:58px; line-height:76px; padding-left:18px; overflow:hidden; visibility:hidden; }
-#end { position:absolute; left:0; top:0; visibility:hidden; }
-#eh { position:absolute; left:84px; top:244px; font-size:62px; line-height:1.1; white-space:nowrap; transform:rotate(-2deg); }
-#ew { position:absolute; left:90px; top:336px; font-size:38px; font-weight:800; white-space:nowrap; }
-.pk { position:absolute; left:0; top:0; width:1080px; height:1920px; visibility:hidden; }
-.big { position:absolute; left:80px; top:430px; width:920px; height:600px; border-radius:36px; border:10px solid #fff; box-shadow:0 22px 0 rgba(0,0,0,.24); color:#fff; text-align:center; }
-.big .k { position:absolute; left:0; top:18px; width:100%; font-size:46px; font-weight:800; }
-.big .n { position:absolute; left:0; top:92px; width:100%; }
-.big .p { position:absolute; left:0; top:250px; width:100%; font-size:340px; }
-.pas { position:absolute; left:80px; top:1076px; width:920px; height:300px; border-radius:30px; border:8px solid #131418; background:#fff; text-align:center; }
-.pas .k { position:absolute; left:0; top:16px; width:100%; font-size:46px; font-weight:800; }
-.pas .n { position:absolute; left:0; top:96px; width:100%; }
-.react { position:absolute; left:80px; top:1416px; width:920px; text-align:center; font-size:112px; line-height:1.2; color:#b3121d; white-space:nowrap; visibility:hidden; }
-.tot { position:absolute; left:84px; white-space:nowrap; visibility:hidden; }
-#l1 { top:420px; font-size:58px; } #v1 { top:490px; font-size:290px; color:#b3121d; }
-#l2 { top:806px; font-size:58px; } #v2 { top:876px; font-size:190px; color:#0c6b35; transform-origin:left center; }
-#names { position:absolute; left:88px; top:1076px; width:900px; font-size:48px; font-weight:800; line-height:1.36; visibility:hidden; }
-#roast { position:absolute; left:60px; top:1356px; width:960px; text-align:center; font-size:92px; line-height:1.15; color:#fff; background:#131418; border-radius:30px; padding:20px 0; visibility:hidden; transform:rotate(-3deg); }
+.wall { position:absolute; left:0; top:0; width:1080px; height:1920px; background:
+  repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 174px, rgba(30,12,0,.55) 174px 180px),
+  repeating-linear-gradient(91deg, rgba(255,225,180,.07) 0 3px, rgba(0,0,0,0) 3px 17px, rgba(40,15,0,.12) 17px 20px, rgba(0,0,0,0) 20px 41px),
+  #83532e; }
+.shade { position:absolute; left:0; top:0; width:1080px; height:1920px; background:radial-gradient(ellipse 900px 1000px at 50% 34%, rgba(255,240,200,.22) 0, rgba(0,0,0,0) 55%, rgba(0,0,0,.45) 100%); }
+.t { position:absolute; white-space:nowrap; font-family:"League Gothic", sans-serif; text-transform:uppercase; line-height:1.15; color:#15120f; text-align:center; }
+.i { position:absolute; white-space:nowrap; font-family:"Inter", sans-serif; font-weight:800; color:#15120f; text-align:center; line-height:1.25; }
+.paper { position:absolute; background:#f3ecd9; box-shadow:0 14px 26px rgba(0,0,0,.45); }
+.lab { position:absolute; width:96px; height:116px; box-shadow:0 5px 8px rgba(0,0,0,.35); visibility:hidden; }
+.ch { position:absolute; left:80px; width:920px; height:124px; box-shadow:0 12px 20px rgba(0,0,0,.45); visibility:hidden; z-index:4; }
+.scr { display:none; }
 """
-
 cues, js = [], []
-def show(sel, t):
-    js.append(f'tl.set("{sel}", {{ visibility:"visible" }}, {t:.3f});')
-def hide(sel, t):
-    js.append(f'tl.set("{sel}", {{ visibility:"hidden" }}, {t:.3f});')
-def gone(sel, t):   # a whole screen: hidden children that were set visible would stay on show
-    js.append(f'tl.set("{sel}", {{ display:"none" }}, {t:.3f});')
+def show(sel, t): js.append(f'tl.set("{sel}", {{ visibility:"visible" }}, {t:.3f});')
+def hide(sel, t): js.append(f'tl.set("{sel}", {{ visibility:"hidden" }}, {t:.3f});')
+def on(sel, t): js.append(f'tl.set("{sel}", {{ display:"block" }}, {t:.3f});')
+def off(sel, t): js.append(f'tl.set("{sel}", {{ display:"none" }}, {t:.3f});')
 def fx(sel, frm, to, t, dur, ease="power3.out"):
     js.append(f'tl.fromTo("{sel}", {{ {frm} }}, {{ {to}, duration:{dur}, ease:"{ease}", immediateRender:false }}, {t:.3f});')
-def shake(sel, t, x=-30):
-    fx(sel, f"x:{x}", "x:0", t, 0.4, "elastic.out(1,0.2)")
 
-PEN = ('<svg viewBox="0 0 76 300" width="76" height="300"><rect x="10" y="60" width="56" height="236" rx="14" fill="#131418"/><rect x="10" y="84" width="56" height="34" fill="#d2142c"/>'
-       '<path d="M18 62 L30 24 H46 L58 62 Z" fill="#e8e8ea"/><path d="M30 24 L38 0 L46 24 Z" fill="#d2142c"/></svg>')
-body = ['<div class="bg"></div><div class="stripes"></div>',
-        f'<div id="play"><div id="t1" class="m" data-layout-allow-occlusion>{E(ep["title"])}</div>',
-        '<div id="timer">' + "".join(f'<div class="dig" id="d{i}">{i}</div>' for i in range(4)) + '</div>']
-body.append('<div id="team"><div class="h m">my team</div>' + "".join(
-    f'<div class="mini g" id="mi{i}" style="left:{(i % 2) * 470}px;top:{70 + (i // 2) * 100}px;background:{tc(p)}">{E(p["name"])}</div>' for i, p in enumerate(mine)) + '</div>')
+def label(r, c, name, pos, ident):
+    x, y = cell(r, c)
+    return (f'<div class="lab" id="{ident}" style="left:{x}px;top:{y}px;background:{POS[pos]}">'
+            f'<div class="i" style="left:0;width:96px;top:10px;font-size:22px" {A}>{pos}</div>'
+            f'<div class="t" style="left:0;width:96px;top:46px;font-size:{fit(name, 46, 90)}px" {A}>{E(name)}</div></div>')
 
-TOPS = [474, 780, 1086]
-GAP = [0.5, 0.34, 0.55, 0.34, 0.34]    # one count of the timer
-STAY = [0.75, 0.6, 1.6, 0.7, 0.7]      # the beat after the pick
-t, shown = 0.0, None
-for k, r in enumerate(R):
-    tilt = [(-1.2, 0.8, -0.6), (0.7, -1.0, 0.9), (-0.5, 1.1, -0.9), (-0.9, 0.5, -1.1), (1.0, -0.6, 0.5)][k]
-    parts = [f'<div class="round" id="r{k}"><div class="say m" id="say{k}" data-layout-allow-occlusion>{E(r["say"])}</div>']
-    for j, p in enumerate(r["options"]):
-        parts.append(f'<div class="cd" id="s{k}_{j}" style="top:{TOPS[j]}px;background:{tc(p)};transform:rotate({tilt[j]}deg)">'
-                     f'<div class="n g" style="font-size:{size(p["name"], 180, 830)}px" data-layout-allow-occlusion data-layout-allow-overlap>{E(p["name"])}</div>'
-                     f'<div class="w" data-layout-allow-occlusion data-layout-allow-overlap>{p["pos"]} · {p["team"]}</div></div>'
-                     f'<div class="dim" id="x{k}_{j}" style="top:{TOPS[j] + 9}px"></div>')
-    if r["act"] == "take":
-        y = TOPS[r["take"]]
-        parts.append(f'<svg class="ink" id="mk{k}" style="top:{y - 35}px" viewBox="0 0 1000 340"><path id="pa{k}" pathLength="100" d="M520 22 C 180 8, 22 80, 30 176 C 40 280, 300 322, 540 316 C 800 310, 984 252, 970 158 C 958 66, 760 18, 430 34" '
-                     f'fill="none" stroke="#d2142c" stroke-width="20" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100"/></svg>')
-        parts.append(f'<div class="stamp m" id="st{k}" style="top:{y + 176}px" data-layout-allow-overlap>{E(r["after"])}</div>')
-    parts.append(f'<div class="pen" id="pn{k}">{PEN}</div></div>')
-    body.append("".join(parts))
+body = ['<div class="wall"></div><div class="shade"></div><div id="room">']
+body.append(f'<div class="paper" style="left:250px;top:232px;width:580px;height:100px"></div>')
+for r in range(4):
+    body.append(f'<div class="t scr" id="rd{r}" style="left:250px;width:580px;top:244px;font-size:66px" {A}>round {r + 1} draft board</div>')
+body.append(f'<div class="paper" style="left:28px;top:358px;width:1024px;height:560px"></div>')
+for c in range(10):
+    x, _ = cell(0, c)
+    body.append(f'<div class="i" style="left:{x}px;width:96px;top:374px;font-size:{30 if c == mine else 28}px;color:{"#c4122f" if c == mine else "#6b6459"}" {A}>{"YOU" if c == mine else c + 1}</div>')
+for r in range(4):
+    for c in range(10):
+        x, y = cell(r, c)
+        edge = "5px solid #c4122f" if c == mine else "2px solid #d6ccb2"
+        body.append(f'<div style="position:absolute;left:{x}px;top:{y}px;width:96px;height:116px;border:{edge};box-sizing:border-box"></div>')
+        if c != mine:
+            body.append(label(r, c, B[r][c][0], B[r][c][1], f"l{r}_{c}"))
+for r, rd in enumerate(R):
+    name, pos, _ = rd["choices"][rd["pick"]] if rd["pick"] >= 0 else rd["auto"]
+    body.append(label(r, mine, rd["short"], pos, f"me{r}"))
 
-    show(f"#r{k}", t)
-    show(f"#say{k}", t)
-    for j in range(3):
-        show(f"#s{k}_{j}", 0.0 if k == 0 else t)
-        if k or j:   # the first card is on the table at frame 0, the others are slammed down one after another
-            start = t + (0.16 if k == 0 else 0.07) * j
-            fx(f"#s{k}_{j}", f"x:{1100 if k == 0 else 160 + 90 * j}", "x:0", start, 0.2, "power4.out")
-            if k == 0 or j == 0:
-                cues.append([start + 0.15, "slap", 0.9])
-        elif k == 0:
-            fx(f"#s{k}_{j}", "scale:1.08", "scale:1", 0.02, 0.2)
-    n0 = int(r["clock"])
-    counts = list(range(n0, -1, -1)) if r["act"] == "auto" else list(range(n0, 0, -1))
-    tt = t
-    for i, n in enumerate(counts):
-        if shown is not None:
-            hide(f"#d{shown}", tt)
-        show(f"#d{n}", tt)
-        shown = n
-        if n:
-            cues.append([tt, "tick", 1.0])
-            fx("#timer", f"scale:1.16, rotation:{9 if i % 2 else -9}", "scale:1, rotation:0", tt, 0.22, "power2.out")
-        if i < len(counts) - 1:
-            tt += GAP[k]
-    act = tt if r["act"] == "auto" else tt + GAP[k] * 0.5
-    if r["act"] == "take":
-        g = r["take"]
-        y = TOPS[g]
-        show(f"#mk{k}", act)
-        js.append(f'tl.to("#pa{k}", {{ attr:{{ "stroke-dashoffset":0 }}, duration:0.26, ease:"power1.inOut" }}, {act:.3f});')
-        # the marker runs round the card with the line
-        show(f"#pn{k}", act)
-        pts = [(560, y - 12), (80, y + 110), (540, y + 280), (990, y + 130), (560, y - 16)]
-        for a in range(4):
-            fx(f"#pn{k}", f"x:{pts[a][0]}, y:{pts[a][1]}, rotation:28", f"x:{pts[a + 1][0]}, y:{pts[a + 1][1]}, rotation:28", act + 0.065 * a, 0.065, "none")
-        hide(f"#pn{k}", act + 0.34)
-        cues.append([act, "swish", 0.8])
-        for j in range(3):
-            if j != g:
-                js.append(f'tl.to("#x{k}_{j}", {{ opacity:1, duration:0.12 }}, {act + 0.2:.3f});')
-        show(f"#st{k}", act + 0.3)
-        fx(f"#st{k}", "scale:1.6, rotation:-20", "scale:1, rotation:-7", act + 0.3, 0.16, "power4.in")
-        shake("#play", act + 0.46)
-        cues.append([act + 0.44, "stamp", 1.0])
-        land = act + 0.5
+# the clock and the three he can have
+body.append('<div style="position:absolute;left:330px;top:944px;width:420px;height:170px;background:#101010;border:10px solid #3a3a3a;border-radius:18px;box-shadow:0 14px 26px rgba(0,0,0,.5)"></div>')
+body.append(f'<div class="t scr" id="wait" style="left:330px;width:440px;top:986px;font-size:84px;color:#8a8a8a" {A}>on deck</div>')
+for n in (3, 2, 1, 0):
+    body.append(f'<div class="t scr" id="k{n}" style="left:330px;width:440px;top:946px;font-size:170px;color:#ff3b30;font-variant-numeric:tabular-nums" {A}>0:0{n}</div>')
+for r, rd in enumerate(R):
+    for j, (name, pos, team) in enumerate(rd["choices"] + ([rd["auto"]] if rd.get("auto") else [])):
+        auto = j == 3
+        top = 1290 if auto else 1150 + j * 140
+        body.append(f'<div class="ch" id="c{r}_{j}" style="top:{top}px;background:{POS[pos]}">'
+                    f'<div class="t" style="left:30px;top:16px;font-size:80px;text-align:left" {A}>{E(name)}</div>'
+                    f'<div class="i" style="right:30px;top:38px;font-size:38px" {A}>{pos} · {team}</div></div>')
+    if rd.get("auto"):
+        body.append(f'<div class="i scr" id="au" style="left:80px;width:920px;top:1150px;font-size:76px;color:#fff;background:#c4122f;line-height:120px" {A}>AUTOPICK</div>')
+        body.append(f'<div class="i scr" id="say" style="left:240px;width:600px;top:1440px;font-size:64px;background:#fff;border-radius:44px;line-height:110px" {A}>{E(rd["say"])}</div>')
+body.append('<div id="red" style="position:absolute;left:0;top:0;width:1080px;height:1920px;background:#d70015;opacity:0;pointer-events:none"></div></div>')
+
+# --- the draft: snake order, his column is the fifth
+order = [[c for c in range(10)], [c for c in range(9, -1, -1)]]
+t = 0.0
+on("#rd0", 0); on("#wait", 0)
+for c in order[0][:3]:
+    show(f"#l0_{c}", 0)
+quiet = []
+for r, rd in enumerate(R):
+    seq = order[r % 2]
+    cut = seq.index(mine)
+    before, after = seq[:cut], seq[cut + 1:]
+    if r:
+        off(f"#rd{r - 1}", t); on(f"#rd{r}", t); on("#wait", t)
     else:
-        cues.append([act, "buzz", 1.0])
-        body.append(f'<div id="auto" data-layout-allow-overlap data-layout-allow-occlusion><div class="a m">TIME! autopick</div><div class="n g">{E(r["auto"]["name"])}</div><div class="q m">{E(r["after"])}</div></div>')
-        show("#auto", act + 0.1)
-        fx("#auto", "scale:2, rotation:-14", "scale:1, rotation:-4", act + 0.1, 0.18, "power4.in")
-        shake("#play", act + 0.28, -46)
-        cues.append([act + 0.26, "impact", 0.9])
-        hide("#auto", act + STAY[k])
-        land = act + 0.75
-    show(f"#mi{k}", land)
-    fx(f"#mi{k}", "scale:1.4, y:-40", "scale:1, y:0", land, 0.18, "power4.in")
-    t = act + STAY[k]
-    gone(f"#r{k}", t)
-body.append("</div>")
+        before = before[3:]
+    step = 0.16 if r == 0 else 0.07
+    for c in before:
+        show(f"#l{r}_{c}", t)
+        fx(f"#l{r}_{c}", "y:-30, scale:1.15", "y:0, scale:1", t, 0.12, "power4.in")
+        cues.append([t + 0.1, "slap", 0.7])
+        t += step
+    t += 0.08
+    off("#wait", t)
+    for j in range(3):
+        show(f"#c{r}_{j}", t + j * 0.05)
+        fx(f"#c{r}_{j}", "x:-60, opacity:0", "x:0, opacity:1", t + j * 0.05, 0.12)
+    tick = 0.5 if r == 0 else (0.42 if rd["pick"] < 0 else 0.34)
+    counts = [3, 2, 1, 0] if rd["pick"] < 0 else ([3, 2, 1] if r == 0 else [3, 2])
+    for i, n in enumerate(counts):
+        if i:
+            off(f"#k{counts[i - 1]}", t)
+        on(f"#k{n}", t)
+        cues.append([t, "tick", 1.0])
+        if rd["pick"] < 0:
+            fx("#room", f"x:{-6 - i * 7}", "x:0", t, 0.3, "elastic.out(1,0.15)")
+        t += tick
+    if rd["pick"] < 0:
+        for j in range(3):
+            hide(f"#c{r}_{j}", t)
+        on("#au", t); show(f"#c{r}_3", t); on("#say", t + 0.25)
+        js.append(f'tl.set("#red", {{ opacity:0.5 }}, {t:.3f});')
+        js.append(f'tl.to("#red", {{ opacity:0, duration:0.6 }}, {t + 0.05:.3f});')
+        fx("#room", "x:-34", "x:0", t, 0.5, "elastic.out(1,0.15)")
+        cues.extend([[t, "buzz", 1.0], [t, "impact", 1.0], [t + 0.25, "popup", 1.0]])
+        t += 1.1
+        took = 3
+        off("#au", t); off("#say", t)
+        off(f"#k0", t)
+    else:
+        took = rd["pick"]
+        off(f"#k{counts[-1]}", t)
+        cues.append([t, "slap", 1.0])
+    # it goes up on the board
+    x, y = cell(r, mine)
+    top = 1290 if took == 3 else 1150 + took * 140
+    for j in range(3):
+        if j != took:
+            hide(f"#c{r}_{j}", t)
+    js.append(f'tl.to("#c{r}_{took}", {{ x:{x + 48 - 540}, y:{y + 58 - (top + 62)}, scaleX:0.105, scaleY:0.93, duration:0.22, ease:"power3.in" }}, {t:.3f});')
+    hide(f"#c{r}_{took}", t + 0.22)
+    show(f"#me{r}", t + 0.22)
+    fx(f"#me{r}", "scale:1.5", "scale:1", t + 0.22, 0.14, "power3.out")
+    cues.append([t + 0.22, "impact", 0.6])
+    t += 0.34
+    for c in after:
+        show(f"#l{r}_{c}", t)
+        cues.append([t, "slap", 0.4])
+        t += 0.05
+    t += 0.12
 
-# The end: each pick beside the name he passed on, best first so the worst lands last; the totals; the roast.
-end = [f'<div id="end"><div id="eh" class="m" data-layout-allow-occlusion>{E(ep["end_head"])}</div><div id="ew">{E(ep["through"])}</div>']
-order = sorted(range(len(R)), key=lambda i: -mine[i]["pts"])
-for n, i in enumerate(order):
-    p, b = mine[i], best[i]
-    miss = b["name"] != p["name"]
-    games = f' in {p["games"]} games' if p.get("games") else ""
-    passed = (f'<div class="pas" style="color:{tc(b)}"><div class="k">you passed on</div><div class="n g" style="font-size:{size(short(b) + " 000.0", 160, 820)}px">{E(short(b))} {f1(b["pts"])}</div></div>'
-              if miss else '<div class="pas" style="color:#0c6b35"><div class="k">passed on</div><div class="n g" style="font-size:160px">nobody better</div></div>')
-    end.append(f'<div class="pk" id="pk{n}"><div class="big" style="background:{tc(p)}"><div class="k" data-layout-allow-occlusion>you took{games}</div>'
-               f'<div class="n g" style="font-size:{size(p["name"], 140, 860)}px" data-layout-allow-occlusion>{E(p["name"])}</div><div class="p g" data-layout-allow-occlusion data-layout-allow-overlap>{f1(p["pts"])}</div></div>'
-               f'{passed}<div class="react m" id="re{n}" data-layout-allow-overlap>{E(R[i]["react"])}</div></div>')
-end.append(f'<div id="tots"><div class="tot m" id="l1">my team</div><div class="tot g" id="v1">{f1(total)}</div>'
-           f'<div class="tot m" id="l2">if i\'d picked right</div><div class="tot g" id="v2">{f1(could)}</div>'
-           f'<div id="names">' + "<br>".join(f'{E(p["name"])} {f1(p["pts"])}' for p in best) + '</div>'
-           f'<div id="roast" class="m">{E(ep["closer"])}</div></div></div>')
-body.append("".join(end))
+# --- what they scored, in the order he took them; the last one is the worst and the biggest
+for r, rd in enumerate(R):
+    name, pos, _ = rd["choices"][rd["pick"]] if rd["pick"] >= 0 else rd["auto"]
+    last = r == 3
+    head = f'you took: {rd["short"]}' + (f' ({rd["games"]} games)' if rd.get("games") else "")
+    passed = "nobody there was better" if rd["best"]["short"] == rd["short"] else f'you passed on {rd["best"]["short"]}: {rd["best"]["pts"]:.1f}'
+    body.append(f'<div class="scr" id="res{r}" style="position:absolute;left:0;top:0;width:1080px;height:1920px">'
+                f'<div class="wall"></div><div class="shade"></div>'
+                f'<div class="paper" style="left:60px;top:330px;width:960px;height:930px;background:{POS[pos]}"></div>'
+                f'<div class="t" style="left:60px;width:960px;top:370px;font-size:{fit(head, 100, 880)}px" {A}>{E(head)}</div>'
+                f'<div class="t num" id="pt{r}" style="left:60px;width:960px;top:{520 if last else 590}px;font-size:{520 if last else 340}px" {A}>{rd["pts"]:.1f}</div>'
+                f'<div class="i" style="left:60px;width:960px;top:1150px;font-size:48px" {A}>{E(passed)}</div>'
+                f'<div class="paper" style="left:190px;top:1330px;width:700px;height:150px"></div>'
+                f'<div class="i" style="left:190px;width:700px;top:1360px;font-size:{min(72, fit(rd["react"], 90, 620))}px" {A}>{E(rd["react"])}</div></div>')
+for r, rd in enumerate(R):
+    on(f"#res{r}", t)
+    if r:
+        off(f"#res{r - 1}", t)
+    else:
+        off("#room", t)
+    fx(f"#pt{r}", "scale:0.7", "scale:1", t, 0.16, "back.out(2.4)")
+    cues.append([t, "impact" if r == 3 else "slap", 1.0])
+    if r == 3:
+        cues.append([t + 0.05, "buzz", 0.9])
+        fx(f"#res{r}", "x:-30", "x:0", t + 0.16, 0.4, "elastic.out(1,0.2)")
+    t += 1.6 if r == 3 else 0.8
 
-gone("#play", t)
-show("#end", t)
-at, quiet = t, []
-for n, i in enumerate(order):
-    last_one = n == len(order) - 1
-    p = mine[i]
-    show(f"#pk{n}", at)
-    fx(f"#pk{n}", "y:46", "y:0", at, 0.16)
-    low = p["pts"] < 120
-    cues.append([at, "card", 0.9])
-    cues.append([at + 0.08, "buzz" if p["pts"] < 40 else "low" if low else "ding", 0.9])
-    hit = at + (0.42 if last_one else 0.34)
-    show(f"#re{n}", hit)
-    fx(f"#re{n}", "scale:1.9, rotation:-16", "scale:1, rotation:-5", hit, 0.16, "power4.in")
-    if low:
-        shake(f"#pk{n}", hit + 0.16)
-        cues.append([hit + 0.14, "slap", 0.9])
-    at += 1.55 if last_one else 1.05
-    gone(f"#pk{n}", at)
-show("#l1", at); show("#v1", at); show("#l2", at); show("#names", at)
-cues.append([at, "impact", 0.9])
-show("#v2", at + 0.4); fx("#v2", "scale:1.7", "scale:1", at + 0.4, 0.16, "power4.in")
-cues.append([at + 0.4, "stamp", 1.0])
-end_at = at + 1.5
-show("#roast", end_at)
-fx("#roast", "scale:1.8, rotation:-14", "scale:1, rotation:-3", end_at, 0.18, "power4.in")
-shake("#tots", end_at + 0.18)
-cues.append([end_at + 0.16, "impact", 0.9])
-TOTAL = end_at + 1.7
+body.append(f'<div class="scr" id="end" style="position:absolute;left:0;top:0;width:1080px;height:1920px"><div class="wall"></div><div class="shade"></div>'
+            f'<div class="paper" style="left:60px;top:260px;width:960px;height:1060px"></div>'
+            f'<div class="i" style="left:60px;width:960px;top:310px;font-size:56px" {A}>my team</div>'
+            f'<div class="t" style="left:60px;width:960px;top:390px;font-size:300px;color:#c4122f" {A}>{ep["total"]:.1f}</div>'
+            f'<div class="i" style="left:60px;width:960px;top:790px;font-size:56px" {A}>if i\'d picked right</div>'
+            f'<div class="t scr" id="rt" style="left:60px;width:960px;top:880px;font-size:300px;color:#15803d" {A}>{ep["right"]:.1f}</div>'
+            f'<div class="i" style="left:60px;width:960px;top:1250px;font-size:32px;color:#6b6459" {A}>{E(ep["through"])}</div>'
+            f'<div class="i scr" id="cl" style="left:90px;width:900px;top:1380px;font-size:66px;background:#15120f;color:#fff;border-radius:20px;line-height:130px" {A}>{E(ep["closer"])}</div></div>')
+on("#end", t); off("#res3", t)
+cues.append([t, "slap", 0.8])
+on("#rt", t + 0.55)
+fx("#rt", "scale:0.7", "scale:1", t + 0.55, 0.16, "back.out(2.4)")
+cues.append([t + 0.55, "ding", 1.0])
+on("#cl", t + 1.35)
+cues.append([t + 1.35, "pop", 1.0])
+TOTAL = t + 2.5
 
 write(out, "draft_clock", css, "\n".join(body), "\n".join(js), TOTAL, {"events": cues, "quiet": quiet})

@@ -1,222 +1,218 @@
 #!/usr/bin/env python3
-"""Trade chain: his phone. "5.4 guy → Ja'Marr Chase??", then one chat at a time: who asks, what he gets and what he gives,
-his answer. One pick-up is a trap, the league chat cries foul, the last ask gets "lol no". build.py <out_dir> [episode.json]"""
+"""Trade chain: one phone held upright. The whole screen is the league chat; messages pop in and it scrolls, he types and
+deletes, and the number of his guy sits large at the top. build.py <out_dir> [episode.json]"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from frame import E, load, need, write
 
 out, ep = load(__file__)
-S, steps, last = ep["start"], ep["steps"], ep["last"]
-need(3 <= len(steps) <= 8, "three to eight trades")
-chain = [S] + [s["get"] for s in steps]
-goal = chain[-1]
+S, start, ask = ep["steps"], ep["start"], ep["ask"]
+need(len(S) == 5, "five trades, the third is the one that goes wrong")
 
-TEAM = {"ARI": "#97233f", "ATL": "#a71930", "BAL": "#3a27a8", "BUF": "#0a4bbd", "CAR": "#0085ca", "CHI": "#1a2552", "CIN": "#e8480a", "CLE": "#c9490c",
-        "DAL": "#0a47a8", "DEN": "#e8500e", "DET": "#0076b6", "GB": "#25543f", "HOU": "#0d3a58", "IND": "#0a4586", "JAX": "#00798c", "KC": "#d01130",
-        "LV": "#33363c", "LAC": "#0073b0", "LA": "#0a47a8", "MIA": "#00808a", "MIN": "#5b2d9a", "NE": "#0a3266", "NO": "#7d6a38", "NYG": "#1b3a8c",
-        "NYJ": "#14704c", "PHI": "#00606a", "PIT": "#1c1c1f", "SF": "#b80f0f", "SEA": "#0a3a63", "TB": "#c50a0a", "TEN": "#2f6fb5", "WAS": "#7a1c1c"}
-tc = lambda p: TEAM.get(p["team"], "#333")
-last_name = lambda n: " ".join(n.split()[1:]) or n
-fit = lambda name, big, w: min(big, int(w / max(1, len(name)) / 0.44))
+A = 'data-layout-allow-overlap data-layout-allow-occlusion data-layout-allow-overflow'
+AREA_TOP, AREA_H = 560, 880
+AV = {"marcus": "#0a9d6a", "big nick": "#c66a00", "jay": "#7b2fd6", "my cousin": "#d12b4a", "sam": "#0a6fa8"}
 
 css = """
-@font-face { font-family:"Marker"; src:url("https://cdn.jsdelivr.net/fontsource/fonts/permanent-marker@latest/latin-400-normal.woff2") format("woff2"); }
-#root { background:#2236d9; }
+#root { background:#ffffff; }
 #glow, #grain, #flash { display:none; }
-.bg { position:absolute; inset:0; background:radial-gradient(ellipse 900px 1100px at 50% 40%, #6f86ff 0, #3b4ff0 50%, #2236d9 100%); }
-.m { font-family:"Marker", cursive; }
-.g { font-family:"League Gothic", sans-serif; text-transform:uppercase; line-height:1; white-space:nowrap; }
-#redwash { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 45%, rgba(190,20,40,.55), rgba(120,5,15,.95)); opacity:0; }
-.now { position:absolute; left:70px; top:236px; width:940px; height:170px; color:#fff; visibility:hidden; }
-.now .k { position:absolute; left:8px; top:0; font-size:46px; white-space:nowrap; color:#ffe25a; }
-.now .v { position:absolute; left:8px; top:58px; font-size:118px; }
-.phone { position:absolute; left:50px; top:440px; width:980px; height:1090px; border-radius:64px; background:#f2f2f7; border:14px solid #111216; box-shadow:0 30px 60px rgba(0,0,0,.4); }
-.chat { position:absolute; left:0; top:0; width:1080px; height:1920px; visibility:hidden; }
-.hd { position:absolute; left:104px; top:482px; white-space:nowrap; color:#111216; }
-.hd .av { display:inline-block; width:86px; height:86px; border-radius:50%; color:#fff; text-align:center; font-size:48px; line-height:86px; font-weight:800; vertical-align:middle; }
-.hd .nm { display:inline-block; margin-left:20px; font-size:48px; font-weight:800; vertical-align:middle; }
-.bub { position:absolute; max-width:820px; padding:16px 30px; font-size:60px; font-weight:700; line-height:1.18; border-radius:38px; visibility:hidden; }
-.them { left:96px; background:#e1e1e8; color:#111216; border-bottom-left-radius:8px; }
-.me { right:140px; background:#1677ff; color:#fff; border-bottom-right-radius:8px; }
-.deal { position:absolute; left:96px; width:888px; height:454px; visibility:hidden; }
-.row { position:absolute; left:0; width:888px; height:220px; border-radius:28px; color:#fff; }
-.row .k { position:absolute; left:28px; top:16px; font-size:46px; font-weight:800; letter-spacing:.06em; }
-.row .n { position:absolute; left:28px; top:82px; }
-.row .p { position:absolute; right:196px; top:22px; font-size:180px; }
-.row .u { position:absolute; right:30px; top:80px; width:140px; font-size:38px; line-height:1.15; font-weight:800; }
-.row.give { opacity:.78; }
-.yes { position:absolute; left:470px; top:900px; padding:0 40px; border:11px solid #0c8a3e; border-radius:22px; background:#fff; color:#0c8a3e; font-size:78px; line-height:1.35; white-space:nowrap; visibility:hidden; z-index:5; }
-#drop { position:absolute; left:110px; top:780px; width:860px; text-align:center; font-size:190px; line-height:1.15; color:#b3121d; background:#fff; border:12px solid #b3121d; border-radius:30px; visibility:hidden; z-index:6; }
-#note { position:absolute; left:60px; top:470px; width:960px; height:250px; border-radius:44px; background:#131418; color:#fff; box-shadow:0 24px 50px rgba(0,0,0,.5); visibility:hidden; z-index:8; }
-#note .k { position:absolute; left:40px; top:28px; font-size:36px; font-weight:800; color:#9aa0ad; white-space:nowrap; }
-#note .t { position:absolute; left:40px; top:98px; width:880px; font-size:74px; line-height:1.2; white-space:nowrap; }
-#calm { position:absolute; right:90px; top:752px; padding:18px 30px; font-size:52px; font-weight:800; border-radius:38px 38px 8px 38px; background:#1677ff; color:#fff; white-space:nowrap; visibility:hidden; z-index:8; box-shadow:0 14px 30px rgba(0,0,0,.4); }
-#lol { position:absolute; left:80px; top:900px; width:760px; text-align:center; font-size:230px; line-height:1.25; color:#131418; background:#ffe25a; border-radius:56px 56px 56px 10px; visibility:hidden; z-index:6; box-shadow:0 30px 50px rgba(0,0,0,.35); }
-#open { position:absolute; left:0; top:0; width:1080px; height:1920px; }
-#oh { position:absolute; left:70px; top:250px; width:940px; text-align:center; font-size:104px; line-height:1.2; color:#fff; }
-.oc { position:absolute; top:700px; width:440px; height:620px; border-radius:36px; border:12px solid #fff; box-shadow:0 26px 0 rgba(0,0,0,.25); color:#fff; text-align:center; }
-.oc .p { position:absolute; left:0; top:40px; width:100%; font-size:250px; }
-.oc .u { position:absolute; left:0; top:330px; width:100%; font-size:40px; font-weight:800; }
-.oc .n { position:absolute; left:0; top:440px; width:100%; }
-#arrow { position:absolute; left:452px; top:930px; width:176px; text-align:center; font-size:170px; line-height:1; color:#ffe25a; z-index:3; }
-#end { position:absolute; left:0; top:0; visibility:hidden; }
-#big { position:absolute; left:70px; top:240px; width:940px; text-align:center; font-size:270px; color:#ffe25a; }
-#closer { position:absolute; left:70px; top:520px; width:940px; text-align:center; font-size:112px; line-height:1.15; color:#fff; white-space:nowrap; }
-.line { position:absolute; left:130px; width:820px; height:82px; border-radius:18px; color:#fff; }
-.line .n { position:absolute; left:30px; top:10px; font-size:62px; }
-.line .p { position:absolute; right:30px; top:8px; font-size:68px; }
-.line.bad { border:7px solid #ff3b4e; width:806px; height:68px; }
-.line.bad .n, .line.bad .p { top:3px; font-size:54px; }
-#thr { position:absolute; left:130px; width:820px; text-align:center; top:1420px; font-size:36px; font-weight:800; color:#dfe4ff; }
+.f { position:absolute; font-family:"Inter", sans-serif; white-space:nowrap; color:#0b0b0d; }
+#bar { position:absolute; left:0; top:0; width:1080px; height:560px; background:#f6f6f8; border-bottom:3px solid #d8d8dd; z-index:5; }
+#area { position:absolute; left:0; top:560px; width:1080px; height:880px; overflow:hidden; }
+.col { position:absolute; left:0; top:0; width:1080px; }
+.m { position:absolute; opacity:0; }
+.b { position:absolute; border-radius:46px; font-family:"Inter", sans-serif; font-size:54px; font-weight:500; line-height:70px; padding:18px 38px; white-space:nowrap; }
+.them { left:150px; background:#e9e9ee; color:#0b0b0d; }
+.me { right:40px; background:#0a84ff; color:#fff; }
+.av { position:absolute; left:40px; width:90px; height:90px; border-radius:50%; color:#fff; font:800 44px/90px "Inter", sans-serif; text-align:center; }
+.nm { position:absolute; left:170px; top:0; font:600 34px/42px "Inter", sans-serif; color:#77777f; white-space:nowrap; }
+.tc { position:absolute; left:150px; width:800px; height:232px; border:3px solid #d8d8dd; border-radius:40px; background:#fff; box-sizing:border-box; }
+.tc div { position:absolute; white-space:nowrap; font-family:"Inter", sans-serif; }
+.sys { position:absolute; left:0; width:1080px; text-align:center; font:700 38px/60px "Inter", sans-serif; color:#0a9d45; white-space:nowrap; }
+#input { position:absolute; left:0; top:1440px; width:1080px; height:150px; background:#f6f6f8; border-top:3px solid #d8d8dd; z-index:5; }
+#field { position:absolute; left:40px; top:24px; width:860px; height:100px; border:3px solid #cfcfd6; border-radius:52px; background:#fff; box-sizing:border-box; }
+.typ { position:absolute; left:36px; top:10px; font:500 50px/74px "Inter", sans-serif; white-space:nowrap; display:none; }
+.typ i { display:inline-block; width:5px; height:54px; background:#0a84ff; vertical-align:-10px; margin-left:4px; }
+#send { position:absolute; left:932px; top:24px; width:100px; height:100px; border-radius:50%; background:#0a84ff; color:#fff; font:800 60px/96px "Inter", sans-serif; text-align:center; }
+#kb { position:absolute; left:0; top:1590px; width:1080px; height:330px; background:#d3d5db; z-index:5; }
+.key { position:absolute; height:88px; border-radius:14px; background:#fff; box-shadow:0 4px 0 #9a9ca3; font:500 46px/88px "Inter", sans-serif; text-align:center; color:#0b0b0d; }
+.st { display:none; }
 """
 
-cues, js, quiet = [], [], []
-def show(sel, t):
-    js.append(f'tl.set("{sel}", {{ visibility:"visible" }}, {t:.3f});')
-def hide(sel, t):
-    js.append(f'tl.set("{sel}", {{ visibility:"hidden" }}, {t:.3f});')
-def gone(sel, t):   # a whole screen: hidden children that were set visible would stay on show
-    js.append(f'tl.set("{sel}", {{ display:"none" }}, {t:.3f});')
+cues, js = [], []
+def show(sel, t): js.append(f'tl.set("{sel}", {{ display:"block" }}, {t:.3f});')
+def gone(sel, t): js.append(f'tl.set("{sel}", {{ display:"none" }}, {t:.3f});')
 def fx(sel, frm, to, t, dur, ease="power3.out"):
     js.append(f'tl.fromTo("{sel}", {{ {frm} }}, {{ {to}, duration:{dur}, ease:"{ease}", immediateRender:false }}, {t:.3f});')
-def pop(sel, t, kind="popup", gain=0.9):
-    show(sel, t)
-    fx(sel, "scale:0.7, y:34", "scale:1, y:0", t, 0.18, "back.out(2.2)")
+
+# --- the chat, as columns of messages whose heights are fixed here, so the scroll is exact
+cols = {"a": [], "b": []}
+def add(col, html, h, mine=False):
+    i = len(cols[col])
+    y = sum(m[1] for m in cols[col])
+    ident = f"{col}{i}"
+    cols[col].append((f'<div class="m" id="{ident}" style="top:{y}px;left:0;width:1080px;height:{h}px;transform-origin:{"100%" if mine else "0%"} 100%">{html}</div>', h))
+    return ident, y + h
+
+def them(col, who, lines):
+    h = 70 * len(lines) + 36
+    return add(col, f'<div class="nm" {A}>{E(who)}</div><div class="av" style="top:{44 + h - 90}px;background:{AV.get(who, "#555")}">{E(who[0].upper())}</div>'
+                    f'<div class="b them" style="top:44px" {A}>{"<br>".join(map(E, lines))}</div>', h + 70)
+def me(col, text):
+    return add(col, f'<div class="b me" style="top:0" {A}>{E(text)}</div>', 130, True)
+def card(col, get, give):
+    rows = (f'<div style="left:38px;top:22px;font-size:32px;font-weight:700;color:#0a9d45" {A}>YOU GET</div>'
+            f'<div style="left:38px;top:62px;font-size:52px;font-weight:800" {A}>{E(get["short"])} <span style="color:#77777f;font-weight:600">{get["ppg"]:.1f}</span></div>'
+            f'<div style="left:38px;top:132px;font-size:30px;font-weight:700;color:#c7243a" {A}>YOU GIVE</div>'
+            f'<div style="left:38px;top:168px;font-size:38px;font-weight:600;line-height:46px;color:#55555c" {A}>{E(give["short"])} {give["ppg"]:.1f}</div>')
+    return add(col, f'<div class="tc" style="top:0">{rows}</div>', 256)
+def system(col, text, color="#0a9d45"):
+    return add(col, f'<div class="sys" style="top:6px;color:{color}" {A}>{E(text)}</div>', 100)
+
+def pop(ident, bottom, col, t, kind="popup", gain=0.9):
+    js.append(f'tl.set("#{ident}", {{ opacity:1 }}, {t:.3f});')
+    fx(f"#{ident}", "scale:0.86", "scale:1", t, 0.16, "back.out(2.5)")
+    js.append(f'tl.to("#col{col}", {{ y:{min(0, AREA_H - 20 - bottom)}, duration:0.2, ease:"power2.out" }}, {t:.3f});')
     if kind:
         cues.append([t, kind, gain])
-def shake(sel, t, x=-30):
-    fx(sel, f"x:{x}", "x:0", t, 0.4, "elastic.out(1,0.2)")
 
-AV = ["#e0489a", "#0c8a6a", "#d97706", "#7c3aed", "#dc2626", "#0369a1", "#65a30d", "#be123c"]
-def head(name, i):
-    return f'<div class="hd"><span class="av" style="background:{AV[i % len(AV)]}">{E(name[:1].upper())}</span><span class="nm">{E(name)}</span></div>'
-def row(kind, p, top):
-    n = last_name(p["name"])
-    return (f'<div class="row {kind}" style="top:{top}px;background:{tc(p)}"><div class="k" data-layout-allow-overlap>you {kind}</div>'
-            f'<div class="n g" style="font-size:{fit(n, 118, 400)}px" data-layout-allow-overlap data-layout-allow-occlusion>{E(n)}</div>'
-            f'<div class="p g" data-layout-allow-overlap data-layout-allow-occlusion>{p["ppg"]:.1f}</div><div class="u">pts a game</div></div>')
+# --- the big number at the top
+states = []
+def number(name, ppg, prev, t, loud=False):
+    k = len(states)
+    color = "#0b0b0d" if prev is None else ("#0a9d45" if ppg >= prev else "#d70022")
+    arrow = "" if prev is None else ("▲" if ppg >= prev else "▼")
+    states.append(f'<div class="st" id="n{k}"><div class="f" style="left:60px;top:262px;font-size:40px;font-weight:700;color:#77777f" {A}>MY GUY</div>'
+                  f'<div class="f" style="left:60px;top:318px;font-size:62px;font-weight:800;line-height:80px" {A}>{E(name)}</div>'
+                  f'<div class="f" style="left:60px;top:424px;font-size:36px;font-weight:600;color:#77777f" {A}>points a game</div>'
+                  f'<div class="f num" id="v{k}" style="right:50px;top:264px;font-size:190px;font-weight:900;line-height:220px;letter-spacing:-.04em;color:{color};transform-origin:100% 50%" {A}>{ppg:.1f}</div>'
+                  f'<div class="f" style="right:60px;top:490px;font-size:40px;font-weight:900;line-height:48px;color:{color}" {A}>{arrow} {"" if prev is None else f"{abs(ppg - prev):.1f}"}</div></div>')
+    if k:
+        gone(f"#n{k - 1}", t)
+    show(f"#n{k}", t)
+    fx(f"#v{k}", "scale:0.6", "scale:1", t, 0.22, "back.out(3)")
+    if loud:
+        fx("#area", "x:-24", "x:0", t, 0.4, "elastic.out(1,0.2)")
 
-def card(p, left, who):
-    n = last_name(p["name"])
-    return (f'<div class="oc" id="{who}" style="left:{left}px;background:{tc(p)}"><div class="p g">{p["ppg"]:.1f}</div><div class="u">pts a game</div>'
-            f'<div class="n g" style="font-size:{fit(n, 150, 400)}px">{E(n)}</div></div>')
+typed = []
+def typing(text, t, dur, erase=False):
+    """He types it a few letters at a time; returns when the last letter is there."""
+    steps = [text[:j] for j in range(2, len(text), 3)] + [text]
+    if erase:
+        steps += [text[:j] for j in range(len(text) - 3, 0, -4)] + [""]
+    each = dur / len(steps)
+    for j, part in enumerate(steps):
+        k = len(typed)
+        typed.append(f'<div class="typ" id="y{k}" {A}>{E(part)}<i></i></div>')
+        show(f"#y{k}", t + j * each)
+        gone(f"#y{k}", t + (j + 1) * each)
+        if j % 2 == 0:
+            cues.append([t + j * each, "tick", 0.35])
+    return t + dur
 
-body = ['<div class="bg"></div><div id="redwash"></div>',
-        f'<div id="open"><div id="oh" class="m">{E(ep["title"])}</div>{card(S, 50, "oa")}{card(goal, 590, "ob")}<div id="arrow" class="g" data-layout-allow-occlusion data-layout-allow-overlap>→</div></div>',
-        '<div id="play" style="visibility:hidden"><div class="phone"></div>']
-for i, p in enumerate(chain):
-    body.append(f'<div class="now" id="now{i}"><div class="k m">my guy now</div><div class="v g" data-layout-allow-occlusion>{p["ppg"]:.1f} {E(last_name(p["name"]))}</div></div>')
+# --- 0. cold open: the yes, before anyone knows what it cost
+bad = S[2]
+history = [them("a", S[1]["from"], ["...ok i'm panicking"]), card("a", S[1]["get"], S[0]["get"]), me("a", S[1]["say"]),
+           them("a", bad["from"], bad["offer"]), card("a", bad["get"], S[1]["get"])]
+for ident, _ in history:
+    js.append(f'tl.set("#{ident}", {{ opacity:1 }}, 0);')
+js.append(f'tl.set("#cola", {{ y:{AREA_H - 20 - history[-1][1]} }}, 0);')
+number(S[1]["get"]["name"], S[1]["get"]["ppg"], None, 0)
+yes_id, yes_bottom = me("a", bad["say"])
+pop(yes_id, yes_bottom, "a", 0.12, "popup", 1.0)
+sid, sbot = system("a", "trade accepted")
+pop(sid, sbot, "a", 0.75, "ding")
+number(bad["get"]["name"], bad["get"]["ppg"], S[1]["get"]["ppg"], 0.95, True)
+cues.append([0.95, "buzz", 1.0])
 
-# The opening: both ends of the chain, then the phone.
-fx("#oa", "x:-60, rotation:-9", "x:0, rotation:-4", 0.0, 0.35, "back.out(2)")
-fx("#ob", "x:520, rotation:16", "x:0, rotation:4", 0.25, 0.3, "back.out(1.8)")
-cues.extend([[0.0, "card", 0.9], [0.45, "impact", 0.8]])
-OPEN = 1.5
-gone("#open", OPEN)
-show("#play", OPEN)
-show("#now0", OPEN)
+# --- back to the start: the phone is flicked up through weeks of chat
+t = 1.5
+js.append(f'tl.to("#cola", {{ y:1000, duration:0.32, ease:"power2.in" }}, {t:.3f});')
+cues.append([t, "whoosh", 1.0])
+t += 0.32
+gone("#cola", t)
+number(start["name"], start["ppg"], None, t)
+sid, sbot = system("b", "how it started", "#77777f")
+pop(sid, sbot, "b", t, None)
 
-t = OPEN
-for i, s in enumerate(steps, 1):
-    sag = bool(s.get("sag"))
-    pace = 0.7 if i in (2, 3) else 1.0
-    msgs = s.get("msgs") or [{"text": s["offer"]}]
-    parts = [f'<div class="chat" id="ch{i}">', head(s["from"], i - 1)]
-    y, at = 590, t
-    show(f"#ch{i}", t)
-    times = []
-    for j, m in enumerate(msgs):
-        mine_ = bool(m.get("me"))
-        parts.append(f'<div class="bub {"me" if mine_ else "them"}" id="b{i}_{j}" style="top:{y}px" data-layout-allow-overlap>{E(m["text"])}</div>')
-        y += 106 + 72 * ((len(m["text"]) - 1) // 22)
-        times.append(at)
-        if j == 0:
-            show(f"#b{i}_{j}", at)   # the chat is never empty on the cut
-            cues.append([at, "popup", 0.9])
-        else:
-            pop(f"#b{i}_{j}", at, "pop" if mine_ else "popup")
-        at += (0.5 if j + 1 < len(msgs) else 0.32) * pace
-    y += 14
-    parts.append(f'<div class="deal" id="dl{i}" style="top:{y}px">{row("get", s["get"], 0)}{row("give", chain[i - 1], 234)}</div>')
-    pop(f"#dl{i}", at, "card", 1.0)
-    at += 0.85 * pace
-    parts.append(f'<div class="bub me" id="rp{i}" style="top:{y + 470}px" data-layout-allow-overlap>{E(s["say"])}</div>')
-    pop(f"#rp{i}", at, "pop")
-    at += 0.3 * pace
-    parts.append(f'<div class="yes m" id="ok{i}" style="top:{y + 160}px" data-layout-allow-overlap data-layout-allow-occlusion>ACCEPTED</div>')
-    show(f"#ok{i}", at)
-    fx(f"#ok{i}", "scale:2.4, rotation:-24", "scale:1, rotation:-9", at, 0.15, "power4.in")
-    cues.append([at + 0.13, "stamp", 0.9])
-    land = at + 0.15
-    hide(f"#now{i - 1}", land)
-    show(f"#now{i}", land)
-    fx(f"#now{i}", "scale:1.25, y:-20", "scale:1, y:0", land, 0.22, "power3.in")
-    parts.append("</div>")
-    body.append("".join(parts))
-    if sag:
-        # The trap: the screen goes red, the number is smaller than what he gave up, and everything stops.
-        red = land + 0.35
-        js.append(f'tl.to("#redwash", {{ opacity:1, duration:0.16 }}, {red:.3f});')
-        body.append(f'<div id="drop" class="g" data-layout-allow-overlap data-layout-allow-occlusion>{chain[i - 1]["ppg"]:.1f} → {s["get"]["ppg"]:.1f}</div>')
-        for sel in (f"#dl{i}", f"#rp{i}", f"#ok{i}"):
-            hide(sel, red)
-        show("#drop", red)
-        fx("#drop", "scale:2.2, rotation:-16", "scale:1, rotation:-6", red, 0.2, "power4.in")
-        shake("#play", red + 0.2, -46)
-        cues.extend([[red, "impact", 0.9], [red + 0.5, "low", 1.0]])
-        body.append(f'<div class="bub me" id="sag" style="top:1120px;z-index:7" data-layout-allow-overlap data-layout-allow-occlusion>{E(s["sag"])}</div>')
-        pop("#sag", red + 0.8, None)
-        quiet.append([red, red + 2.0])
-        t = red + 2.1
-        hide("#drop", t); hide("#sag", t)
-        js.append(f'tl.to("#redwash", {{ opacity:0, duration:0.2 }}, {t:.3f});')
+have = start
+for n, s in enumerate(S):
+    get = s["get"]
+    if "mine" in s:
+        end = typing(s["mine"], t, 0.32)
+        i, b = me("b", s["mine"]); pop(i, b, "b", end, "pop")
+        t = end + 0.25
+        i, b = them("b", s["from"], [s["no"]]); pop(i, b, "b", t)
+        t += 0.45
+        i, b = them("b", s["from"], [s["then"]]); pop(i, b, "b", t)
+        t += 0.35
     else:
-        t = land + 0.45 * pace
-        if s.get("note"):
-            # The league chat has something to say about it.
-            body.append(f'<div class="chat" id="lc{i}">{head("league chat", 5)}<div class="bub them" id="lc1" style="top:620px">{E(s["note"])}</div>'
-                        f'<div class="bub them" id="lc2" style="top:750px">{E(s["note2"])}</div><div class="bub me" id="lc3" style="top:900px">{E(s["calm"])}</div></div>')
-            gone(f"#ch{i}", t)
-            show(f"#lc{i}", t); show("#lc1", t)
-            cues.append([t, "buzz", 0.7])
-            pop("#lc2", t + 0.4, "popup")
-            pop("#lc3", t + 0.95, "pop")
-            t += 1.7
-            gone(f"#lc{i}", t)
-    gone(f"#ch{i}", t)
+        i, b = them("b", s["from"], s["offer"]); pop(i, b, "b", t)
+        t += 0.25 if n == 2 else 0.4
+    i, b = card("b", get, have); pop(i, b, "b", t, "pop", 0.7)
+    t += 0.2 if n == 2 else 0.35
+    if s.get("undo"):
+        t = typing(s["undo"], t, 0.4, True)
+    if n != 2:
+        t = typing(s["say"], t, 0.25)
+    i, b = me("b", s["say"]); pop(i, b, "b", t, "popup")
+    t += 0.2
+    number(get["name"], get["ppg"], have["ppg"], t, n in (2, 4))
+    cues.append([t, "buzz" if get["ppg"] < have["ppg"] else "ding", 0.9])
+    if s.get("after"):
+        t += 0.2
+        end = typing(s["after"], t, 0.4)
+        i, b = me("b", s["after"]); pop(i, b, "b", end, "pop")
+        t = end + 0.45
+    else:
+        t += 0.28
+    have = get
 
-# One more: he asks for the best back in football. Half a second of dots, then no.
-n = len(steps) + 1
-body.append(f'<div class="chat" id="ch{n}">{head(last["from"], 1)}<div class="bub me" id="ask" style="top:620px">{E(last["me"])}</div>'
-            f'<div class="bub them" id="dots" style="top:760px">. . .</div><div id="lol" class="m" data-layout-allow-overlap>{E(last["reply"])}</div>'
-            f'<div class="bub me" id="aft" style="top:1290px">{E(last["after"])}</div></div>')
-show(f"#ch{n}", t)
-show("#ask", t)
-cues.append([t, "pop", 0.9])
-pop("#dots", t + 0.25, "tick", 0.9)
-no = t + 0.8
-hide("#dots", no)
-show("#lol", no)
-fx("#lol", "scale:2.6, rotation:-18", "scale:1, rotation:-4", no, 0.16, "power4.in")
-shake("#play", no + 0.16, -52)
-cues.extend([[no + 0.14, "impact", 0.9], [no + 0.18, "buzz", 0.9]])
-pop("#aft", no + 0.8, "pop")
-t = no + 1.7
-body.append("</div>")
+# --- the ask, the dots, the answer
+end = typing(ask["text"], t, 0.35)
+i, b = me("b", ask["text"]); pop(i, b, "b", end, "pop", 1.0)
+t = end + 0.25
+dots, dbot = add("b", f'<div class="b them" style="top:0;letter-spacing:.18em" {A}>●●●</div>', 130)
+pop(dots, dbot, "b", t, "tick", 0.8)
+quiet = [[t + 0.05, t + 0.75]]
+t += 0.8
+js.append(f'tl.set("#{dots}", {{ opacity:0 }}, {t:.3f});')
+cols["b"].pop()  # the answer takes the dots' place
+i, b = add("b", f'<div class="nm" {A}>{E(ask["who"])}</div><div class="av" style="top:226px;background:{AV.get(ask["who"], "#555")}">{E(ask["who"][0].upper())}</div>'
+                f'<div class="b them" style="top:44px;font-size:172px;font-weight:900;line-height:232px;padding:20px 56px;border-radius:80px" {A}>{E(ask["answer"])}</div>', 340)
+cols["b"][-1] = (cols["b"][-1][0].replace(f'id="{i}"', 'id="lol"'), 340)
+pop("lol", b, "b", t, None)
+cues.extend([[t, "impact", 1.0], [t + 0.05, "popup", 1.0]])
+fx("#area", "x:-36", "x:0", t + 0.05, 0.5, "elastic.out(1,0.2)")
+t += 1.1
+# --- the league votes
+poll = (f'<div class="tc" style="top:0;left:90px;width:900px;height:420px">'
+        f'<div style="left:44px;top:30px;font-size:64px;font-weight:900;line-height:80px" {A}>{E(ep["poll"])}</div>'
+        f'<div style="left:44px;top:144px;width:806px;height:104px;border:3px solid #0a84ff;border-radius:26px" ></div>'
+        f'<div style="left:76px;top:164px;font-size:48px;font-weight:700;line-height:64px" {A}>veto</div>'
+        f'<div style="left:44px;top:272px;width:806px;height:104px;border:3px solid #0a84ff;border-radius:26px"></div>'
+        f'<div style="left:76px;top:292px;font-size:48px;font-weight:700;line-height:64px" {A}>legit</div></div>')
+i, b = add("b", poll, 460)
+gone("#n" + str(len(states) - 1), t)
+states.append(f'<div class="st" id="fin"><div class="f" style="left:0;width:1080px;text-align:center;top:268px;font-size:170px;font-weight:900;line-height:200px;letter-spacing:-.04em" {A}>'
+              f'{start["ppg"]:.1f} → <span style="color:#0a9d45">{have["ppg"]:.1f}</span></div>'
+              f'<div class="f" style="left:0;width:1080px;text-align:center;top:482px;font-size:36px;font-weight:600;color:#77777f" {A}>{E(ep["through"])}</div></div>')
+show("#fin", t)
+pop(i, b, "b", t, "pop", 1.0)
+TOTAL = t + 1.3
 
-# The end: where it started and finished, the question, and the whole chain small.
-end = [f'<div id="end"><div id="big" class="g">{S["ppg"]:.1f} → {goal["ppg"]:.1f}</div><div id="closer" class="m">{E(ep["closer"])}</div>']
-H = min(92, int(700 / len(chain)))
-for i, p in enumerate(chain):
-    bad = i > 0 and p["ppg"] < chain[i - 1]["ppg"]
-    end.append(f'<div class="line{" bad" if bad else ""}" style="top:{700 + i * H}px;background:{tc(p)}"><div class="n g">{E(p["name"])}</div><div class="p g">{p["ppg"]:.1f}</div></div>')
-end.append(f'<div id="thr">{E(ep["through"])}</div></div>')
-body.append("".join(end))
-gone("#play", t)
-show("#end", t)
-fx("#big", "scale:1.3", "scale:1", t, 0.2, "power4.in")
-fx("#closer", "scale:1.5, rotation:-10", "scale:1, rotation:-2", t + 0.25, 0.2, "power4.in")
-cues.extend([[t + 0.15, "impact", 0.9], [t + 0.4, "popup", 1.0]])
-TOTAL = t + 2.2
+keys = []
+for r, (row, x0) in enumerate((("qwertyuiop", 12), ("asdfghjkl", 64), ("zxcvbnm", 172))):
+    for c, ch in enumerate(row):
+        keys.append(f'<div class="key" style="left:{x0 + c * 106}px;top:{16 + r * 104}px;width:94px" {A}>{ch}</div>')
 
-write(out, "trade_chain", css, "\n".join(body), "\n".join(js), TOTAL, {"events": cues, "quiet": quiet})
+body = (f'<div id="bar"><div class="f" style="left:56px;top:34px;font-size:38px;font-weight:700">9:41</div>'
+        f'<div style="position:absolute;right:56px;top:40px;width:76px;height:34px;border:3px solid #0b0b0d;border-radius:10px"><div style="position:absolute;left:4px;top:4px;width:44px;height:20px;background:#0b0b0d;border-radius:4px"></div></div>'
+        f'<div class="f" style="left:44px;top:104px;font-size:76px;color:#0a84ff;line-height:90px">‹</div>'
+        f'<div class="f" style="left:0;width:1080px;text-align:center;top:100px;font-size:50px;font-weight:800;line-height:62px" {A}>{E(ep["chat"])}</div>'
+        f'<div class="f" style="left:0;width:1080px;text-align:center;top:164px;font-size:32px;color:#77777f;line-height:42px" {A}>{E(ep["members"])}</div>'
+        f'<div style="position:absolute;left:0;top:232px;width:1080px;height:3px;background:#d8d8dd"></div>{"".join(states)}</div>'
+        f'<div id="area"><div class="col" id="colb">{"".join(m[0] for m in cols["b"])}</div><div class="col" id="cola">{"".join(m[0] for m in cols["a"])}</div></div>'
+        f'<div id="input"><div id="field">{"".join(typed)}</div><div id="send">↑</div></div><div id="kb">{"".join(keys)}</div>')
+
+write(out, "trade_chain", css, body, "\n".join(js), TOTAL, {"events": cues, "quiet": quiet})

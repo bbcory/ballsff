@@ -1,119 +1,16 @@
 {
  "episode": 1,
  "through": "points a game, weeks 1-16, PPR",
- "title": "5.4 guy \u2192 Ja'Marr Chase??",
- "start": {
-  "name": "Courtland Sutton",
-  "pos": "WR",
-  "team": "DEN",
-  "number": 14,
-  "ppg": 5.4
- },
+ "chat": "the league",
+ "members": "12 people",
+ "start": {"name": "Courtland Sutton", "short": "Sutton", "ppg": 5.4},
  "steps": [
-  {
-   "from": "dev",
-   "offer": "worthy for sutton? i'm a broncos fan",
-   "say": "deal",
-   "hold": 0.9,
-   "get": {
-    "name": "Xavier Worthy",
-    "pos": "WR",
-    "team": "KC",
-    "number": 1,
-    "ppg": 6.0
-   }
-  },
-  {
-   "from": "marcus",
-   "offer": "all my wr are hurt. jones for worthy?",
-   "say": "YES",
-   "hold": 0.8,
-   "get": {
-    "name": "Aaron Jones",
-    "pos": "RB",
-    "team": "MIN",
-    "number": 33,
-    "ppg": 11.3
-   }
-  },
-  {
-   "from": "big nick",
-   "offer": "i'm panicking. henry for jones",
-   "say": "you serious??",
-   "hold": 0.9,
-   "get": {
-    "name": "Derrick Henry",
-    "pos": "RB",
-    "team": "BAL",
-    "number": 22,
-    "ppg": 14.2
-   },
-   "msgs": [
-    {
-     "me": true,
-     "text": "henry for jones?"
-    },
-    {
-     "text": "no."
-    },
-    {
-     "text": "...ok i'm panicking"
-    }
-   ],
-   "note": "this is collusion",
-   "calm": "it's called negotiating",
-   "note2": "veto it"
-  },
-  {
-   "from": "jay",
-   "offer": "SAQUON for henry. today only",
-   "say": "ITS SAQUON. yes",
-   "hold": 1.5,
-   "get": {
-    "name": "Saquon Barkley",
-    "pos": "RB",
-    "team": "PHI",
-    "number": 26,
-    "ppg": 9.2
-   },
-   "sag": "...i should've looked"
-  },
-  {
-   "from": "my cousin",
-   "offer": "jefferson for saquon? go psu",
-   "say": "DONE. no takebacks",
-   "hold": 1.2,
-   "get": {
-    "name": "Justin Jefferson",
-    "pos": "WR",
-    "team": "MIN",
-    "number": 18,
-    "ppg": 16.3
-   }
-  },
-  {
-   "from": "sam",
-   "offer": "chase for jefferson? i'm a vikings fan",
-   "say": "bro. YES",
-   "hold": 0.9,
-   "get": {
-    "name": "Ja'Marr Chase",
-    "pos": "WR",
-    "team": "CIN",
-    "number": 1,
-    "ppg": 19.3
-   }
-  }
+  {"from": "marcus", "get": {"name": "Aaron Jones", "short": "Jones", "ppg": 11.3}, "offer": ["all my WR are hurt.", "Jones for Sutton?"], "undo": "you sure??", "say": "deal"},
+  {"from": "big nick", "get": {"name": "Derrick Henry", "short": "Henry", "ppg": 14.2}, "mine": "Henry for Jones?", "no": "no.", "then": "...ok i'm panicking", "say": "you serious??"},
+  {"from": "jay", "get": {"name": "Saquon Barkley", "short": "Barkley", "ppg": 9.2}, "offer": ["Saquon for Henry.", "today only"], "say": "ITS SAQUON. yes", "after": "...i should've looked"},
+  {"from": "my cousin", "get": {"name": "Justin Jefferson", "short": "Jefferson", "ppg": 16.3}, "offer": ["Jefferson for Saquon?", "go PSU"], "say": "DONE. no takebacks"},
+  {"from": "sam", "get": {"name": "Ja'Marr Chase", "short": "Chase", "ppg": 19.3}, "offer": ["Chase for Jefferson?", "i'm a Vikings fan"], "say": "bro. YES"}
  ],
- "last": {
-  "me": "chase for your gibbs?",
-  "from": "marcus",
-  "reply": "lol no",
-  "name": "Jahmyr Gibbs",
-  "ppg": 29.1,
-  "after": "worth a shot"
- },
- "end_head": "5.4 guy to Ja'Marr Chase",
- "closer": "veto or legit?",
- "ruin": "one of these is a mistake"
+ "ask": {"who": "marcus", "text": "Chase for your Gibbs?", "answer": "LOL NO"},
+ "poll": "veto or legit?"
 }
