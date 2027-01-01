@@ -49,8 +49,8 @@ css = """
 .line .n { position:absolute; left:112px; top:14px; font-family:"League Gothic", sans-serif; font-size:64px; line-height:1; text-transform:uppercase; color:#141518; white-space:nowrap; }
 .line .p { position:absolute; right:24px; top:10px; font-family:"League Gothic", sans-serif; font-size:74px; line-height:1; color:#141518; }
 #big { position:absolute; left:96px; top:1240px; font-family:"League Gothic", sans-serif; font-size:170px; line-height:1; color:#ffe25a; white-space:nowrap; text-shadow:0 8px 0 rgba(0,0,0,.28); visibility:hidden; }
-#thr { position:absolute; left:100px; top:1420px; font-size:30px; font-weight:800; color:#eafff3; visibility:hidden; }
-#closer { position:absolute; left:96px; top:1490px; font-size:52px; color:#fff; white-space:nowrap; visibility:hidden; transform:rotate(-2deg); }
+#thr { position:absolute; left:100px; top:1444px; font-size:30px; font-weight:800; color:#eafff3; visibility:hidden; }
+#closer { position:absolute; left:96px; top:1520px; font-size:52px; color:#fff; white-space:nowrap; visibility:hidden; transform:rotate(-2deg); }
 """
 
 cues, js, quiet = [], [], []

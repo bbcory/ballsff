@@ -29,8 +29,8 @@ css = """
   linear-gradient(#0000 0 118px, rgba(38,90,160,.13) 118px 121px) 0 0/100% 121px, linear-gradient(90deg, #0000 0 178px, rgba(38,90,160,.09) 178px 181px) 0 0/181px 100%, #f7f4ea; }
 .rail { position:absolute; left:0; width:1080px; height:96px; background:linear-gradient(#c9a06a,#a9794a); box-shadow:0 8px 24px rgba(0,0,0,.25); }
 .m { font-family:"Marker", "Comic Sans MS", cursive; }
-#t1 { position:absolute; left:110px; top:268px; font-size:64px; line-height:1.05; white-space:nowrap; transform:rotate(-2deg); }
-#t2 { position:absolute; left:114px; top:350px; font-size:38px; color:#c3272f; transform:rotate(-2deg); white-space:nowrap; }
+#t1 { position:absolute; left:110px; top:264px; font-size:58px; line-height:1.05; white-space:nowrap; transform:rotate(-2deg); }
+#t2 { position:absolute; left:114px; top:356px; font-size:34px; color:#c3272f; transform:rotate(-2deg); white-space:nowrap; }
 .say { position:absolute; left:110px; top:452px; width:490px; font-size:44px; line-height:1.08; visibility:hidden; }
 #timer { position:absolute; left:626px; top:428px; width:206px; height:206px; border-radius:50%; background:#e2333c; border:12px solid #8f1219; box-shadow:0 14px 0 rgba(0,0,0,.18); }
 #timer::before { content:""; position:absolute; left:73px; top:-42px; width:36px; height:34px; border-radius:10px 10px 0 0; background:#8f1219; }
@@ -49,8 +49,8 @@ css = """
 #team .h { font-size:34px; white-space:nowrap; }
 .mini { position:absolute; width:336px; height:76px; border:4px solid #15161a; border-radius:10px; font-family:"League Gothic", sans-serif; font-size:52px; line-height:68px; padding-left:16px; white-space:nowrap; overflow:hidden; text-transform:uppercase; visibility:hidden; }
 #end { position:absolute; left:0; top:0; visibility:hidden; }
-#eh { position:absolute; left:110px; top:268px; width:700px; font-size:52px; line-height:1.05; transform:rotate(-2deg); }
-#ew { position:absolute; left:114px; top:344px; font-size:32px; font-weight:800; color:#555a66; }
+#eh { position:absolute; left:110px; top:266px; white-space:nowrap; font-size:42px; line-height:1.05; transform:rotate(-2deg); }
+#ew { position:absolute; left:114px; top:350px; font-size:30px; font-weight:800; color:#555a66; }
 .row { position:absolute; left:110px; width:700px; height:106px; border:4px solid #15161a; border-radius:12px; box-shadow:7px 8px 0 rgba(0,0,0,.18); }
 .row .n { position:absolute; left:22px; top:16px; font-family:"League Gothic", sans-serif; font-size:72px; line-height:1; text-transform:uppercase; white-space:nowrap; }
 .row .p { position:absolute; right:22px; top:8px; font-family:"League Gothic", sans-serif; font-size:92px; line-height:1; visibility:hidden; }
