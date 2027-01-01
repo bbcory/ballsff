@@ -827,7 +827,7 @@ jobs:
           pkill -f scripts/film/play.config.ts; exit 0
       - name: Once each - six screens and drills
         if: matrix.kind == 'once'
-        timeout-minutes: 45
+        timeout-minutes: 85
         env:
           VITE_SUPABASE_URL: http://127.0.0.1:9
           SUPABASE_URL: http://127.0.0.1:9
@@ -857,6 +857,11 @@ jobs:
           for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:5396/town.html && break; sleep 2; done
           PW="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" timeout 900 bun ../tool/scripts/crash-rounds/once/citycheck.ts "$RUNNER_TEMP/shots/city" > "$RUNNER_TEMP/city.log" 2>&1
           grep -a '^SUMMARY' "$RUNNER_TEMP/city.log" | tee -a "$RUNNER_TEMP/tour.log"; pkill -f hoops-serve
+          cp ../tool/scripts/crash-rounds/once/zz-walk.html ../tool/scripts/crash-rounds/once/zz-walk.tsx scripts/gameday/
+          bun --bun node_modules/vite/bin/vite.js --config scripts/gameday/arcade-play.config.ts --port 5398 --host 127.0.0.1 > "$RUNNER_TEMP/walkoff-serve.log" 2>&1 &
+          for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:5398/zz-walk.html && break; sleep 2; done
+          PW="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" timeout 2000 bun ../tool/scripts/crash-rounds/once/walkoff.ts "$RUNNER_TEMP/shots/walkoff" > "$RUNNER_TEMP/walkoff.log" 2>&1
+          grep -a '^SUMMARY' "$RUNNER_TEMP/walkoff.log" | tee -a "$RUNNER_TEMP/tour.log"; pkill -f arcade-play.config
           STRICT=0 bash scripts/gameday/modes-server.sh > "$RUNNER_TEMP/modes.log" 2>&1 &
           for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:5261/ && break; sleep 2; done
           OUT="$RUNNER_TEMP/shots/drills" timeout 900 bun scripts/gameday/drills.ts > "$RUNNER_TEMP/drills.log" 2>&1; rc=$?
