@@ -306,6 +306,13 @@ if (town.on) {
       await new Promise((ok) => requestAnimationFrame(ok));
       seen();
     },
+    // (On a start here, behind the cover: him in his place, and every shader he and the street now want asked for at once. Made at the
+    // first picture seen instead, one after another, they held it half a second and more.)
+    async warm() {
+      if (!now) return;
+      stride(0, clock());
+      await shadersOf(r, town.picture?.target ?? null, now.scene, now.cam, now.scene, !now.night);
+    },
     // (Let go of here too: held in `now`, all its shapes stayed until the next one was built.)
     gone: () => (lotTale.gone(), now?.gone(), (now = null as never)),
     aside: () => now?.aside(),

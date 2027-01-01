@@ -97,6 +97,7 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   // A stone plinth along the shop's foot.
   skin(drip(168, 236, 312, 24), [drip(387, 0, 80, 260)], "stone", white, 0.5);
 
+  await o.rest?.();
   // FRESH CUTS.
   const sign = cuts(14, 14, 454, 60), window = cuts(23, 79, 300, 154), door = cuts(341, 73, 114, 187);
   skin(cuts(0, 0, 480, 232), [sign, window, door], "plaster", coral);
@@ -109,6 +110,7 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   glass.push(drip(186, 82, 186, 152), drip(392, 74, 70, 178), cuts(28, 84, 290, 144));
   glassAt.push(-0.08, -0.08, -0.08);
 
+  await o.rest?.();
   // DRIP SHOP's wall in glazed tiles.
   skin(drip(168, 72, 312, 164), [drip(182, 78, 194, 160), drip(388, 69, 78, 191)], "tile", white);
 
@@ -136,17 +138,20 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   broken(-33.2, 24.2, 1.3, 0.7, 3);
   broken(-19.6, 39.5, 1.1, 1.3, 4);
 
+  await o.rest?.();
   // ── the sandstone block across Gull Lane: its ground floor in cut stone (the floors above are painted so: corner-paint.ts) ──
   const sand = col("#e9c49a").multiply(new THREE.Color(1.08, 1.09, 1.1));
   skin([-135, -190, 0.5, 11.55], [], "stone", sand, 0.5);
   S.wall([-64, 0.5, -99.94], [X, 0.5, -99.94], 11.05, "stone", sand, { cell: 3, foot: 0.5 });
 
+  await o.rest?.();
   // ── the wall behind the court: real brick up its whole face, the paint over it (court-mural.ts) ──
   S.wall([COURT_X, 0.5, -80], [COURT_X, 0.5, 0], 36.9, "brick", col("#fff2ee").multiplyScalar(1.35), { cell: 6, foot: 0.5 });
 
   const lou = louFine(S);
   const lane = laneFronts(S);
 
+  await o.rest?.();
   // ── the brick store beside it (THE SHOE WALL): the same brick as the kit's, every one seen ───────────────────────
   const shoe = (px: number, py: number, w: number, h: number): Rect => [22 - px / 26, 22 - (px + w) / 26, 0.5 + 12.5 * (1 - (py + h) / 338), 0.5 + 12.5 * (1 - py / 338)];
   const brickT = col("#fff2ee");
@@ -173,6 +178,7 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
     glassAt.push(0.075);
   }
 
+  await o.rest?.();
   // Number 14's door: its four panels stand out, with a brass knob.
   const brass = col("#d9a441");
   for (const [px, py, pw, ph] of [[50, 134, 30, 50], [92, 134, 30, 50], [50, 194, 30, 54], [92, 194, 30, 54]] as const) {
@@ -196,6 +202,7 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
   for (let z = -18; z > -65.9; z -= 3) block(0.32, 13.05, z - 1.5, 0.64, 0.5, 2.97, "stone", stoneT, 0.14);
   shade.push({ r: [-18, -66, 12.1, 12.8], x: 0.075, up: true, k: 0.45 });
 
+  await o.rest?.();
   // ── the flats above: twelve windows ─────────────────────────────────────────────────────────────────────────────
   o.bays.forEach((row, f) =>
     row.forEach((k, i) => {
@@ -228,9 +235,16 @@ export async function fineCorner(o: { H: Hours; u: { n: { value: number } }; kee
       }
     }),
   );
+  await o.rest?.();
   // Dark where the house meets the pavement.
   shade.push({ r: [-18, -66, 0.5, 1.5], x: 0.085, up: false, k: 0.42 });
-  return [S.mesh(o.keep, o.u, o.aniso), sheets(o.keep, o.u, glass, glassAt, shade), letters(o.keep, o.u, o.aniso, drip, cuts, shoe, [...windowThings(X), ...shoeThings(X), ...recordThings(), ...courtMural(), ...lou, ...lane])];
+  // (The longest of all this: built in one piece it held the walking a third of a second where Coral Street comes up behind play.)
+  await o.rest?.();
+  const solid = S.mesh(o.keep, o.u, o.aniso);
+  await o.rest?.();
+  const over = sheets(o.keep, o.u, glass, glassAt, shade);
+  await o.rest?.();
+  return [solid, over, letters(o.keep, o.u, o.aniso, drip, cuts, shoe, [...windowThings(X), ...shoeThings(X), ...recordThings(), ...courtMural(), ...lou, ...lane])];
 }
 
 /**

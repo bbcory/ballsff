@@ -54,7 +54,7 @@ export interface Town {
   /** Coral Street as one of at most two streets that stand: built again piece by piece, `rest` between them, and let go. (hoops.ts says when.) */
   coral?: { build(rest: () => Promise<void>): Promise<void>; gone(): void };
   /** The football part, the same way. (Only its own first piece of the page is there before somebody walks toward it.) */
-  field?: { build(rest: () => Promise<void>): Promise<void>; gone(): void; /** Off the graphics chip while he is in a room, and up again after: not built anew. */ aside(): void; back(): void };
+  field?: { build(rest: () => Promise<void>): Promise<void>; gone(): void; /** Off the graphics chip while he is in a room, and up again after: not built anew. */ aside(): void; back(): void; /** A start on this street, still under the cover: what he in it wants of the chip, asked for. */ warm?(): Promise<void> };
   /** Beside Coral Street stands Hoops Street or the football part: the one he walks toward (hoops.ts builds it, and lets the other go). */
   beside?: (part: Part) => Promise<void>;
   /** He is walking up toward this part: its code is fetched now, and not before. */

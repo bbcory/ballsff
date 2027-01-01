@@ -139,6 +139,12 @@ if (field) {
   await town.beside?.("field");
   town.at = "field";
   town.come.field?.(NaN, null);
+  // (The street is drawn twice more under the cover, with him in it: what only a picture makes is made where nobody sees it stand.)
+  const pictures = async () => {
+    await town.field?.warm?.();
+    for (let i = 0; i < 2; i++) await new Promise((ok) => requestAnimationFrame(ok));
+  };
+  await Promise.race([pictures(), new Promise((ok) => setTimeout(ok, 3000))]);
 } else if (straight) {
   await getHoops();
   town.at = "hoops";
