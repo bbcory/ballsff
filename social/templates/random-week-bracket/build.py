@@ -12,7 +12,20 @@ EPI = D.get("episode")
 import os as _os, sys as _sys
 _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "lib"))
 from teams import COL  # every NFL team (was the sample teams only)
-last = lambda n: n.replace(" III", "").split(" ")[-1]
+def last(n):
+    w = n.split(" ")
+    while len(w) > 1 and w[-1].rstrip(".") in ("Jr", "Sr", "II", "III", "IV", "V"):
+        w.pop()
+    return " ".join(w[-2:]) if len(w) > 2 and w[-2] == "St." else w[-1]
+
+
+def ems(text):
+    """How wide Inter Black sets it, in ems (a little generous)."""
+    return sum(0.3 if c in "iIjl.'" else 0.44 if c in "frt- " else 0.98 if c in "mwMW" else 0.74 if c.isupper() else 0.63 for c in text)
+
+
+def fit(text, room, size):
+    return min(size, int(room / max(ems(text), 0.1)))
 ORDER1 = [0, 7, 3, 4, 1, 6, 2, 5]          # bracket top-to-bottom
 ROW = 72; Y0 = 670
 y1 = {p: Y0 + i * ROW for i, p in enumerate(ORDER1)}
@@ -34,8 +47,14 @@ r2 = winners[:4]; r3 = winners[4:6]; champ = winners[6]
 
 def ent(id_, x, y, w, pi, seed=True):
     p = P[pi]; c = COL[p["team"]]
-    return (f'<div class="en" id="{id_}" style="left:{x}px; top:{y:.0f}px; width:{w}px">' + (f'<span class="sd">{pi + 1}</span>' if seed else '') +
-            f'<div class="eh" style="border-color:{c}"><img src="{p["img"]}" alt=""></div><span class="enm">{html.escape(last(p["name"]))}</span></div>')
+    # A name gets the room its box has: beside the head when it stays readable there, else the head gives way to a team-color edge.
+    name, base = last(p["name"]), 26 if seed else 22
+    room = w - 20 - (26 if seed else 0) - 8
+    head = fit(name, room - (54 if seed else 48), base) >= 20
+    size = fit(name, room - (54 if seed else 48) if head else room, base)
+    return (f'<div class="en" id="{id_}" style="left:{x}px; top:{y:.0f}px; width:{w}px{"" if head else f"; border-left:8px solid {c}"}">' + (f'<span class="sd">{pi + 1}</span>' if seed else '') +
+            (f'<div class="eh" style="border-color:{c}"><img src="{p["img"]}" alt=""></div>' if head else '') +
+            f'<span class="enm" style="font-size:{size}px">{html.escape(name)}</span></div>')
 col1 = "".join(ent(f"a{p}", 120, y1[p], 250, p) for p in ORDER1)
 col2 = "".join(f'<div class="slotx" style="left:396px; top:{y:.0f}px; width:190px"></div>' + ent(f"b{i}", 396, y, 190, r2[i], False).replace('class="en"', 'class="en sm"') for i, y in enumerate(r2y))
 col3 = "".join(f'<div class="slotx" style="left:606px; top:{y:.0f}px; width:174px"></div>' + ent(f"c{i}", 606, y, 174, r3[i], False).replace('class="en"', 'class="en sm"') for i, y in enumerate(r3y))
@@ -57,9 +76,9 @@ for k, (a, b, w, pa, pb, win) in enumerate(LOG):
     rnd = "FINAL" if k == 6 else ("SEMIFINAL" if k >= 4 else "ROUND 1")
     duels.append(f'''<div class="duel clip" id="d{k}" data-start="{mt[k]:.3f}" data-duration="{DUR[k] - 0.05:.3f}">
 <div class="dr">{rnd}</div>
-<div class="dp l {'win' if win == a else 'lose'}" id="dl{k}"><div class="dh" style="border-color:{COL[A['team']]}"><img src="{A['img']}" alt=""></div><div class="dn">{html.escape(last(A['name']))}</div><div class="ds" id="sa{k}">0.0</div></div>
+<div class="dp l {'win' if win == a else 'lose'}" id="dl{k}"><div class="dh" style="border-color:{COL[A['team']]}"><img src="{A['img']}" alt=""></div><div class="dn" style="font-size:{fit(last(A['name']), 214, 26)}px">{html.escape(last(A['name']))}</div><div class="ds" id="sa{k}">0.0</div></div>
 <div class="dw"><div class="dwl">RANDOM WEEK</div><div class="dwn" id="w{k}">WK 1</div></div>
-<div class="dp r {'win' if win == b else 'lose'}" id="dr{k}"><div class="dh" style="border-color:{COL[B['team']]}"><img src="{B['img']}" alt=""></div><div class="dn">{html.escape(last(B['name']))}</div><div class="ds" id="sb{k}">0.0</div></div>
+<div class="dp r {'win' if win == b else 'lose'}" id="dr{k}"><div class="dh" style="border-color:{COL[B['team']]}"><img src="{B['img']}" alt=""></div><div class="dn" style="font-size:{fit(last(B['name']), 214, 26)}px">{html.escape(last(B['name']))}</div><div class="ds" id="sb{k}">0.0</div></div>
 <div class="note {'bad' if note else ''}" id="nt{k}">{html.escape(note)}</div></div>''')
 
 ch = P[champ]
@@ -79,7 +98,7 @@ scene = f'''<template>
 .eh img {{ width:100%; height:100%; object-fit:cover; object-position:center 12%; }}
 .enm {{ margin-left:10px; font-size:26px; font-weight:900; white-space:nowrap; }}
 .en.out {{ opacity:.3; }}
-.en.sm .enm {{ font-size:22px; margin-left:8px; }}
+.en.sm .enm {{ margin-left:8px; }}
 .en.sm .eh {{ width:40px; height:40px; }}
 .duel {{ position:absolute; left:120px; top:452px; width:660px; height:196px; border-radius:20px; background:#131317; border:3px solid rgba(212,175,55,.75); }}
 .dr {{ position:absolute; left:0; right:0; top:8px; text-align:center; font-size:20px; font-weight:900; letter-spacing:.16em; color:#d4af37; }}
@@ -112,7 +131,7 @@ scene = f'''<template>
   <div id="intro" class="clip" data-start="0" data-duration="{T0:.3f}" style="position:absolute; left:120px; top:452px; width:660px; height:196px; border-radius:20px; background:#131317; border:3px solid rgba(212,175,55,.75); display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;">
     <div style="font-family:'League Gothic', sans-serif; font-size:64px; line-height:1">WE SPIN A WEEK.</div><div style="font-size:28px; font-weight:800; color:rgba(255,255,255,.75); margin-top:6px">Higher score that week moves on. Byes = 0.</div></div>
   {"".join(duels)}
-  <div id="champ" class="clip" data-start="{T_CHAMP:.3f}" data-duration="{TOTAL - T_CHAMP:.3f}"><div id="chh"><img src="{ch['img']}" alt=""></div><div id="cht"><div id="ch1">CHAMPION · #{champ + 1} SEED</div><div id="ch2">{html.escape(ch['name'].upper())}</div><div id="ch3">{FINAL_LINE}</div><div id="ch4">Your champ? Comment below.</div></div></div>
+  <div id="champ" class="clip" data-start="{T_CHAMP:.3f}" data-duration="{TOTAL - T_CHAMP:.3f}"><div id="chh"><img src="{ch['img']}" alt=""></div><div id="cht"><div id="ch1">CHAMPION · #{champ + 1} SEED</div><div id="ch2" style="font-size:{min(76, int(420 / (len(ch['name']) * 0.43)))}px; white-space:nowrap">{html.escape(ch['name'].upper())}</div><div id="ch3">{FINAL_LINE}</div><div id="ch4">Your champ? Comment below.</div></div></div>
   <div id="flash"></div>
 </div>
 <script>

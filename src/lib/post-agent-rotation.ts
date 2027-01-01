@@ -7,8 +7,12 @@
  *
  * Now every pick, planned or backup, comes from one list: all the templates that suit the day, the one that has
  * waited longest first. Never twice in a day, and three days apart whenever anything else can be made.
+ *
+ * Since Jan 1, 2027 the account's own numbers (post-agent-learn.ts) choose inside those rules: most picks go to what
+ * is watched most, the rest to what is new or rarely tried. A new template needs one line in FUN_TEMPLATES here.
  */
 import { seeded, type VideoTemplate } from "./post-agent";
+import { EXPLORE, type Taste } from "./post-agent-learn";
 
 /** Sunday = 0. Left out = any day. `sundayNight` = can be made while Sunday's games are still being counted. */
 interface Fit { days?: readonly number[]; sundayNight?: true }
@@ -59,8 +63,11 @@ const fits = (t: FunTemplate, day: string, slot: number) => {
  * Every template worth trying for a slot, best first. Templates that suit the day come first at each gap; ones that
  * don't are only there so a slot isn't lost (their builders say no when the day really is wrong for them).
  */
-export function rankFun(day: string, slot: number, uses: readonly Use[]): FunTemplate[] {
+export function rankFun(day: string, slot: number, uses: readonly Use[], taste?: Taste): FunTemplate[] {
   const rand = seeded(dayNo(day) * 31 + slot * 97);
+  const known = taste && Object.keys(taste.value).length > 0;
+  // One pick in three or so goes to whatever has the fewest posts, so a new one gets its chance.
+  const explore = known && seeded(dayNo(day) * 131 + slot * 7 + 1)() < EXPLORE;
   const list = ALL.map((t) => {
     const gap = gapTo(t, day, uses), f: Fit = FUN_TEMPLATES[t];
     // One that only suits a few days a week goes ahead of one that can wait for tomorrow.
@@ -68,11 +75,17 @@ export function rankFun(day: string, slot: number, uses: readonly Use[]): FunTem
     return { t, gap, ok: fits(t, day, slot), wait, tie: rand() };
   });
   const tier = (x: (typeof list)[number]) => { const i = GAPS.findIndex((g) => x.gap >= g); return i < 0 ? 99 : i * 2 + (x.ok ? 0 : 1); };
-  return list.filter((x) => tier(x) < 99).sort((a, b) => tier(a) - tier(b) || b.wait - a.wait || a.tie - b.tie).map((x) => x.t);
+  const broken = (x: (typeof list)[number]) => (taste?.broken.has(x.t) ? 100 : 0);
+  const posts = (t: string) => taste?.value[t]?.n ?? 0;
+  // A little for having waited, so a middling one isn't shut out for good.
+  const worth = (x: (typeof list)[number]) => (taste?.value[x.t]?.score ?? 0) + 0.02 * Math.min(x.wait, 10);
+  const within = (a: (typeof list)[number], b: (typeof list)[number]) =>
+    !known ? b.wait - a.wait : explore ? posts(a.t) - posts(b.t) || b.wait - a.wait : worth(b) - worth(a);
+  return list.filter((x) => tier(x) < 99).sort((a, b) => broken(a) + tier(a) - (broken(b) + tier(b)) || within(a, b) || a.tie - b.tie).map((x) => x.t);
 }
 
 /** The day's three, in slot order. Slots already in `uses` keep what they have. */
-export function planFun(day: string, uses: readonly Use[] = []): FunTemplate[] {
+export function planFun(day: string, uses: readonly Use[] = [], taste?: Taste): FunTemplate[] {
   const seen = [...uses];
   const out = new Map<number, FunTemplate>();
   for (const s of FUN_SLOTS) {
@@ -83,7 +96,7 @@ export function planFun(day: string, uses: readonly Use[] = []): FunTemplate[] {
   const order = dow(day) === 0 ? [13, 11, 12] : [...FUN_SLOTS];
   for (const s of order) {
     if (out.has(s)) continue;
-    const t = rankFun(day, s, seen)[0]!;
+    const t = rankFun(day, s, seen, taste)[0]!;
     out.set(s, t);
     seen.push({ day, slot: s, template: t });
   }
@@ -94,7 +107,7 @@ export function planFun(day: string, uses: readonly Use[] = []): FunTemplate[] {
  * What to try, in order, when a slot is written. The planned one goes first unless a video already made is too close
  * to it (`made`); everything after it also keeps clear of what is still planned (`planned`).
  */
-export function tryOrder(planned: string, day: string, slot: number, made: readonly Use[], stillPlanned: readonly Use[]): FunTemplate[] {
-  const rest = rankFun(day, slot, [...made, ...stillPlanned]).filter((t) => t !== planned);
+export function tryOrder(planned: string, day: string, slot: number, made: readonly Use[], stillPlanned: readonly Use[], taste?: Taste): FunTemplate[] {
+  const rest = rankFun(day, slot, [...made, ...stillPlanned], taste).filter((t) => t !== planned);
   return isFun(planned) && gapTo(planned, day, made) >= GAPS[1] ? [planned, ...rest] : rest;
 }

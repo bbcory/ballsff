@@ -27,7 +27,7 @@ export function cover(): { lift(): void; busy(): void } {
   // (Toward the step that is coming, slowly: the longest wait, the shaders, is one step, and a bar that stands still looks stuck.
   // A transform keeps moving while the page is busy.)
   const move = () => {
-    const part = Math.min(1, (town.steps.length + 1) / (town.elsewhere ? STEPS_ELSEWHERE : STEPS));
+    const part = Math.min(1, (town.steps.length + 1) / (town.elsewhere && !town.asLive ? STEPS_ELSEWHERE : STEPS));
     fill.style.transform = `scaleX(${part})`;
     // (The last of it is the shaders: it never says 100 while it still waits.)
     far.textContent = `${Math.min(99, Math.round(part * 100))}%`;
