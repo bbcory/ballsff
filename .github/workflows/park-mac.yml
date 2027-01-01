@@ -7,17 +7,17 @@ permissions:
   contents: read
 jobs:
   starts:
-    name: ${{ matrix.place }}
+    name: ${{ matrix.release }}
     continue-on-error: true  # (never a red run: an email each; the result is printed by the log)
     runs-on: macos-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        place: [coral, street, gym, field]
+        release: [asis, ctx, canvas, both]
     env:
-      LIVE: 0ee98b5627ee2a7708e8f88cf5ae8eeceeef50fb
-      NEW: c47a09364eaf1d26c947cbade8e3de89221ed22a
+      LIVE: d439bfff2bb37665f861e53dcc4d272709d6a140
+      NEW: d439bfff2bb37665f861e53dcc4d272709d6a140
       PROBE: ""
       TIMES: "8"
       VITE_CAREER_OPEN: "1"
@@ -45,6 +45,6 @@ jobs:
           done
       - name: Browser
         run: mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install playwright@1.66.1 >/dev/null && npx playwright install --with-deps webkit >/dev/null
-      - name: Starts
+      - name: City and back
         run: |
-          PW="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" PLACE=${{ matrix.place }} SIDES="live|$RUNNER_TEMP/built/app|$GITHUB_WORKSPACE/app/public;new|$RUNNER_TEMP/built/app2|$GITHUB_WORKSPACE/app2/public" bun tool/scripts/park-mac/still.ts
+          PW="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" RELEASE=${{ matrix.release }} SIDES="live|$RUNNER_TEMP/built/app|$GITHUB_WORKSPACE/app/public" bun tool/scripts/park-mac/city-back.ts
