@@ -1,0 +1,50 @@
+name: Park City starts on a Mac
+# Field and Hoops starts, live against the mend, on Macs. Pushes to this branch only.
+on:
+  push:
+    branches: ["claude/park-mac"]
+permissions:
+  contents: read
+jobs:
+  starts:
+    name: ${{ matrix.place }}
+    continue-on-error: true  # (never a red run: an email each; the result is printed by the log)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        place: [field, street]
+    env:
+      LIVE: 0ee98b5627ee2a7708e8f88cf5ae8eeceeef50fb
+      NEW: fdae12fd114e0304ae03c066f59878c8805d6a31
+      PROBE: "1"
+      TIMES: "3"
+      VITE_CAREER_OPEN: "1"
+      VITE_SUPABASE_URL: http://127.0.0.1:9
+      SUPABASE_URL: http://127.0.0.1:9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tool
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.LIVE }}
+          path: app
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.NEW }}
+          path: app2
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Build
+        run: |
+          for v in app app2; do
+            (cd $v && bun install --frozen-lockfile >/dev/null && bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$RUNNER_TEMP/built/$v" ${PROBE:+--minify false} > "$RUNNER_TEMP/build-$v.log" 2>&1) || { tail -40 "$RUNNER_TEMP/build-$v.log"; exit 1; }
+          done
+      - name: Browser
+        run: mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install playwright@1.66.1 >/dev/null && npx playwright install --with-deps webkit >/dev/null
+      - name: Starts
+        run: |
+          PW="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" PLACE=${{ matrix.place }} SIDES="live|$RUNNER_TEMP/built/app|$GITHUB_WORKSPACE/app/public;new|$RUNNER_TEMP/built/app2|$GITHUB_WORKSPACE/app2/public" bun tool/scripts/park-mac/still.ts
