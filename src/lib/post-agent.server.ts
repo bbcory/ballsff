@@ -861,8 +861,10 @@ export async function writeDue(now = Date.now(), max = 4) {
         return one(t, news(t) ? recent : avoid).catch((e): BuildFail => ({ fail: `Couldn't build it: ${e instanceof Error ? e.message : String(e)}` }));
       };
       built = moment ?? { fail: why || "Nothing could be made for this slot." };
-      if (moment) words = await write(moment);
-      else {
+      if (moment) {
+        words = await write(moment);
+        if (!words.ok) built = { fail: words.error };
+      } else {
         // One whose main player led a video a few days ago is kept back, in case nothing else can be made.
         let again: Built | null = null;
         const take = async (t: PostTemplate, b: Built) => {
