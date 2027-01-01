@@ -1,5 +1,5 @@
 // The town so far, one page: http://127.0.0.1:5396/town.html?hour=day|night, place=field: straight to the football part (bun scripts/city/hoops-serve.ts serves it). A thumb on the left, or the arrow keys.
-// A cover with a bar until the street he starts on stands, people and all (cover.ts); Coral Street, where he starts elsewhere, is put up behind play. The title says "walk" when it lifts, "done" right after. window.TOWN has the times.
+// A cover with a bar until the street he starts on stands, people and all (cover.ts); Coral Street, where he starts elsewhere, is put up under it too. The title says "walk" when it lifts, "done" right after. window.TOWN has the times.
 import { comesOut, town, type Part } from "./town";
 import { beginsAt, lastLeft } from "./town-clock";
 import { clock, lookAt, takeHour } from "./town-day";
@@ -150,19 +150,19 @@ if (field) {
   town.at = "hoops";
   town.come.hoops?.(NaN, null);
 }
-// (Not where he starts on the Lot: the stand-still there was under a second, and the wait made the whole opening longer. It opens as it did.)
+// (Coral Street too, where he starts elsewhere: put up behind play, it held the picture 0.6 to 1.1 s on the Macs, most of it the chip's own
+// work on it, which no cutting into pieces reaches. Half a minute at most; after that he walks and it is finished behind him.)
+if (field || straight) await Promise.race([town.behind?.(), new Promise((ok) => setTimeout(ok, 30000))]);
 clearInterval(creep);
 town.covered = false;
-if (!field) {
-  if (!straight) over.busy();
-  // (For the timing round only: ?chip=off goes on without the wait, ?chip=1 waits a second at most.)
-  if (q.get("chip") !== "off") await drawn(q.get("chip") === "1" ? 1000 : undefined);
-  town.mark("the chip is done");
-}
+if (!straight && !field) over.busy();
+// (For the timing round only: ?chip=off goes on without the wait, ?chip=1 waits a second at most.)
+if (q.get("chip") !== "off") await drawn(q.get("chip") === "1" ? 1000 : undefined);
+town.mark("the chip is done");
 dark.style.opacity = "0";
 over.lift();
-// (Coral Street, where he started elsewhere.)
-town.behind?.();
+// (Coral Street, where one who started elsewhere is still without it.)
+void town.behind?.();
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
 // reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). At once: at a run he is at the top two seconds after the cover lifts.
 if (!field && !straight) void getFoot().catch(() => undefined);

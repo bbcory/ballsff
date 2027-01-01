@@ -7,7 +7,7 @@ import { town } from "./town";
 /** How many marks the way in makes, counted in a day and a night (town.steps). More than this: the bar waits, full. */
 const STEPS = 19;
 /** And on a start elsewhere, where Coral Street is not made under the cover. */
-const STEPS_ELSEWHERE = 10;
+const STEPS_ELSEWHERE = 15;
 /** The longest it waits for people, in thousandths of a second from the start: nobody sits before a bar. They are made nearest first, and one made after
  * that is kept out of sight until he is far off or looks away (corner.ts). */
 export const COVER_MOST = 15000;

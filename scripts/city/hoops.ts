@@ -284,11 +284,13 @@ async function ready(id: Id | "coral" | null) {
   const pieces: [string, number][] = [];
   // (In the log: when a street is begun and when it stands; with ?pieces=1 also every piece, with where it came from and its time.)
   console.log("street begun", id);
-  const rest = fitted((ms) => {
+  const small = fitted((ms) => {
     const from = new Error().stack?.split("\n")[3]?.match(/([\w-]+\.ts)[^:]*:(\d+)/)?.slice(1, 3).join(":") ?? "";
     pieces.push([from, Math.round(ms)]);
     if (q.has("pieces")) console.log("piece", pieces.length, id, from, Math.round(ms), "ms, at", Math.round(performance.now() - t));
   }, undefined, undefined, undefined, undefined, undefined, undefined, () => !!town.hurry);
+  // (Still under the cover: large pieces, as for the street he starts on.)
+  const large = sliced(220), rest = () => (document.title === "done" ? small() : large());
   try {
     if (id === "coral") {
       await town.coral?.build(rest);
@@ -369,7 +371,7 @@ if (town.on) {
   };
 }
 // (A start elsewhere: Coral Street is put up as soon as he can walk. Not from Gym Street, which it doesn't meet.)
-if (town.on && town.elsewhere) town.behind = () => void (!now || now.id === "street" ? ready("coral") : undefined);
+if (town.on && town.elsewhere) town.behind = () => (!now || now.id === "street" ? ready("coral") : undefined);
 if (town.on)
   // (Nothing is built again: what stands goes through evening and morning by itself, day-parts.ts. Who is out there is of the hour it is built at, next time.)
   town.turned = async () => void (night = !!town.night);

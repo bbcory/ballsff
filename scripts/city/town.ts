@@ -69,8 +69,8 @@ export interface Town {
   look?: () => void;
   /** He comes in on another street than Coral: Coral, walked to later, leaves his way of facing alone. */
   elsewhere?: boolean;
-  /** A start elsewhere: Coral Street is put up behind play (hoops.ts). Asked for again where one who failed is still not there. */
-  behind?: () => void;
+  /** A start elsewhere: Coral Street is put up too, under the cover (hoops.ts). Asked for again where one who failed is still not there. */
+  behind?: () => Promise<void> | void;
   /** He stands before a way that is not open yet: what is being built goes in large pieces (slice.ts). */
   hurry?: boolean;
   /** The picture of where he stands, drawn again: a street's first picture has just gone over it (football.ts). */
