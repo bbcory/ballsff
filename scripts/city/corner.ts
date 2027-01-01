@@ -347,7 +347,7 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
   const behind = !!rest && unmade;
   opened = true;
   if (elsewhere && !town.asLive) {
-    unmade = town.unmade = true;
+    unmade = true;
     return hollow(night);
   }
   /** Taken down: whoever was still to come is not made. */
