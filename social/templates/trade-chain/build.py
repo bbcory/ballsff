@@ -23,24 +23,24 @@ css = """
 #glow, #grain, #flash { display:none; }
 .felt { position:absolute; inset:0; background:radial-gradient(ellipse 900px 1100px at 50% 45%, #2fd27f 0, #17ac62 55%, #0a7a45 100%); }
 .weave { position:absolute; inset:0; background:repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 3px, transparent 3px 9px), repeating-linear-gradient(-45deg, rgba(0,0,0,.04) 0 3px, transparent 3px 9px); }
-.m { font-family:"Marker", "Comic Sans MS", cursive; }
-#title { position:absolute; left:96px; top:262px; width:760px; font-size:62px; line-height:1.08; color:#fff; text-shadow:0 6px 0 rgba(0,0,0,.25); transform:rotate(-2deg); }
-.card { position:absolute; left:128px; top:572px; width:420px; height:588px; border-radius:30px; background:#fff; padding:16px; box-shadow:0 26px 40px rgba(0,0,0,.38); visibility:hidden; }
+.m { font-family:"Marker", cursive; }
+#ttl { position:absolute; left:96px; top:248px; width:780px; font-size:72px; line-height:1.08; color:#fff; text-shadow:0 6px 0 rgba(0,0,0,.25); transform:rotate(-2deg); }
+.card { position:absolute; left:128px; top:512px; width:420px; height:588px; border-radius:30px; background:#fff; padding:16px; box-shadow:0 26px 40px rgba(0,0,0,.38); visibility:hidden; }
 .card .in { position:relative; width:388px; height:556px; border-radius:18px; overflow:hidden; color:#fff; }
 .card .num { position:absolute; left:0; top:24px; width:388px; text-align:center; font-family:"League Gothic", sans-serif; font-size:330px; line-height:1; color:rgba(255,255,255,.93); text-shadow:10px 10px 0 rgba(0,0,0,.25); }
 .card .band { position:absolute; left:0; bottom:0; width:388px; height:184px; background:#fff; color:#141518; }
 .card .f { position:absolute; left:20px; top:10px; font-size:32px; font-weight:800; white-space:nowrap; }
 .card .l { position:absolute; left:20px; top:50px; font-family:"League Gothic", sans-serif; line-height:1; white-space:nowrap; text-transform:uppercase; }
 .card .tm { position:absolute; left:20px; bottom:8px; font-size:24px; font-weight:800; letter-spacing:.1em; color:#666; }
-.ppg { position:absolute; left:578px; top:720px; width:260px; text-align:left; color:#fff; font-family:"League Gothic", sans-serif; font-size:230px; line-height:1; text-shadow:0 10px 0 rgba(0,0,0,.28); visibility:hidden; white-space:nowrap; }
-#ag { position:absolute; left:584px; top:940px; font-size:46px; color:#fff; white-space:nowrap; }
-.was { position:absolute; left:584px; top:1004px; font-size:38px; font-weight:800; color:#d9ffe9; white-space:nowrap; visibility:hidden; }
-.msg { position:absolute; left:96px; top:1196px; width:700px; visibility:hidden; }
-.msg .who { font-size:28px; font-weight:800; color:#eafff3; margin:0 0 8px 24px; }
-.msg .b { display:inline-block; max-width:700px; background:#fff; color:#141518; border-radius:34px 34px 34px 8px; padding:22px 32px; font-size:38px; font-weight:700; line-height:1.18; box-shadow:0 10px 22px rgba(0,0,0,.28); }
-.me { position:absolute; left:96px; width:726px; top:1360px; text-align:right; visibility:hidden; }
-.me span { display:inline-block; background:#1677ff; color:#fff; border-radius:34px 34px 8px 34px; padding:20px 30px; font-size:38px; font-weight:800; box-shadow:0 10px 22px rgba(0,0,0,.28); }
-.chip { position:absolute; top:1500px; width:84px; height:118px; border-radius:12px; border:5px solid #fff; color:#fff; font-family:"League Gothic", sans-serif; font-size:62px; line-height:106px; text-align:center; box-shadow:0 8px 14px rgba(0,0,0,.35); visibility:hidden; }
+.ppg { position:absolute; left:578px; top:660px; width:260px; text-align:left; color:#fff; font-family:"League Gothic", sans-serif; font-size:230px; line-height:1; text-shadow:0 10px 0 rgba(0,0,0,.28); visibility:hidden; white-space:nowrap; }
+#ag { position:absolute; left:584px; top:880px; font-size:46px; color:#fff; white-space:nowrap; }
+.was { position:absolute; left:584px; top:944px; font-size:38px; font-weight:800; color:#d9ffe9; white-space:nowrap; visibility:hidden; }
+.msg { position:absolute; left:96px; top:1122px; width:760px; visibility:hidden; }
+.msg .who { font-size:32px; font-weight:800; color:#eafff3; margin:0 0 8px 24px; }
+.msg .b { display:inline-block; max-width:700px; background:#fff; color:#141518; border-radius:34px 34px 34px 8px; padding:20px 32px; font-size:46px; font-weight:700; line-height:1.18; box-shadow:0 10px 22px rgba(0,0,0,.28); }
+.me { position:absolute; left:96px; width:760px; top:1304px; text-align:right; visibility:hidden; }
+.me span { display:inline-block; background:#1677ff; color:#fff; border-radius:34px 34px 8px 34px; padding:20px 30px; font-size:46px; font-weight:800; box-shadow:0 10px 22px rgba(0,0,0,.28); }
+.chip { position:absolute; top:1450px; width:84px; height:118px; border-radius:12px; border:5px solid #fff; color:#fff; font-family:"League Gothic", sans-serif; font-size:62px; line-height:106px; text-align:center; box-shadow:0 8px 14px rgba(0,0,0,.35); visibility:hidden; }
 #redwash { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 45%, rgba(170,20,30,.2), rgba(120,5,15,.86)); opacity:0; }
 #end { position:absolute; left:0; top:0; visibility:hidden; }
 #eh { position:absolute; left:96px; top:262px; width:750px; font-size:60px; line-height:1.1; color:#fff; transform:rotate(-2deg); text-shadow:0 6px 0 rgba(0,0,0,.25); }
@@ -70,7 +70,7 @@ def card(i, p):
             f'<div class="tm">{p["pos"]} · {p["team"]}</div></div></div></div>')
 
 body = ['<div class="felt"></div><div class="weave"></div><div id="redwash"></div><div id="play">',
-        f'<div id="title" class="m">{E(ep["title"])}</div><div id="ag" class="m">a game</div>']
+        f'<div id="ttl" class="m" data-layout-allow-occlusion>{E(ep["title"])}</div><div id="ag" class="m">a game</div>']
 for i, p in enumerate(chain):
     body.append(card(i, p))
     body.append(f'<div class="ppg" id="n{i}">{p["ppg"]:.1f}</div>')
@@ -128,9 +128,9 @@ for i, s in enumerate(steps, 1):
         t = swap + 0.5 + s["hold"] * 0.5
 
 # One more: he asks for the best back in football. Typing... and no.
-body.append(f'<div class="me" id="ask" style="top:1216px"><span>{E(last["me"])}</span></div>')
-body.append('<div class="msg" id="dots" style="top:1330px"><div class="b">. . .</div></div>')
-body.append(f'<div class="msg" id="no" style="top:1330px"><div class="who">{E(last["from"])}</div><div class="b">{E(last["reply"])}</div></div>')
+body.append(f'<div class="me" id="ask" style="top:1128px"><span>{E(last["me"])}</span></div>')
+body.append('<div class="msg" id="dots" style="top:1250px"><div class="b">. . .</div></div>')
+body.append(f'<div class="msg" id="no" style="top:1250px"><div class="who">{E(last["from"])}</div><div class="b">{E(last["reply"])}</div></div>')
 show("#ask", t); fx("#ask", "scale:0.6", "scale:1", t, 0.2, "back.out(2)"); cues.append([t, "pop", 0.9])
 show("#dots", t + 0.5)
 for j in range(3):

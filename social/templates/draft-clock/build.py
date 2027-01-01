@@ -28,7 +28,7 @@ css = """
 .board { position:absolute; inset:0; background:
   linear-gradient(#0000 0 118px, rgba(38,90,160,.13) 118px 121px) 0 0/100% 121px, linear-gradient(90deg, #0000 0 178px, rgba(38,90,160,.09) 178px 181px) 0 0/181px 100%, #f7f4ea; }
 .rail { position:absolute; left:0; width:1080px; height:96px; background:linear-gradient(#c9a06a,#a9794a); box-shadow:0 8px 24px rgba(0,0,0,.25); }
-.m { font-family:"Marker", "Comic Sans MS", cursive; }
+.m { font-family:"Marker", cursive; }
 #t1 { position:absolute; left:106px; top:250px; font-size:72px; line-height:1.05; white-space:nowrap; transform:rotate(-2deg); }
 #t2 { position:absolute; left:112px; top:350px; font-size:44px; color:#c3272f; transform:rotate(-2deg); white-space:nowrap; }
 .say { position:absolute; left:110px; top:446px; width:490px; font-size:52px; line-height:1.08; visibility:hidden; }
