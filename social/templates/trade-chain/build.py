@@ -28,9 +28,9 @@ css = """
 .card { position:absolute; left:128px; top:572px; width:420px; height:588px; border-radius:30px; background:#fff; padding:16px; box-shadow:0 26px 40px rgba(0,0,0,.38); visibility:hidden; }
 .card .in { position:relative; width:388px; height:556px; border-radius:18px; overflow:hidden; color:#fff; }
 .card .num { position:absolute; left:0; top:24px; width:388px; text-align:center; font-family:"League Gothic", sans-serif; font-size:330px; line-height:1; color:rgba(255,255,255,.93); text-shadow:10px 10px 0 rgba(0,0,0,.25); }
-.card .band { position:absolute; left:0; bottom:0; width:388px; height:172px; background:#fff; color:#141518; }
+.card .band { position:absolute; left:0; bottom:0; width:388px; height:184px; background:#fff; color:#141518; }
 .card .f { position:absolute; left:20px; top:10px; font-size:32px; font-weight:800; white-space:nowrap; }
-.card .l { position:absolute; left:20px; top:44px; font-family:"League Gothic", sans-serif; line-height:1; white-space:nowrap; text-transform:uppercase; }
+.card .l { position:absolute; left:20px; top:50px; font-family:"League Gothic", sans-serif; line-height:1; white-space:nowrap; text-transform:uppercase; }
 .card .tm { position:absolute; left:20px; bottom:8px; font-size:24px; font-weight:800; letter-spacing:.1em; color:#666; }
 .ppg { position:absolute; left:578px; top:720px; width:260px; text-align:left; color:#fff; font-family:"League Gothic", sans-serif; font-size:230px; line-height:1; text-shadow:0 10px 0 rgba(0,0,0,.28); visibility:hidden; white-space:nowrap; }
 #ag { position:absolute; left:584px; top:940px; font-size:46px; color:#fff; white-space:nowrap; }
@@ -58,13 +58,15 @@ def show(sel, t):
     js.append(f'tl.set("{sel}", {{ visibility:"visible" }}, {t:.3f});')
 def hide(sel, t):
     js.append(f'tl.set("{sel}", {{ visibility:"hidden" }}, {t:.3f});')
+def gone(sel, t):   # a whole screen: hidden children that were set visible would stay on show
+    js.append(f'tl.set("{sel}", {{ display:"none" }}, {t:.3f});')
 def fx(sel, frm, to, t, dur, ease="power3.out"):
     js.append(f'tl.fromTo("{sel}", {{ {frm} }}, {{ {to}, duration:{dur}, ease:"{ease}", immediateRender:false }}, {t:.3f});')
 
 def card(i, p):
     ln = last_name(p["name"])
     return (f'<div class="card" id="c{i}"><div class="in" style="background:{TEAM.get(p["team"], "#444")}"><div class="num">{p["number"]}</div>'
-            f'<div class="band"><div class="f">{E(first(p["name"]))}</div><div class="l" style="font-size:{min(96, int(360 / len(ln) / 0.44))}px">{E(ln)}</div>'
+            f'<div class="band"><div class="f">{E(first(p["name"]))}</div><div class="l" style="font-size:{min(86, int(360 / len(ln) / 0.44))}px">{E(ln)}</div>'
             f'<div class="tm">{p["pos"]} · {p["team"]}</div></div></div></div>')
 
 body = ['<div class="felt"></div><div class="weave"></div><div id="redwash"></div><div id="play">',
@@ -148,7 +150,7 @@ for i, p in enumerate(chain):
     end.append(f'<div class="line" id="e{i}" style="top:{420 + i * H}px;transform:rotate({[-.6, .5, -.4, .7, -.5, .4, -.6, .5, -.3][i]}deg)"><div class="d" style="background:{c}">{p["number"]}</div><div class="n">{E(p["name"])}</div><div class="p">{p["ppg"]:.1f}</div></div>')
 end.append(f'<div id="big">{S["ppg"]:.1f} → {chain[-1]["ppg"]:.1f}</div><div id="thr">{E(ep["through"])} · {len(steps)} trades</div><div id="closer" class="m">{E(ep["closer"])}</div></div>')
 body.append("".join(end))
-hide("#play", t); show("#end", t)
+gone("#play", t); show("#end", t)
 for i in range(len(chain)):
     at = t + 0.05 + i * 0.17
     show(f"#e{i}", at); fx(f"#e{i}", "x:700", "x:0", at, 0.2)
