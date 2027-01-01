@@ -61,7 +61,7 @@ quiet = []
 for i, k in enumerate(T):
     last_one = i == len(T) - 1
     show(f"#k{i}", t)
-    fx(f"#k{i}", "x:-1100, rotation:-8", "x:0, rotation:0", t, 0.22, "back.out(1.5)")
+    fx(f"#k{i}", "x:-420, rotation:-8", "x:0, rotation:0", t, 0.22, "back.out(1.5)")
     cues.append([t + 0.05, "popup", 1.0])
     t += 0.95 if i == 0 else 0.8
     # the receipt prints in jerks
