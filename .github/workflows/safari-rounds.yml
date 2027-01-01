@@ -825,6 +825,30 @@ jobs:
           for i in $(seq 1 60); do curl -s -o /dev/null http://127.0.0.1:5742/hits-way.html && break; sleep 2; done
           ONCE=1 bun tool/scripts/crash-rounds/ringab.ts 5742 5742 "$RUNNER_TEMP/shots/once" 2>&1 | tee "$RUNNER_TEMP/big-once.log"
           pkill -f scripts/film/play.config.ts; exit 0
+      - name: Once each - six screens and drills
+        if: matrix.kind == 'once'
+        timeout-minutes: 45
+        env:
+          VITE_SUPABASE_URL: http://127.0.0.1:9
+          SUPABASE_URL: http://127.0.0.1:9
+        run: |
+          set +e
+          export BROWSER_EXE="$(command -v google-chrome || echo '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')"
+          mkdir -p "$RUNNER_TEMP/shim" "$RUNNER_TEMP/shots/six" "$RUNNER_TEMP/shots/drills"
+          printf '#!/bin/sh\nfor p in "$@"; do last="$p"; done; kill -9 "$last" 2>/dev/null; exit 0\n' > "$RUNNER_TEMP/shim/taskkill"; chmod +x "$RUNNER_TEMP/shim/taskkill"; export PATH="$RUNNER_TEMP/shim:$PATH"
+          cd app && bun install --frozen-lockfile >/dev/null
+          : > "$RUNNER_TEMP/tour.log"
+          for sport in nfl nba; do
+            timeout 300 bun scripts/career-review/six-walk.ts 390x844 $sport "$RUNNER_TEMP/shots/six" walk > "$RUNNER_TEMP/six-$sport.log" 2>&1; rc=$?
+            echo "SUMMARY six screens $sport: exit $rc; steps $(grep -c 'taps so far' "$RUNNER_TEMP/six-$sport.log"); $(grep -E 'stopped|page error|nothing to tap' "$RUNNER_TEMP/six-$sport.log" | head -4 | cut -c1-120 | tr '\n' ' ')" | tee -a "$RUNNER_TEMP/tour.log"
+            tail -5 "$RUNNER_TEMP/six-$sport.log" | cut -c1-200
+          done
+          STRICT=0 bash scripts/gameday/modes-server.sh > "$RUNNER_TEMP/modes.log" 2>&1 &
+          for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:5261/ && break; sleep 2; done
+          OUT="$RUNNER_TEMP/shots/drills" timeout 900 bun scripts/gameday/drills.ts > "$RUNNER_TEMP/drills.log" 2>&1; rc=$?
+          echo "SUMMARY drills: exit $rc; $(grep -E 'ended:|DID NOT END|starts:|THE BROWSER' "$RUNNER_TEMP/drills.log" | cut -c1-90 | tr '\n' ' ')" | tee -a "$RUNNER_TEMP/tour.log"
+          tail -15 "$RUNNER_TEMP/drills.log" | cut -c1-200
+          pkill -f vite.modes.config; exit 0
       - name: Result
         if: always()
         run: |
