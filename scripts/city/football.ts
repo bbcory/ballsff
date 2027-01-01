@@ -244,7 +244,7 @@ function stride(dt: number, t: number) {
   // (A start here: Coral Street is put up behind play. One who comes near its end and finds it not there asks again.)
   if (town.on && me.z > MEET.field.out - 10 && town.there.coral?.() === false) town.behind?.();
   if (town.on) {
-    const open = town.there.coral?.() !== false, way = { axis: "z" as const, at: MEET.field.out, side: 1 as const };
+    const open = town.there.coral?.() !== false || !!town.folk, way = { axis: "z" as const, at: MEET.field.out, side: 1 as const };
     gate("field-coral", now.scene, () => { const [from, to] = gateAcross((x, z) => free(x, z, [], FIELD_GROUND), way); return { ...way, from, to }; }, open, now.night, dt, me, r);
     town.hurry = !open && me.z > MEET.field.out - 14 && Math.cos(me.heading) > 0.3;
   }
@@ -305,13 +305,6 @@ if (town.on) {
       await shadersOf(r, town.picture?.target ?? null, now.scene, now.cam, now.scene, !now.night);
       await new Promise((ok) => requestAnimationFrame(ok));
       seen();
-    },
-    // (On a start here, behind the cover: him in his place, and every shader he and the street now want asked for at once. Made at the
-    // first picture seen instead, one after another, they held it half a second and more.)
-    async warm() {
-      if (!now) return;
-      stride(0, clock());
-      await shadersOf(r, town.picture?.target ?? null, now.scene, now.cam, now.scene, !now.night);
     },
     // (Let go of here too: held in `now`, all its shapes stayed until the next one was built.)
     gone: () => (lotTale.gone(), now?.gone(), (now = null as never)),

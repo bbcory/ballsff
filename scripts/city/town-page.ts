@@ -51,6 +51,8 @@ Object.assign(window, { TOWN: { town, times } });
 // (place=field: straight to the football part.)
 const straight = q.has("at") || q.has("place"), field = q.get("place") === "field";
 town.elsewhere = straight;
+// (On Hoops Street and the Field, made first their way, the screen stood still after the cover on the Macs: they start as live does.)
+town.asLive = straight && q.get("place") !== "gym";
 if (straight) dark.style.opacity = "1";
 const over = cover();
 // (The street he starts on, if it isn't Coral Street: its files are asked for now, beside Coral's, and not after them.)
@@ -139,12 +141,8 @@ if (field) {
   await town.beside?.("field");
   town.at = "field";
   town.come.field?.(NaN, null);
-  // (The street is drawn twice more under the cover, with him in it: what only a picture makes is made where nobody sees it stand.)
-  const pictures = async () => {
-    await town.field?.warm?.();
-    for (let i = 0; i < 2; i++) await new Promise((ok) => requestAnimationFrame(ok));
-  };
-  await Promise.race([pictures(), new Promise((ok) => setTimeout(ok, 3000))]);
+  // (Coral Street stands on this start: its people and their shaders are made now, undrawn. Made after the cover, they held the picture over a second.)
+  await town.folk?.();
 } else if (straight) {
   await getHoops();
   town.at = "hoops";
@@ -161,7 +159,8 @@ if (!field) {
 }
 dark.style.opacity = "0";
 over.lift();
-// (Coral Street, where he started elsewhere.)
+// (Coral Street's people, where he started on Hoops Street; on Gym Street, Coral Street itself.)
+void town.folk?.();
 town.behind?.();
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
 // reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). At once: at a run he is at the top two seconds after the cover lifts.
