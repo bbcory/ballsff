@@ -44,7 +44,7 @@ def big(ident, auto, shown=""):
     """the autopick, filling the screen"""
     name, pos, team = auto["auto"]
     first, last_ = name.split(" ", 1)
-    return (f'<div class="abs{shown}" id="{ident}"><div class="abs" style="background:#b00018"></div>'
+    return (f'<div class="abs{shown}" id="{ident}"><div class="abs" style="background:#6e0010"></div>'
             f'<div class="t" style="left:0;width:1080px;top:230px;font-size:330px" {A}>0:00</div>'
             f'<div class="i" style="left:0;width:1080px;top:640px;font-size:110px" {A}>AUTOPICK</div>'
             f'<div class="card" style="top:800px;height:480px;background:{TEAM[team]}"><div class="t" style="left:0;width:944px;top:20px;font-size:150px" {A}>{E(first)}</div>'

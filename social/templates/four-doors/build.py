@@ -131,8 +131,8 @@ def open_room(i, t, hold, wait=0.18, dark=0.17):
     cues.append([a + 0.12, "impact", 1.0])
     fx(f"#room{i}", "x:-30", "x:0", a + 0.13, 0.3, "elastic.out(1,0.2)")
     b = a + 0.13 + dark
-    js.append(f'tl.to("#z{i}L", {{ opacity:1, duration:0.06 }}, {b:.3f});')
-    op(f"#z{i}T", 1, b + 0.04)
+    js.append(f'tl.set("#z{i}L", {{ opacity:1 }}, {b:.3f});')
+    op(f"#z{i}T", 1, b)
     cues.append([b, "ding" if D[i]["pts"] > 100 else "buzz", 1.0])
     on(f"#re{i}", b + 0.22)
     fx(f"#re{i}", "scale:0.7", "scale:1", b + 0.22, 0.14, "back.out(2)")
