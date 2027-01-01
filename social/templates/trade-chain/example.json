@@ -65,7 +65,7 @@
   },
   {
    "from": "my cousin",
-   "offer": "jefferson for saquon. i went to penn state",
+   "offer": "jefferson for saquon? go psu",
    "say": "DONE. no takebacks",
    "hold": 1.2,
    "get": {
@@ -91,7 +91,7 @@
   }
  ],
  "last": {
-  "me": "chase for your gibbs?",
+  "me": "chase for gibbs?",
   "from": "marcus",
   "reply": "lol no",
   "name": "Jahmyr Gibbs",

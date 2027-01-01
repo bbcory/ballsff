@@ -41,11 +41,11 @@ css = """
 .st .w { position:absolute; left:30px; bottom:12px; font-size:40px; font-weight:800; letter-spacing:.06em; white-space:nowrap; }
 .mark { position:absolute; left:80px; width:820px; height:264px; border:11px solid #c3272f; border-radius:50%; opacity:0; }
 .strike { position:absolute; left:120px; width:740px; height:12px; border-radius:8px; background:#15161a; transform:scaleX(0); transform-origin:left center; }
-.after { position:absolute; left:110px; top:1364px; font-size:68px; color:#c3272f; white-space:nowrap; transform:rotate(-3deg); visibility:hidden; }
+.after { position:absolute; left:110px; top:1370px; font-size:62px; color:#c3272f; white-space:nowrap; transform:rotate(-3deg); visibility:hidden; }
 #auto { position:absolute; left:110px; top:940px; width:760px; height:180px; visibility:hidden; background:#15161a; color:#fff; border-radius:16px; transform:rotate(-4deg); box-shadow:10px 14px 0 rgba(0,0,0,.25); }
 #auto .a { position:absolute; left:30px; top:12px; font-size:30px; color:#ff5a63; }
 #auto .n { position:absolute; left:30px; top:52px; font-family:"League Gothic", sans-serif; font-size:116px; line-height:1; text-transform:uppercase; white-space:nowrap; }
-#team { position:absolute; left:110px; top:1458px; }
+#team { position:absolute; left:110px; top:1478px; }
 #team .h { font-size:34px; white-space:nowrap; }
 .mini { position:absolute; width:336px; height:76px; border:4px solid #15161a; border-radius:10px; font-family:"League Gothic", sans-serif; font-size:52px; line-height:68px; padding-left:16px; white-space:nowrap; overflow:hidden; text-transform:uppercase; visibility:hidden; }
 #end { position:absolute; left:0; top:0; visibility:hidden; }

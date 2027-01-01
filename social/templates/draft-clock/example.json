@@ -2,7 +2,7 @@
  "episode": 1,
  "through": "weeks 1-16, PPR",
  "title": "3 seconds. pick.",
- "sub": "no stats. you'd do better than me",
+ "sub": "no stats. beat my team",
  "rounds": [
   {
    "say": "gibbs just went. your pick",
@@ -118,7 +118,7 @@
    ]
   },
   {
-   "say": "last one. need a te",
+   "say": "last one. te",
    "clock": 3,
    "act": "take",
    "take": 0,
