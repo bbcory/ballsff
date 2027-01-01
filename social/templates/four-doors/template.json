@@ -1,0 +1,11 @@
+{
+  "id": "four-doors",
+  "title": "Four doors",
+  "what": "A running back behind each of four doors; pick one, the others open, turn down a switch, open yours.",
+  "formats": ["story"],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "fields": {"through": "which weeks and scoring", "mine": "1-4", "switch_to": "1-4", "doors": "4 of {name, team, pts, games?, react}", "title": "two lines", "sub": "one line", "offer": "one line", "no": "one line", "end": "two labels", "closer": "one line"},
+  "example": "example.json"
+}

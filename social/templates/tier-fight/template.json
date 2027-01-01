@@ -1,0 +1,11 @@
+{
+  "id": "tier-fight",
+  "title": "Tier fight",
+  "what": "His tier list, the chat arguing with it, then the real points a game and the tiles moving to where they belong.",
+  "formats": ["story"],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "fields": {"through": "which weeks and scoring", "title": "one line", "players": "8 of {name, team, ppg, mine S|A|B|F, real S|A|B|F, short?}, two per tier", "fight": "{who, text, at (player index or -1)}", "stamp": "one line", "closer": "one line"},
+  "example": "example.json"
+}

@@ -1,0 +1,24 @@
+{
+ "episode": 1,
+ "through": "points a game, weeks 1-16, PPR",
+ "title": "my WR tiers. don't argue",
+ "players": [
+  {"name": "Ja'Marr Chase", "team": "CIN", "ppg": 19.3, "mine": "S", "real": "A"},
+  {"name": "Justin Jefferson", "team": "MIN", "ppg": 16.3, "mine": "S", "real": "B"},
+  {"name": "CeeDee Lamb", "team": "DAL", "ppg": 20.6, "mine": "A", "real": "A"},
+  {"name": "A.J. Brown", "team": "NE", "ppg": 6.0, "mine": "A", "real": "F"},
+  {"name": "Amon-Ra St. Brown", "team": "DET", "ppg": 18.6, "mine": "B", "real": "B", "short": "St. Brown"},
+  {"name": "Puka Nacua", "team": "LA", "ppg": 24.8, "mine": "B", "real": "S"},
+  {"name": "Jaxon Smith-Njigba", "team": "SEA", "ppg": 25.5, "mine": "F", "real": "S", "short": "Njigba"},
+  {"name": "Malik Nabers", "team": "NYG", "ppg": 14.2, "mine": "F", "real": "F"}
+ ],
+ "fight": [
+  {"who": "dev", "text": "njigba in F??", "at": 6},
+  {"who": "me", "text": "system guy", "at": 6},
+  {"who": "marcus", "text": "and AJ Brown in A?", "at": 3},
+  {"who": "me", "text": "name value", "at": 3},
+  {"who": "dev", "text": "run the numbers.", "at": -1}
+ ],
+ "stamp": "my F guy is #1",
+ "closer": "deleting the chat"
+}
