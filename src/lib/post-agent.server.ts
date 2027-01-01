@@ -119,7 +119,7 @@ export async function readResults(now = Date.now(), settings?: PostAgentSettings
   const s = settings ?? await readSettings();
   const { bufferChannels, pickChannel, bufferNumbers } = await import("./buffer.server");
   const ch = await bufferChannels();
-  const channel = ch.ok ? pickChannel(ch.data, "tiktok", s.tiktokChannelId) : null;
+  const channel = ch.ok ? pickChannel(ch.data, "tiktok", s.tiktokChannel) : null;
   if (!channel) return { results: 0, resultsError: ch.ok ? "no TikTok channel" : ch.error };
   const numbers = await bufferNumbers(channel.organizationId, channel.id);
   if (!numbers.ok) return { results: 0, resultsError: numbers.error };

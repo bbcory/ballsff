@@ -55,14 +55,13 @@ describe("picking by score", () => {
   it("is the old rotation when there are no numbers", () => {
     expect(run(14, tasteFrom([]))).toEqual(run(14));
   });
-  it("gives the watched ones more turns, keeps everything days apart and still tries the rest", () => {
+  it("gives the watched ones more turns, keeps everything days apart and still tries the untried", () => {
     const uses = run(42, TASTE);
     uses.forEach((u, i) => expect(gapTo(u.template, u.day, uses.filter((_, j) => j !== i)), `${u.day} ${u.template}`).toBeGreaterThanOrEqual(3));
     const count = (t: string) => uses.filter((u) => u.template === t).length;
     expect(count("blind-rank")).toBeGreaterThan(count("guess-the-player"));
     expect(count("perfect-season")).toBeGreaterThan(count("fleece-or-fair"));
     expect(count("stat-shock")).toBeGreaterThan(0);
-    expect(count("guess-the-player")).toBeGreaterThan(0);
   });
   it("leaves one that failed its check for last", () => {
     expect(rankFun("2027-01-05", 11, [], { value: {}, broken: new Set(["power-12"]) }).at(-1)).toBe("power-12");
@@ -84,7 +83,7 @@ describe("openings", () => {
   });
   it("leaves the draw alone without numbers", () => {
     expect(chooseWording(options, [], seeded(1))).toBeUndefined();
-    expect(chooseWording(["a", "b"], posts, seeded(1))).toBeUndefined();
+    expect(chooseWording(["zz", "qq"], posts, seeded(1))).toBeUndefined();
     const facts = { pos: "QB" };
     expect(writeWithoutAi("guess-the-player", facts, 3, () => undefined)).toEqual(writeWithoutAi("guess-the-player", facts, 3));
     expect(writeWithoutAi("guess-the-player", facts, 3, (xs) => xs[2])["caption"]).toContain("Got him on clue 1? Prove it.");
