@@ -15,7 +15,7 @@ for (const sport of ["nba", "nfl"]) {
     const began = Date.now();
     let final = false;
     while (!final && Date.now() - began < 900000) {
-      if (!(await press(/tap to skip/i)) && !(await press(/^\s*kick ?off\s*$/i)) && !(await press(/^\s*next snap\s*$/i)) && sport === "nfl") await p.mouse.click(422, 195).catch(() => undefined);
+      if (!(await press(/tap to skip/i)) && !(await press(/^\s*kick ?off\s*$/i)) && !(await press(/^\s*next snap\s*$/i)) && !(await press(/^\s*(break|ready)\s*$/i)) && sport === "nfl") await p.mouse.click(422, 195).catch(() => undefined);
       await p.waitForTimeout(600);
       final = await p.evaluate(() => !!(window as any).__final).catch(() => false);
     }
