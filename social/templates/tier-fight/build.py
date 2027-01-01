@@ -19,14 +19,14 @@ TEAM = {"ARI": "#97233f", "ATL": "#a71930", "BAL": "#3a27a8", "BUF": "#0a4bbd", 
 ROW = {"S": "#ff4d5e", "A": "#ff9f1c", "B": "#ffd60a", "F": "#9aa0ad"}
 last = lambda p: p.get("short") or p["name"].split()[-1]
 fit = lambda name, big, w: min(big, int(w / max(1, len(name)) / 0.44))
-TOP = {"S": 430, "A": 716, "B": 1002, "F": 1288}
+TOP = {"S": 366, "A": 566, "B": 766, "F": 966}
 XS = [236, 626]
 
 def spots(key):
     n, out_ = {t: 0 for t in TIERS}, []
     for p in P:
         tr = p[key]
-        out_.append((XS[n[tr]], TOP[tr] + 16))
+        out_.append((XS[n[tr]], TOP[tr] + 9))
         n[tr] += 1
     return out_
 
@@ -37,22 +37,22 @@ css = """
 .bg { position:absolute; inset:0; background:radial-gradient(ellipse 900px 1100px at 50% 40%, #7ff5d2 0, #25d0a6 55%, #0fa382 100%); }
 .m { font-family:"Marker", cursive; }
 .g { font-family:"League Gothic", sans-serif; text-transform:uppercase; line-height:1; white-space:nowrap; }
-#ttl { position:absolute; left:50px; top:250px; width:980px; text-align:center; font-size:80px; line-height:1.3; color:#0b1f1a; white-space:nowrap; }
-.row { position:absolute; left:40px; width:1000px; height:270px; border-radius:30px; background:#10221e; }
-.row .l { position:absolute; left:0; top:0; width:170px; height:270px; border-radius:30px 0 0 30px; text-align:center; font-size:170px; line-height:280px; color:#10221e; }
-.tile { position:absolute; left:0; top:0; width:374px; height:238px; border-radius:24px; border:7px solid #fff; color:#fff; text-align:center; z-index:3; }
-.tile .n { position:absolute; left:0; top:62px; width:100%; }
-.tile .p { position:absolute; left:0; top:98px; width:100%; font-size:130px; visibility:hidden; }
-.tile .u { position:absolute; left:0; top:26px; width:100%; font-size:30px; font-weight:800; }
-.halo { position:absolute; left:0; top:0; width:400px; height:264px; border:16px solid #ff2d55; border-radius:34px; visibility:hidden; z-index:4; }
+#ttl { position:absolute; left:50px; top:226px; width:980px; text-align:center; font-size:80px; line-height:1.3; color:#0b1f1a; white-space:nowrap; }
+.row { position:absolute; left:40px; width:1000px; height:188px; border-radius:30px; background:#10221e; }
+.row .l { position:absolute; left:0; top:0; width:170px; height:188px; border-radius:30px 0 0 30px; text-align:center; font-size:150px; line-height:198px; color:#10221e; }
+.tile { position:absolute; left:0; top:0; width:374px; height:156px; border-radius:24px; border:7px solid #fff; color:#fff; text-align:center; z-index:3; }
+.tile .n { position:absolute; left:0; top:42px; width:100%; }
+.tile .p { position:absolute; left:0; top:62px; width:100%; font-size:100px; visibility:hidden; }
+.tile .u { position:absolute; left:0; top:6px; width:100%; font-size:28px; font-weight:800; }
+.halo { position:absolute; left:0; top:0; width:400px; height:182px; border:16px solid #ff2d55; border-radius:34px; visibility:hidden; z-index:4; }
 .say { position:absolute; left:60px; width:960px; visibility:hidden; z-index:8; }
-.say .w { font-size:40px; font-weight:800; margin:0 0 6px 30px; color:#fff; text-shadow:0 3px 8px rgba(0,0,0,.6); }
-.say .b { display:inline-block; padding:22px 44px; font-size:78px; font-weight:800; line-height:1.15; border-radius:50px 50px 50px 12px; background:#fff; color:#131418; box-shadow:0 20px 44px rgba(0,0,0,.45); white-space:nowrap; }
+.say .w { font-size:40px; font-weight:800; margin:0 0 4px 30px; color:#fff; text-shadow:0 3px 8px rgba(0,0,0,.6); }
+.say .b { display:inline-block; padding:18px 44px; font-size:68px; font-weight:800; line-height:1.15; border-radius:50px 50px 50px 12px; background:#fff; color:#131418; box-shadow:0 20px 44px rgba(0,0,0,.45); white-space:nowrap; }
 .say.me { text-align:right; }
 .say.me .b { background:#1677ff; color:#fff; border-radius:50px 50px 12px 50px; }
-#stamp { position:absolute; left:80px; top:820px; width:920px; text-align:center; font-size:128px; line-height:1.5; border:16px solid #d2142c; border-radius:36px; background:#fff; color:#d2142c; visibility:hidden; z-index:9; white-space:nowrap; }
-#closer { position:absolute; left:80px; top:1110px; width:920px; text-align:center; font-size:90px; line-height:1.5; background:#131418; color:#fff; border-radius:36px; visibility:hidden; z-index:9; white-space:nowrap; }
-#thr { position:absolute; left:50px; top:1580px; width:980px; text-align:center; font-size:38px; font-weight:800; color:#06231c; visibility:hidden; }
+#stamp { position:absolute; left:80px; top:1226px; width:920px; text-align:center; font-size:124px; line-height:1.5; border:16px solid #d2142c; border-radius:36px; background:#fff; color:#d2142c; visibility:hidden; z-index:9; white-space:nowrap; }
+#closer { position:absolute; left:80px; top:1466px; width:920px; text-align:center; font-size:84px; line-height:1.5; background:#131418; color:#fff; border-radius:36px; visibility:hidden; z-index:9; white-space:nowrap; }
+#thr { position:absolute; left:50px; top:1166px; width:980px; text-align:center; font-size:34px; font-weight:800; color:#06231c; visibility:hidden; }
 """
 
 cues, js = [], []
@@ -72,7 +72,7 @@ for i, p in enumerate(P):
     x, y = mine[i]
     body.append(f'<div class="tile" id="t{i}" style="transform:translate({x}px,{y}px);background:{TEAM.get(p["team"], "#333")}">'
                 f'<div class="u" data-layout-allow-occlusion data-layout-allow-overlap>{E(p["team"])}</div>'
-                f'<div class="n g" id="n{i}" style="font-size:{fit(n, 110, 340)}px" data-layout-allow-occlusion data-layout-allow-overlap>{E(n)}</div>'
+                f'<div class="n g" id="n{i}" style="font-size:{fit(n, 96, 340)}px" data-layout-allow-occlusion data-layout-allow-overlap>{E(n)}</div>'
                 f'<div class="p g" id="p{i}" data-layout-allow-occlusion data-layout-allow-overlap>{p["ppg"]:.1f}</div></div>')
     js.append(f'tl.set("#t{i}", {{ x:{x}, y:{y} }}, 0);')
 body.append('<div class="halo" id="halo"></div>')
@@ -80,9 +80,7 @@ for k, f in enumerate(fight):
     me = f["who"] == "me"
     # the bubble sits away from the tile it is about, so the tile stays in view
     at = f["at"]
-    y = 1040 if at >= 0 and P[at]["mine"] in ("S", "A") else 700
-    if me:
-        y += 190
+    y = 1356 if me else 1176
     body.append(f'<div class="say{" me" if me else ""}" id="s{k}" style="top:{y}px" data-layout-allow-overlap data-layout-allow-occlusion><div class="w">{E(f["who"])}</div><div class="b" data-layout-allow-occlusion>{E(f["text"])}</div></div>')
 body.append(f'<div id="stamp" class="m" data-layout-allow-overlap data-layout-allow-occlusion>{E(ep["stamp"])}</div><div id="closer" class="m" data-layout-allow-overlap data-layout-allow-occlusion>{E(ep["closer"])}</div><div id="thr">{E(ep["through"])}</div>')
 
@@ -124,7 +122,7 @@ for n, i in enumerate(order):
     if big:
         t += 0.35
     show(f"#p{i}", t)
-    js.append(f'tl.to("#n{i}", {{ y:-22, scale:0.62, duration:0.12 }}, {t:.3f});')
+    js.append(f'tl.to("#n{i}", {{ y:-14, scale:0.64, duration:0.12 }}, {t:.3f});')
     fx(f"#p{i}", "scale:2", "scale:1", t, 0.14, "power4.in")
     cues.append([t + 0.12, "impact" if big else "slap", 0.9])
     t += 0.6 if big else 0.28
