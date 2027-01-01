@@ -42,7 +42,7 @@ css = """
 .row .l { position:absolute; left:0; top:0; width:170px; height:188px; border-radius:30px 0 0 30px; text-align:center; font-size:150px; line-height:198px; color:#10221e; }
 .tile { position:absolute; left:0; top:0; width:374px; height:156px; border-radius:24px; border:7px solid #fff; color:#fff; text-align:center; z-index:3; }
 .tile .n { position:absolute; left:0; top:42px; width:100%; }
-.tile .p { position:absolute; left:0; top:62px; width:100%; font-size:100px; visibility:hidden; }
+.tile .p { position:absolute; left:0; top:54px; width:100%; height:98px; line-height:98px; font-size:96px; visibility:hidden; }
 .tile .u { position:absolute; left:0; top:6px; width:100%; font-size:28px; font-weight:800; }
 .halo { position:absolute; left:0; top:0; width:400px; height:182px; border:16px solid #ff2d55; border-radius:34px; visibility:hidden; z-index:4; }
 .say { position:absolute; left:60px; width:960px; visibility:hidden; z-index:8; }
@@ -73,7 +73,7 @@ for i, p in enumerate(P):
     body.append(f'<div class="tile" id="t{i}" style="transform:translate({x}px,{y}px);background:{TEAM.get(p["team"], "#333")}">'
                 f'<div class="u" data-layout-allow-occlusion data-layout-allow-overlap>{E(p["team"])}</div>'
                 f'<div class="n g" id="n{i}" style="font-size:{fit(n, 96, 340)}px" data-layout-allow-occlusion data-layout-allow-overlap>{E(n)}</div>'
-                f'<div class="p g" id="p{i}" data-layout-allow-occlusion data-layout-allow-overlap>{p["ppg"]:.1f}</div></div>')
+                f'<div class="p g" id="p{i}" data-layout-allow-occlusion data-layout-allow-overlap data-layout-allow-overflow>{p["ppg"]:.1f}</div></div>')
     js.append(f'tl.set("#t{i}", {{ x:{x}, y:{y} }}, 0);')
 body.append('<div class="halo" id="halo"></div>')
 for k, f in enumerate(fight):
