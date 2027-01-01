@@ -61,8 +61,8 @@ for n, s in enumerate(S):
            f'<div id="{ident}a">{head(have, before)}</div><div id="{ident}b" style="display:none">{head(get, have["ppg"])}</div>'
            + text(s["from"], 900, 72, GREY, "left:90px", "")
            + f'<div class="in" id="{ident}i" style="top:1000px">{E(s["offer"])}</div>'
-           + f'<div class="me" id="{ident}m" style="top:1260px;display:none">{E(s["say"])}</div>'
-           + (f'<div class="me" id="{ident}m2" style="top:1260px;display:none">{E(s["after"])}</div>' if s.get("after") else ""))
+           + f'<div class="me" id="{ident}m" style="top:1320px;display:none">{E(s["say"])}</div>'
+           + (f'<div class="me" id="{ident}m2" style="top:1320px;display:none">{E(s["after"])}</div>' if s.get("after") else ""))
     on(f"#{ident}", t)
     if n:
         off(f"#x{n - 1}", t)
@@ -87,9 +87,9 @@ for n, s in enumerate(S):
     have = get
 
 # --- the ask, LOL NO, one angry reply
-screen("ask", head(have, before) + text(ask["who"], 900, 72, GREY, "left:90px", "")
-       + f'<div class="me" id="am" style="top:930px;white-space:normal;width:720px">{E(ask["text"])}</div>'
-       + f'<div class="in" id="ar" style="top:1230px;display:none">{E(ask["reply"])}</div>')
+screen("ask", head(have, before) + f'<div id="aw" style="display:none">{text(ask["who"], 1225, 72, GREY, "left:90px", "")}</div>'
+       + f'<div class="me" id="am" style="top:910px;white-space:normal;width:720px">{E(ask["text"])}</div>'
+       + f'<div class="in" id="ar" style="top:1330px;display:none">{E(ask["reply"])}</div>')
 on("#ask", t); off("#x2", t); pop("#am", t); cues.append([t, "popup", 1.0])
 t += 1.5
 no = ask["answer"].split()
@@ -98,7 +98,7 @@ pop("#lol", t, 0.6); cues.extend([[t, "impact", 1.0], [t + 0.05, "popup", 1.0]])
 t += 1.4
 off("#am", t); off("#lol", t)
 js.append(f'tl.set("#am", {{ display:"none" }}, {t:.3f});')
-pop("#ar", t); cues.append([t, "pop", 1.0])
+on("#aw", t); pop("#ar", t); cues.append([t, "pop", 1.0])
 t += 1.4
 
 # --- the answer to the question

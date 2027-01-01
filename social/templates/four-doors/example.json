@@ -12,7 +12,7 @@
  "no": "nah. trust me",
  "doors": [
   {
-   "name": "Jonathan Taylor",
+   "name": "Taylor",
    "team": "IND",
    "pts": 252.1,
    "react": "nice one",
@@ -20,7 +20,7 @@
    "why": "points"
   },
   {
-   "name": "James Cook",
+   "name": "Cook",
    "team": "BUF",
    "pts": 272.9,
    "react": "oh, that's good",
@@ -28,17 +28,17 @@
    "why": "points"
   },
   {
-   "name": "De'Von Achane",
+   "name": "Achane",
    "team": "MIA",
    "pts": 24.6,
    "games": 3,
-   "react": "3 GAMES.",
+   "react": "he got hurt.",
    "city": "miami",
    "bad": true,
-   "why": "3 games, hurt"
+   "why": "3 games"
   },
   {
-   "name": "Christian McCaffrey",
+   "name": "McCaffrey",
    "team": "SF",
    "pts": 322.6,
    "react": "oh no.",

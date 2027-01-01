@@ -9,6 +9,7 @@ from frame import E, load, need, write
 out, ep = load(__file__)
 R = ep["rounds"]
 need(len(R) == 3, "three picks")
+need(len(ep["question"]) == 4, "four short lines")
 need(round(sum(r["pts"] for r in R), 1) == ep["total"], "total is the picks added up")
 need(round(sum(r["best"]["pts"] for r in R), 1) == ep["right"], "right is the best of each three added up")
 need(len([r for r in R if r.get("auto")]) == 1, "one pick times out")
@@ -42,8 +43,8 @@ cells = "".join(f'<div style="position:absolute;left:{20 + c * 106}px;top:{200 +
 body = [f'<div class="abs" style="background:#4a2f1c"></div><div class="abs" style="filter:blur(14px);opacity:.5">{cells}</div><div class="abs" style="background:rgba(12,8,5,.55)"></div>']
 
 # --- the question
-body.append('<div class="abs" id="q">' + T(ep["question"][0], 420, 210) + T(ep["question"][1], 700, 190, "color:#ffd84d")
-            + T(ep["question"][2], 920, 250, "color:#ff4d5e") + '</div>')
+body.append('<div class="abs" id="q">' + T(ep["question"][0], 380, 240) + T(ep["question"][1], 660, 220, "color:#ffd84d")
+            + T(ep["question"][2], 950, 220, "color:#ff4d5e") + T(ep["question"][3], 1180, 220, "color:#ff4d5e") + '</div>')
 cues.append([0.05, "impact", 1.0])
 t = 2.0
 off("#q", t); cues.append([t, "whoosh", 1.0])
@@ -88,9 +89,9 @@ for r, rd in enumerate(R):
         t += 0.8
         off(f"#p{r}", t)
     head = f'you took {rd["short"]}'
-    body.append(f'<div class="abs scr" id="res{r}"><div class="card" style="top:230px;height:1040px;background:{TEAM[team]}"></div>'
+    body.append(f'<div class="abs scr" id="res{r}"><div class="card" style="top:230px;height:950px;background:{TEAM[team]}"></div>'
                 + T(head, 270, fit(head, 150, 880)) + T(f'{rd["pts"]:.1f}', 520, 450)
-                + I(f'in {rd["games"]} games', 1090, 96)
+                + I(f'in {rd["games"]} games', 1030, 96) + I("you passed on", 1215, 72)
                 + I(f'{rd["best"]["short"]}: {rd["best"]["pts"]:.1f}', 1330, 96, "", "pill") + '</div>')
     on(f"#res{r}", t); cues.append([t, "impact", 1.0])
     t += 1.8

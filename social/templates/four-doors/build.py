@@ -13,8 +13,8 @@ best = max(range(4), key=lambda i: D[i]["pts"])
 need(best == sw, "the door he would not switch to is the winner")
 
 A = 'data-layout-allow-overlap data-layout-allow-occlusion data-layout-allow-overflow'
-W, H = 460, 420
-POS = [(60, 570), (560, 570), (60, 1010), (560, 1010)]
+W, H = 460, 370
+POS = [(60, 560), (560, 560), (60, 950), (560, 950)]
 css = """
 @font-face { font-family:"Stencil"; src:url("https://cdn.jsdelivr.net/fontsource/fonts/saira-stencil-one@latest/latin-400-normal.woff2") format("woff2"); }
 #root { background:#17130f; }
@@ -47,27 +47,27 @@ for i, d in enumerate(D):
     x, y = POS[i]
     bad = bool(d.get("bad"))
     ink = "#ffd9d4" if bad else "#15120c"
-    inside = (f'<div class="g" style="top:6px;font-size:{min(120, int(420 / len(d["name"]) / 0.43))}px;color:{ink}" {A}>{E(d["name"])}</div>'
-              f'<div class="g" style="top:120px;font-size:200px;color:{ink}" {A}>{d["pts"]:.1f}</div>'
-              f'<div class="i" style="width:100%;top:314px;font-size:72px;color:{ink}" {A}>{E(d.get("why", "points"))}</div>')
+    inside = (f'<div class="g" style="top:0;font-size:{min(120, int(420 / len(d["name"]) / 0.43))}px;color:{ink}" {A}>{E(d["name"])}</div>'
+              f'<div class="g" style="top:104px;font-size:170px;color:{ink}" {A}>{d["pts"]:.1f}</div>'
+              f'<div class="i" style="width:100%;top:278px;font-size:72px;color:{ink}" {A}>{E(d.get("why", "points"))}</div>')
     body.append(f'<div class="hole" style="left:{x}px;top:{y}px;width:{W}px;height:{H}px"><div class="lit{" bad" if bad else ""}" id="L{i}"></div><div id="T{i}" style="position:absolute;left:0;top:0;width:100%;height:100%;opacity:0">{inside}</div></div>')
     body.append(f'<div style="position:absolute;left:{x}px;top:{y}px;width:{W}px;height:{H}px"><div class="leaf" id="D{i}">'
-                f'<div class="s" style="width:100%;top:20px;font-size:220px;color:#1e2529" {A}>{i + 1}</div>'
-                f'<div class="s" style="width:100%;top:284px;font-size:84px;color:#1e2529" {A}>{E(d["city"])}</div></div></div>')
+                f'<div class="s" style="width:100%;top:6px;font-size:200px;color:#1e2529" {A}>{i + 1}</div>'
+                f'<div class="s" style="width:100%;top:242px;font-size:84px;color:#1e2529" {A}>{E(d["city"])}</div></div></div>')
 for ident, i, color in (("ring", mine, "#ffcc33"),):
     x, y = POS[i]
     body.append(f'<div class="scr" id="{ident}" style="position:absolute;left:{x - 18}px;top:{y - 18}px;width:{W + 36}px;height:{H + 36}px;border:16px solid {color};border-radius:18px;box-sizing:border-box"></div>')
     body.append(f'<div class="s scr" id="mw" style="left:{x}px;width:{W}px;top:{y + H - 6}px;font-size:84px;color:#111;background:#ffcc33;border-radius:18px;line-height:96px" {A}>mine</div>')
-body.append(f'<div class="s scr" id="count" style="left:435px;width:210px;top:895px;font-size:150px;line-height:210px;background:#111;border-radius:105px" {A}></div>')
+body.append(f'<div class="s scr" id="count" style="left:435px;width:210px;height:210px;top:835px;font-size:150px;line-height:210px;background:#111;border-radius:105px" {A}></div>')
 for n in (3, 2, 1):
-    body.append(f'<div class="s scr" id="n{n}" style="left:435px;width:210px;top:895px;font-size:150px;line-height:210px" {A}>{n}</div>')
-body.append(f'<div class="i scr" id="offer" style="left:90px;width:700px;top:1450px;font-size:80px;background:#fff;color:#111;border-radius:60px;line-height:140px" {A}>{E(ep["offer"])}</div>'
-            f'<div class="i scr" id="no" style="left:330px;width:700px;top:1610px;font-size:80px;background:#1689ff;color:#fff;border-radius:60px;line-height:140px" {A}>{E(ep["no"])}</div>')
+    body.append(f'<div class="s scr" id="n{n}" style="left:435px;width:210px;top:835px;font-size:150px;line-height:210px" {A}>{n}</div>')
+body.append(f'<div class="i scr" id="offer" style="left:90px;width:700px;top:1440px;font-size:80px;background:#fff;color:#111;border-radius:60px;line-height:140px" {A}>{E(ep["offer"])}</div>'
+            f'<div class="i scr" id="no" style="left:330px;width:700px;top:1600px;font-size:80px;background:#1689ff;color:#fff;border-radius:60px;line-height:140px" {A}>{E(ep["no"])}</div>')
 for i, d in enumerate(D):
-    body.append(S(d["react"], 1455, 110, "color:#ff8d85" if d.get("bad") else "", f"re{i}", "scr"))
+    body.append(S(d["react"], 1440, 110, "color:#ff8d85" if d.get("bad") else "", f"re{i}", "scr"))
 for k, line in enumerate(ep["closer"]):
-    body.append(S(line, 1445 + k * 120, 96, "color:#ffcc33", f"cl{k}", "scr"))
-body.append(f'<div class="i" style="top:1760px;font-size:44px;color:#d9ccae" {A}>{E(ep["through"])}</div>')
+    body.append(S(line, 1430 + k * 120, 96, "color:#ffcc33", f"cl{k}", "scr"))
+body.append(f'<div class="i" style="top:110px;font-size:44px;color:#d9ccae" {A}>{E(ep["through"])}</div>')
 
 # --- the question and the count
 cues.append([0.05, "impact", 0.9])

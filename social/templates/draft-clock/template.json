@@ -10,7 +10,7 @@
  "offseason": false,
  "fields": {
   "through": "scoring and weeks",
-  "question": "three short lines",
+  "question": "four short lines",
   "rounds": "3 of {round, pick_no, choices 3 of [name, POS, TEAM], pick (-1 = timed out), auto?, say?, pts, games, short, best {short, pts}}",
   "total": "the three added",
   "right": "the three best added",
