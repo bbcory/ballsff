@@ -1,5 +1,5 @@
 """The ending every video gets: the picture it ends on stays and goes dark and soft, and the BB coin comes up with one line
-about the app. No separate card. 1.8 seconds, one movement, one quiet sound.
+about the app. No separate card. 1.2 seconds, one movement, one quiet sound.
 
   python3 outro.py <video.mp4> --template <template id>      (render.sh: the line that fits the template)
   python3 outro.py <video.mp4> --line games [--open]         (our own games: "Coming soon to", with --open "Available now in")
@@ -12,7 +12,7 @@ drawn by outro/make.mjs. If anything goes wrong the video stays exactly as it wa
 import argparse, json, os, re, subprocess, sys
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "outro")
-LONG = 1.8
+LONG = 1.2
 FF, FP = os.environ.get("FFMPEG", "ffmpeg"), os.environ.get("FFPROBE", "ffprobe")
 
 
@@ -44,18 +44,18 @@ def add(video, out, name, over=0.0):
     hold = LONG - over
     total = at + LONG
     soft = f"gblur=sigma={w / 1080 * 16:.1f},lutyuv=y='16+(val-16)*0.3':u='128+(val-128)*0.3':v='128+(val-128)*0.3'"
-    rise = f"{h / 1920 * 40:.1f}*pow(1-min(1,max(0,(t-{at + 0.2:.3f})/0.55)),3)"
+    rise = f"{h / 1920 * 40:.1f}*pow(1-min(1,max(0,(t-{at + 0.1:.3f})/0.32)),3)"
     # (All of it in the video's own color format: in RGB this ffmpeg left a black strip down the right edge, Jan 1 2027.)
     graph = ";".join([
         f"[0:v]fps={fps:g},format=yuv420p,tpad=stop_mode=clone:stop_duration={hold + .2:.3f},split[still][under]",
-        f"[under]trim=start={at:.3f},{soft},format=yuva420p,fade=in:st={at:.3f}:d=0.34:alpha=1[dark]",
+        f"[under]trim=start={at:.3f},{soft},format=yuva420p,fade=in:st={at:.3f}:d=0.2:alpha=1[dark]",
         f"[still][dark]overlay=eof_action=pass:format=yuv420[base]",
-        f"[1:v]scale={w}:{h}:out_color_matrix=bt709:out_range=tv,format=yuva420p,fade=in:st={at + 0.2:.3f}:d=0.34:alpha=1[words]",
-        f"[base][words]overlay=x=0:y='{rise}':enable='gte(t,{at + 0.2:.3f})':format=yuv420,format=yuv420p,setsar=1[v]",
+        f"[1:v]scale={w}:{h}:out_color_matrix=bt709:out_range=tv,format=yuva420p,fade=in:st={at + 0.1:.3f}:d=0.2:alpha=1[words]",
+        f"[base][words]overlay=x=0:y='{rise}':enable='gte(t,{at + 0.1:.3f})':format=yuv420,format=yuv420p,setsar=1[v]",
         # The video's own sound runs out under it instead of stopping dead.
         (f"[0:a]aresample=48000,apad,afade=t=out:st={max(0, at - .05):.3f}:d=0.6[own]" if sound else "anullsrc=r=48000:cl=stereo[own]"),
-        f"[2:a]aresample=48000,pan=stereo|c0=c0|c1=c0,adelay={int((at + 0.16) * 1000)}:all=1,apad[tone]",
-        "[own][tone]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.8:attack=2:release=40:level=false[a]",
+        f"[2:a]aresample=48000,pan=stereo|c0=c0|c1=c0,adelay={int((at + 0.08) * 1000)}:all=1,apad[tone]",
+        "[own][tone]amix=inputs=2:normalize=0:duration=longest,alimiter=limit=0.7:attack=2:release=40:level=false[a]",
     ])
     tmp = out + ".outro.mp4"
     subprocess.run([FF, "-v", "error", "-y", "-i", video, "-loop", "1", "-framerate", f"{fps:g}", "-i", os.path.join(HERE, f"{name}.png"), "-i", os.path.join(HERE, "sound.wav"),

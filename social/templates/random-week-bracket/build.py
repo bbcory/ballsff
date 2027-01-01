@@ -7,8 +7,8 @@ from bold import E, X, W, YELLOW, INK, FREE, full, trim, shade, last, first, got
 OUT, S = load(__file__)
 P, LOG, POS = S["players"], S["log"], str(S["position"]).upper()
 need(len(P) == 8 and len(LOG) == 7, "the bracket needs 8 players and 7 games")
-DUR = [2.0, 1.4, 1.35, 1.35, 2.3, 2.1, 3.3]
-LEFT4 = 1.5   # who is left, before the semifinals
+DUR = [1.7, 1.1, 1.05, 1.05, 1.9, 1.9, 3.1]
+LEFT4 = 1.3   # who is left, before the semifinals
 mt = [sum(DUR[:k]) + (LEFT4 if k > 3 else 0) for k in range(7)]
 T_4 = sum(DUR[:4])
 T_CH = sum(DUR) + LEFT4
@@ -35,16 +35,20 @@ def duel(k):
 champ = LOG[-1][5]; c = P[champ]; fa, fb, fw, fpa, fpb, _ = LOG[-1]
 big = last(c["name"]).upper()
 out1 = next((g for g in LOG if 0 in g[:2] and g[5] != 0), None)
-sting = ("the #1 seed. no upset today" if not champ else f"#1 {last(P[0]['name']).lower()} went out with {(out1[3] if out1[0] == 0 else out1[4]):g} in week {out1[2]}")
-how = [f"won it with week {fw}", f"{max(fpa, fpb):g} to {min(fpa, fpb):g} over {last(P[fb if champ == fa else fa]['name']).lower()}"]
+low = min(max(g[3], g[4]) for g in LOG)
+# The first thing said is the thing that happened: the top seed's bad week, else the cheapest win.
+hook = ([f"the #1 seed scored {(out1[3] if out1[0] == 0 else out1[4]):.1f}", "and went home"] if out1 else ["somebody won a game here", f"with {low:.1f} points"] if low < 13 else ["8 guys. one lucky week each.", "who wins it?"])
+react = [f"{last(c['name']).lower()}?? who had him" if champ > 2 else f"ok {last(c['name']).lower()}, i see you" if champ else "of course it's the #1", f"by {abs(fpa - fpb):.1f} points." if abs(fpa - fpb) < 6 else "and it wasn't close."]
+how = [f"won it with week {fw}", f"{max(fpa, fpb):.1f} to {min(fpa, fpb):.1f} over {last(P[fb if champ == fa else fa]['name']).lower()}"]
 body = ("".join(duel(k) for k in range(7)) +
         screen("l4", T_4, LEFT4, '<div class="grass" style="top:0; height:1920px"></div>' + "".join(f'<div class="duo" style="top:{420 + i * 470}px">' + "".join(f'<div class="nm" style="background:{full(P[q]["team"])}; font-size:{gothic(last(P[q]["name"]).upper(), W - 60, 190)}px">{E(last(P[q]["name"]).upper())}</div>' for q in LOG[4 + i][:2]) + "</div>" for i in range(2))) +
         typed("four", ["4 left. who you got?"], 272, 64, "y", clip=(T_4, LEFT4)) +
         screen("ch", T_CH, TOTAL - T_CH, f'<div class="ez" style="top:0; height:1920px; background-color:{full(c["team"])}"><div class="hatch"></div></div>'
                f'<div class="stripe" style="top:330px"></div><div class="stripe" style="top:960px"></div>'
                f'<div class="en" id="cl" style="top:470px; font-size:{gothic(big, 860, 480) * .93:.0f}px; color:#fff; -webkit-text-stroke:8px {shade(full(c["team"]), .55)}">{E(big)}</div>' +
-               typed("how", how, 1030, 62, "y") + typed("seed", sting, 1215, 50)) +
-        typed("rule", [f"top 8 fantasy {POS}s. one random week each time"], 190, 50) +
+               typed("how", how, 1030, 62, "y") + typed("seed", react, 1225, 62)) +
+        typed("hook", hook, 150, 76, clip=(0, mt[1])) +
+        typed("rule", [f"top 8 fantasy {POS}s, one random week each"], 190, 50, clip=(mt[1], TOTAL - mt[1])) +
         "".join(typed(f"rd{i}", lbl, d2, 50, clip=(s, d)).replace("left:", "left:").replace('style="', 'style="left:350px; width:400px; ') for i, (lbl, d2, s, d) in enumerate([("semifinal", 925, mt[4], mt[6] - mt[4]), ("final", 925, mt[6], DUR[6])])))
 css = fonts(OUT, ("barlow-condensed-latin-700.woff2", "Barlow Condensed", 700)) + f"""
 .hf {{ position:absolute; left:0; width:1080px; height:960px; overflow:hidden; }}
@@ -68,7 +72,7 @@ css = fonts(OUT, ("barlow-condensed-latin-700.woff2", "Barlow Condensed", 700)) 
 js, ev = "", []
 for k, (a, b, week, pa, pb, win) in enumerate(LOG):
     t, fin = mt[k], k == 6
-    spin, show = (1.3 if fin else 0.42 if k and k < 4 else 0.7), (0.45 if fin else 0.12)
+    spin, show = (1.3 if fin else 0.3 if k and k < 4 else 0.6), (0.45 if fin else 0.12)
     steps = 15 if fin else 9
     if k:
         js += f'tl.fromTo("#h{k}a", {{ x: -140 }}, {{ x: 0, duration: 0.25, ease: "power3.out" }}, {t:.3f});\ntl.fromTo("#h{k}b", {{ x: 140 }}, {{ x: 0, duration: 0.25, ease: "power3.out" }}, {t:.3f});\n'
@@ -83,7 +87,7 @@ for k, (a, b, week, pa, pb, win) in enumerate(LOG):
     for side, pts in (("a", pa), ("b", pb)):
         js += f'tl.set("#p{k}{side}", {{ opacity: 1 }}, {hit:.3f});\n'
         js += (f'{{ const o = {{ v: 0 }}; tl.fromTo(o, {{ v: 0 }}, {{ v: {pts}, duration: {show}, ease: "power2.out", immediateRender: false, onUpdate: () => {{ document.getElementById("p{k}{side}").textContent = '
-               f'o.v >= {pts} - 0.001 ? "{pts:g}" : o.v.toFixed(1); }} }}, {hit:.3f}); }}\n')
+               f'o.v >= {pts} - 0.001 ? "{pts:.1f}" : o.v.toFixed(1); }} }}, {hit:.3f}); }}\n')
     out_ = "b" if win == a else "a"
     end = hit + show + 0.08
     js += f'tl.to("#d{k}{out_}", {{ opacity: 1, duration: 0.14 }}, {end:.3f});\ntl.fromTo("#p{k}{"a" if out_ == "b" else "b"}", {{ scale: 1 }}, {{ scale: 1.16, duration: 0.14, yoyo: true, repeat: 1, transformOrigin: "100% 50%", immediateRender: false }}, {end:.3f});\n'
