@@ -83,7 +83,7 @@ def inside(d, w, small):
         return (f'<div class="g" style="left:0;width:{w}px;top:150px;font-size:{fit(n, 78, w - 16)}px" {A}>{E(n)}</div>'
                 f'<div class="g" style="left:0;width:{w}px;top:260px;font-size:112px" {A}>{f1(d["pts"])}</div>'
                 f'<div class="i" style="left:0;width:{w}px;top:410px;font-size:28px" {A}>{extra}</div>'
-                f'<div class="i" style="left:0;width:{w}px;top:456px;font-size:28px" {A}>{E(why)}</div>')
+                f'<div class="i" style="left:0;width:{w}px;top:456px;font-size:28px" {A}>{E(d.get("why_short", ""))}</div>')
     return (f'<div class="g" style="left:0;width:{w}px;top:150px;font-size:{fit(n, 190, w - 60)}px" {A}>{E(n)}</div>'
             f'<div class="g" style="left:0;width:{w}px;top:390px;font-size:340px" {A}>{f1(d["pts"])}</div>'
             f'<div class="i" style="left:0;width:{w}px;top:800px;font-size:54px" {A}>{extra}</div>'
@@ -129,6 +129,8 @@ def open_room(i, t, hold, wait=0.18, dark=0.17):
     a = t + wait
     js.append(f'tl.to("#z{i}D", {{ rotationY:-104, duration:0.13, ease:"power4.in" }}, {a:.3f});')
     cues.append([a + 0.12, "impact", 1.0])
+    # the swung door is a sliver at the edge: no half words on it
+    js.append(f'tl.set("#z{i}D .s", {{ opacity:0 }}, {a + 0.03:.3f});')
     fx(f"#room{i}", "x:-30", "x:0", a + 0.13, 0.3, "elastic.out(1,0.2)")
     b = a + 0.13 + dark
     js.append(f'tl.set("#z{i}L", {{ opacity:1 }}, {b:.3f});')

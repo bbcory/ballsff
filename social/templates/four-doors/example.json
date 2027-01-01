@@ -33,7 +33,7 @@
    "react": "3 GAMES.",
    "city": "miami",
    "bad": true,
-   "why": "hurt. injured reserve"
+   "why": "hurt. injured reserve", "why_short": "hurt"
   },
   {
    "name": "Christian McCaffrey",

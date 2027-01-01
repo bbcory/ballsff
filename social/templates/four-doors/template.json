@@ -12,7 +12,7 @@
     "through": "which season, weeks and scoring",
     "mine": "1-4",
     "switch_to": "1-4",
-    "doors": "4 of {name, team, city, pts, games?, why?, bad?, react}",
+    "doors": "4 of {name, team, city, pts, games?, why?, why_short?, bad?, react}",
     "title": "three lines",
     "offer": "one line",
     "no": "one line",
