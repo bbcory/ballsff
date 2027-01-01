@@ -35,18 +35,18 @@ css = """
 .hd { position:absolute; left:104px; top:482px; white-space:nowrap; color:#111216; }
 .hd .av { display:inline-block; width:86px; height:86px; border-radius:50%; color:#fff; text-align:center; font-size:48px; line-height:86px; font-weight:800; vertical-align:middle; }
 .hd .nm { display:inline-block; margin-left:20px; font-size:48px; font-weight:800; vertical-align:middle; }
-.bub { position:absolute; max-width:820px; padding:18px 30px; font-size:52px; font-weight:700; line-height:1.18; border-radius:38px; visibility:hidden; }
+.bub { position:absolute; max-width:820px; padding:16px 30px; font-size:60px; font-weight:700; line-height:1.18; border-radius:38px; visibility:hidden; }
 .them { left:96px; background:#e1e1e8; color:#111216; border-bottom-left-radius:8px; }
 .me { right:140px; background:#1677ff; color:#fff; border-bottom-right-radius:8px; }
-.deal { position:absolute; left:96px; width:888px; height:388px; visibility:hidden; }
-.row { position:absolute; left:0; width:888px; height:186px; border-radius:28px; color:#fff; }
-.row .k { position:absolute; left:28px; top:16px; font-size:40px; font-weight:800; letter-spacing:.06em; }
-.row .n { position:absolute; left:28px; top:72px; }
-.row .p { position:absolute; right:196px; top:22px; font-size:150px; }
-.row .u { position:absolute; right:30px; top:68px; width:140px; font-size:34px; line-height:1.15; font-weight:800; }
+.deal { position:absolute; left:96px; width:888px; height:454px; visibility:hidden; }
+.row { position:absolute; left:0; width:888px; height:220px; border-radius:28px; color:#fff; }
+.row .k { position:absolute; left:28px; top:16px; font-size:46px; font-weight:800; letter-spacing:.06em; }
+.row .n { position:absolute; left:28px; top:82px; }
+.row .p { position:absolute; right:196px; top:22px; font-size:180px; }
+.row .u { position:absolute; right:30px; top:80px; width:140px; font-size:38px; line-height:1.15; font-weight:800; }
 .row.give { opacity:.78; }
-.yes { position:absolute; left:520px; top:900px; padding:0 40px; border:11px solid #0c8a3e; border-radius:22px; background:#fff; color:#0c8a3e; font-size:78px; line-height:1.35; white-space:nowrap; visibility:hidden; z-index:5; }
-#drop { position:absolute; left:110px; top:1180px; width:860px; text-align:center; font-size:190px; line-height:1.15; color:#b3121d; background:#fff; border:12px solid #b3121d; border-radius:30px; visibility:hidden; z-index:6; }
+.yes { position:absolute; left:470px; top:900px; padding:0 40px; border:11px solid #0c8a3e; border-radius:22px; background:#fff; color:#0c8a3e; font-size:78px; line-height:1.35; white-space:nowrap; visibility:hidden; z-index:5; }
+#drop { position:absolute; left:110px; top:780px; width:860px; text-align:center; font-size:190px; line-height:1.15; color:#b3121d; background:#fff; border:12px solid #b3121d; border-radius:30px; visibility:hidden; z-index:6; }
 #note { position:absolute; left:60px; top:470px; width:960px; height:250px; border-radius:44px; background:#131418; color:#fff; box-shadow:0 24px 50px rgba(0,0,0,.5); visibility:hidden; z-index:8; }
 #note .k { position:absolute; left:40px; top:28px; font-size:36px; font-weight:800; color:#9aa0ad; white-space:nowrap; }
 #note .t { position:absolute; left:40px; top:98px; width:880px; font-size:74px; line-height:1.2; white-space:nowrap; }
@@ -93,7 +93,7 @@ def head(name, i):
 def row(kind, p, top):
     n = last_name(p["name"])
     return (f'<div class="row {kind}" style="top:{top}px;background:{tc(p)}"><div class="k" data-layout-allow-overlap>you {kind}</div>'
-            f'<div class="n g" style="font-size:{fit(n, 100, 400)}px" data-layout-allow-overlap data-layout-allow-occlusion>{E(n)}</div>'
+            f'<div class="n g" style="font-size:{fit(n, 118, 400)}px" data-layout-allow-overlap data-layout-allow-occlusion>{E(n)}</div>'
             f'<div class="p g" data-layout-allow-overlap data-layout-allow-occlusion>{p["ppg"]:.1f}</div><div class="u">pts a game</div></div>')
 
 def card(p, left, who):
@@ -122,13 +122,13 @@ for i, s in enumerate(steps, 1):
     pace = 0.7 if i in (2, 3) else 1.0
     msgs = s.get("msgs") or [{"text": s["offer"]}]
     parts = [f'<div class="chat" id="ch{i}">', head(s["from"], i - 1)]
-    y, at = 596, t
+    y, at = 590, t
     show(f"#ch{i}", t)
     times = []
     for j, m in enumerate(msgs):
         mine_ = bool(m.get("me"))
         parts.append(f'<div class="bub {"me" if mine_ else "them"}" id="b{i}_{j}" style="top:{y}px" data-layout-allow-overlap>{E(m["text"])}</div>')
-        y += 104 if len(m["text"]) <= 30 else 166
+        y += 106 + 72 * ((len(m["text"]) - 1) // 22)
         times.append(at)
         if j == 0:
             show(f"#b{i}_{j}", at)   # the chat is never empty on the cut
@@ -137,13 +137,13 @@ for i, s in enumerate(steps, 1):
             pop(f"#b{i}_{j}", at, "pop" if mine_ else "popup")
         at += (0.5 if j + 1 < len(msgs) else 0.32) * pace
     y += 14
-    parts.append(f'<div class="deal" id="dl{i}" style="top:{y}px">{row("get", s["get"], 0)}{row("give", chain[i - 1], 200)}</div>')
+    parts.append(f'<div class="deal" id="dl{i}" style="top:{y}px">{row("get", s["get"], 0)}{row("give", chain[i - 1], 234)}</div>')
     pop(f"#dl{i}", at, "card", 1.0)
     at += 0.85 * pace
-    parts.append(f'<div class="bub me" id="rp{i}" style="top:{y + 412}px" data-layout-allow-overlap>{E(s["say"])}</div>')
+    parts.append(f'<div class="bub me" id="rp{i}" style="top:{y + 470}px" data-layout-allow-overlap>{E(s["say"])}</div>')
     pop(f"#rp{i}", at, "pop")
     at += 0.3 * pace
-    parts.append(f'<div class="yes m" id="ok{i}" style="top:{y + 130}px" data-layout-allow-overlap data-layout-allow-occlusion>ACCEPTED</div>')
+    parts.append(f'<div class="yes m" id="ok{i}" style="top:{y + 160}px" data-layout-allow-overlap data-layout-allow-occlusion>ACCEPTED</div>')
     show(f"#ok{i}", at)
     fx(f"#ok{i}", "scale:2.4, rotation:-24", "scale:1, rotation:-9", at, 0.15, "power4.in")
     cues.append([at + 0.13, "stamp", 0.9])
@@ -158,11 +158,13 @@ for i, s in enumerate(steps, 1):
         red = land + 0.35
         js.append(f'tl.to("#redwash", {{ opacity:1, duration:0.16 }}, {red:.3f});')
         body.append(f'<div id="drop" class="g" data-layout-allow-overlap data-layout-allow-occlusion>{chain[i - 1]["ppg"]:.1f} → {s["get"]["ppg"]:.1f}</div>')
+        for sel in (f"#dl{i}", f"#rp{i}", f"#ok{i}"):
+            hide(sel, red)
         show("#drop", red)
         fx("#drop", "scale:2.2, rotation:-16", "scale:1, rotation:-6", red, 0.2, "power4.in")
         shake("#play", red + 0.2, -46)
         cues.extend([[red, "impact", 0.9], [red + 0.5, "low", 1.0]])
-        body.append(f'<div class="bub me" id="sag" style="top:1420px;z-index:7" data-layout-allow-overlap data-layout-allow-occlusion>{E(s["sag"])}</div>')
+        body.append(f'<div class="bub me" id="sag" style="top:1120px;z-index:7" data-layout-allow-overlap data-layout-allow-occlusion>{E(s["sag"])}</div>')
         pop("#sag", red + 0.8, None)
         quiet.append([red, red + 2.0])
         t = red + 2.1
@@ -172,14 +174,15 @@ for i, s in enumerate(steps, 1):
         t = land + 0.45 * pace
         if s.get("note"):
             # The league chat has something to say about it.
-            body.append(f'<div id="note" data-layout-allow-occlusion data-layout-allow-overlap><div class="k">LEAGUE CHAT · now</div><div class="t m" data-layout-allow-occlusion>{E(s["note"])}</div></div>'
-                        f'<div id="calm" data-layout-allow-overlap>{E(s["calm"])}</div>')
-            show("#note", t)
-            fx("#note", "y:-520", "y:0", t, 0.22, "back.out(1.4)")
+            body.append(f'<div class="chat" id="lc{i}">{head("league chat", 5)}<div class="bub them" id="lc1" style="top:620px">{E(s["note"])}</div>'
+                        f'<div class="bub them" id="lc2" style="top:750px">{E(s["note2"])}</div><div class="bub me" id="lc3" style="top:900px">{E(s["calm"])}</div></div>')
+            gone(f"#ch{i}", t)
+            show(f"#lc{i}", t); show("#lc1", t)
             cues.append([t, "buzz", 0.7])
-            pop("#calm", t + 0.65, "pop")
-            t += 1.5
-            hide("#note", t); hide("#calm", t)
+            pop("#lc2", t + 0.4, "popup")
+            pop("#lc3", t + 0.95, "pop")
+            t += 1.7
+            gone(f"#lc{i}", t)
     gone(f"#ch{i}", t)
 
 # One more: he asks for the best back in football. Half a second of dots, then no.

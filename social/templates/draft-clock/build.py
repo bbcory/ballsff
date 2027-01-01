@@ -45,7 +45,7 @@ css = """
 .dim { position:absolute; left:80px; width:920px; height:270px; border-radius:30px; background:rgba(255,214,90,.74); opacity:0; }
 .ink { position:absolute; left:40px; width:1000px; height:340px; overflow:visible; visibility:hidden; }
 .pen { position:absolute; left:0; top:0; width:76px; height:300px; visibility:hidden; z-index:6; }
-.stamp { position:absolute; left:400px; width:560px; text-align:center; padding:6px 0; border:11px solid #d2142c; border-radius:22px; background:#fff; color:#d2142c; font-size:74px; line-height:1.25; white-space:nowrap; visibility:hidden; z-index:5; }
+.stamp { position:absolute; left:520px; width:450px; text-align:center; padding:6px 0; border:11px solid #d2142c; border-radius:22px; background:#fff; color:#d2142c; font-size:74px; line-height:1.25; white-space:nowrap; visibility:hidden; z-index:5; }
 #auto { position:absolute; left:60px; top:700px; width:960px; height:420px; border-radius:36px; background:#131418; border:12px solid #d2142c; color:#fff; text-align:center; visibility:hidden; z-index:7; box-shadow:0 30px 60px rgba(0,0,0,.5); }
 #auto .a { position:absolute; left:0; top:26px; width:100%; font-size:72px; color:#ff8795; }
 #auto .n { position:absolute; left:0; top:140px; width:100%; font-size:190px; }
@@ -57,14 +57,14 @@ css = """
 #eh { position:absolute; left:84px; top:244px; font-size:62px; line-height:1.1; white-space:nowrap; transform:rotate(-2deg); }
 #ew { position:absolute; left:90px; top:336px; font-size:38px; font-weight:800; white-space:nowrap; }
 .pk { position:absolute; left:0; top:0; width:1080px; height:1920px; visibility:hidden; }
-.big { position:absolute; left:80px; top:420px; width:920px; height:540px; border-radius:36px; border:10px solid #fff; box-shadow:0 22px 0 rgba(0,0,0,.24); color:#fff; text-align:center; }
+.big { position:absolute; left:80px; top:430px; width:920px; height:600px; border-radius:36px; border:10px solid #fff; box-shadow:0 22px 0 rgba(0,0,0,.24); color:#fff; text-align:center; }
 .big .k { position:absolute; left:0; top:18px; width:100%; font-size:46px; font-weight:800; }
-.big .n { position:absolute; left:0; top:82px; width:100%; }
-.big .p { position:absolute; left:0; top:222px; width:100%; font-size:310px; }
-.pas { position:absolute; left:80px; top:1004px; width:920px; height:260px; border-radius:30px; border:8px solid #131418; background:#fff; text-align:center; }
+.big .n { position:absolute; left:0; top:92px; width:100%; }
+.big .p { position:absolute; left:0; top:250px; width:100%; font-size:340px; }
+.pas { position:absolute; left:80px; top:1076px; width:920px; height:300px; border-radius:30px; border:8px solid #131418; background:#fff; text-align:center; }
 .pas .k { position:absolute; left:0; top:16px; width:100%; font-size:46px; font-weight:800; }
-.pas .n { position:absolute; left:0; top:88px; width:100%; }
-.react { position:absolute; left:80px; top:1300px; width:920px; text-align:center; font-size:112px; line-height:1.2; color:#b3121d; white-space:nowrap; visibility:hidden; }
+.pas .n { position:absolute; left:0; top:96px; width:100%; }
+.react { position:absolute; left:80px; top:1416px; width:920px; text-align:center; font-size:112px; line-height:1.2; color:#b3121d; white-space:nowrap; visibility:hidden; }
 .tot { position:absolute; left:84px; white-space:nowrap; visibility:hidden; }
 #l1 { top:420px; font-size:58px; } #v1 { top:490px; font-size:290px; color:#b3121d; }
 #l2 { top:806px; font-size:58px; } #v2 { top:876px; font-size:190px; color:#0c6b35; transform-origin:left center; }
@@ -108,7 +108,7 @@ for k, r in enumerate(R):
         y = TOPS[r["take"]]
         parts.append(f'<svg class="ink" id="mk{k}" style="top:{y - 35}px" viewBox="0 0 1000 340"><path id="pa{k}" pathLength="100" d="M520 22 C 180 8, 22 80, 30 176 C 40 280, 300 322, 540 316 C 800 310, 984 252, 970 158 C 958 66, 760 18, 430 34" '
                      f'fill="none" stroke="#d2142c" stroke-width="20" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100"/></svg>')
-        parts.append(f'<div class="stamp m" id="st{k}" style="top:{y + 140}px" data-layout-allow-overlap>{E(r["after"])}</div>')
+        parts.append(f'<div class="stamp m" id="st{k}" style="top:{y + 176}px" data-layout-allow-overlap>{E(r["after"])}</div>')
     parts.append(f'<div class="pen" id="pn{k}">{PEN}</div></div>')
     body.append("".join(parts))
 
@@ -153,7 +153,7 @@ for k, r in enumerate(R):
             if j != g:
                 js.append(f'tl.to("#x{k}_{j}", {{ opacity:1, duration:0.12 }}, {act + 0.2:.3f});')
         show(f"#st{k}", act + 0.3)
-        fx(f"#st{k}", "scale:2.4, rotation:-22", "scale:1, rotation:-7", act + 0.3, 0.16, "power4.in")
+        fx(f"#st{k}", "scale:1.6, rotation:-20", "scale:1, rotation:-7", act + 0.3, 0.16, "power4.in")
         shake("#play", act + 0.46)
         cues.append([act + 0.44, "stamp", 1.0])
         land = act + 0.5
@@ -179,8 +179,8 @@ for n, i in enumerate(order):
     p, b = mine[i], best[i]
     miss = b["name"] != p["name"]
     games = f' in {p["games"]} games' if p.get("games") else ""
-    passed = (f'<div class="pas" style="color:{tc(b)}"><div class="k">you passed on</div><div class="n g" style="font-size:{min(124, size(b["name"] + "  000.0", 124, 860))}px">{E(short(b))} {f1(b["pts"])}</div></div>'
-              if miss else '<div class="pas" style="color:#0c6b35"><div class="k">passed on</div><div class="n g" style="font-size:124px">nobody better</div></div>')
+    passed = (f'<div class="pas" style="color:{tc(b)}"><div class="k">you passed on</div><div class="n g" style="font-size:{size(short(b) + " 000.0", 160, 820)}px">{E(short(b))} {f1(b["pts"])}</div></div>'
+              if miss else '<div class="pas" style="color:#0c6b35"><div class="k">passed on</div><div class="n g" style="font-size:160px">nobody better</div></div>')
     end.append(f'<div class="pk" id="pk{n}"><div class="big" style="background:{tc(p)}"><div class="k" data-layout-allow-occlusion>you took{games}</div>'
                f'<div class="n g" style="font-size:{size(p["name"], 140, 860)}px" data-layout-allow-occlusion>{E(p["name"])}</div><div class="p g" data-layout-allow-occlusion data-layout-allow-overlap>{f1(p["pts"])}</div></div>'
                f'{passed}<div class="react m" id="re{n}" data-layout-allow-overlap>{E(R[i]["react"])}</div></div>')

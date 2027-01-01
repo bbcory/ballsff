@@ -6,6 +6,6 @@
   "size": "1080x1920",
   "fps": 30,
   "offseason": false,
-  "fields": {"through": "which weeks and scoring", "start": "{name, pos, team, number, ppg}", "steps": "3-8 of {from, offer, say, get, msgs?, sag?, note?, calm?}", "last": "{me, from, reply, after, name, ppg}"},
+  "fields": {"through": "which weeks and scoring", "start": "{name, pos, team, number, ppg}", "steps": "3-8 of {from, offer, say, get, msgs?, sag?, note?, note2?, calm?}", "last": "{me, from, reply, after, name, ppg}"},
   "example": "example.json"
 }
