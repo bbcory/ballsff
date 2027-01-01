@@ -816,11 +816,13 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       return asked;
     },
     async ready() {
+      // (Trial switches: pace=1 gives the chip two pictures after every step; whole=0 leaves out the last picture of everything.)
+      const step = q.has("pace") && rest ? async () => { for (let i = 0; i < 2; i++) await new Promise((ok) => requestAnimationFrame(ok)); } : rest;
       if (!night) (softly(scene), takesSun(scene));
       // (One thing after the other: all at once is a wait of its own.)
       for (const o of [...place.group.children, ...street.children.filter((o) => o !== place.group), ...(room?.children ?? [])]) {
         await shadersOf(r, picture?.target ?? null, o, cam, scene);
-        await rest?.();
+        await step?.();
       }
       const carry = new Set<THREE.Texture>();
       const take = (v: unknown) => {
@@ -837,10 +839,10 @@ async function stand(night: boolean, rest?: () => Promise<void>): Promise<Stand>
       for (const t of carry) (r.initTexture(t), await rest?.());
       looking(cam);
       place.tick(num("t", 40));
-      if (rest && picture) await sent(picture.target, rest);
+      if (step && picture) await sent(picture.target, step);
       const culled: THREE.Object3D[] = [];
       scene.traverse((o) => (o.frustumCulled ? void ((o.frustumCulled = false), culled.push(o)) : undefined));
-      draw();
+      if (q.get("whole") !== "0") draw();
       for (const o of culled) o.frustumCulled = true;
     },
   };
