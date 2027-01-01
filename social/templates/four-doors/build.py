@@ -36,7 +36,9 @@ css = """
 .door { position:absolute; left:0; top:0; width:100%; height:100%; transform-origin:0% 50%; backface-visibility:visible; box-sizing:border-box;
   background:linear-gradient(100deg, #6f7d86 0, #a7b4bb 18%, #66737c 46%, #8e9ba3 72%, #56626a 100%); border:6px solid #39434a; }
 .plate { position:absolute; background:linear-gradient(#c9d1d6, #8b969d); border-radius:8px; box-shadow:0 5px 8px rgba(0,0,0,.45); }
-.hole { position:absolute; background:#070605; overflow:hidden; }
+.hole { position:absolute; overflow:hidden; background:
+  repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 150px, #2e2a25 150px 168px),
+  repeating-linear-gradient(90deg, #070605 0 70px, #332e28 70px 96px); }
 .lit { position:absolute; left:0; top:0; width:100%; height:100%; opacity:0; background:
   repeating-conic-gradient(from 150deg at 50% -8%, rgba(255,255,255,.55) 0 4deg, rgba(255,255,255,0) 4deg 11deg),
   radial-gradient(ellipse 80% 70% at 50% 12%, #ffffff 0, #fff0bd 45%, #e9b54a 100%); }

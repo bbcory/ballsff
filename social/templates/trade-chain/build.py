@@ -127,9 +127,9 @@ cues.append([0.95, "buzz", 1.0])
 
 # --- back to the start: the phone is flicked up through weeks of chat
 t = 1.5
-js.append(f'tl.to("#cola", {{ y:1000, duration:0.32, ease:"power2.in" }}, {t:.3f});')
+js.append(f'tl.to("#cola", {{ y:420, duration:0.3, ease:"power2.in" }}, {t:.3f});')
 cues.append([t, "whoosh", 1.0])
-t += 0.32
+t += 0.3
 gone("#cola", t)
 number(start["name"], start["ppg"], None, t)
 sid, sbot = system("b", "how it started", "#77777f")
@@ -148,7 +148,7 @@ for n, s in enumerate(S):
         t += 0.35
     else:
         i, b = them("b", s["from"], s["offer"]); pop(i, b, "b", t)
-        t += 0.25 if n == 2 else 0.4
+        t += 0.0 if n == 0 else (0.25 if n == 2 else 0.4)
     i, b = card("b", get, have); pop(i, b, "b", t, "pop", 0.7)
     t += 0.2 if n == 2 else 0.35
     if s.get("undo"):
