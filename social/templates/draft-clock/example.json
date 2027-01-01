@@ -6,10 +6,10 @@
  "rounds": [
   {
    "say": "gibbs just went. your pick",
-   "clock": 3,
+   "clock": 2,
    "act": "take",
    "take": 1,
-   "after": "my guy. don't ask",
+   "after": "my guy",
    "options": [
     {
      "name": "Bijan Robinson",
@@ -30,11 +30,12 @@
      "team": "CIN",
      "pts": 289.7
     }
-   ]
+   ],
+   "react": "MY guy..."
   },
   {
    "say": "round 2",
-   "clock": 3,
+   "clock": 2,
    "act": "take",
    "take": 1,
    "after": "he's due",
@@ -58,13 +59,14 @@
      "team": "BAL",
      "pts": 212.4
     }
-   ]
+   ],
+   "react": "23.8??"
   },
   {
    "say": "round 3. uhhh",
-   "clock": 3,
+   "clock": 2,
    "act": "auto",
-   "after": "NO NO NO",
+   "after": "no no no",
    "auto": {
     "name": "Lamar Jackson",
     "pos": "QB",
@@ -91,14 +93,15 @@
      "team": "BUF",
      "pts": 176.3
     }
-   ]
+   ],
+   "react": "5 games??"
   },
   {
    "say": "last one. te",
-   "clock": 3,
+   "clock": 2,
    "act": "take",
    "take": 0,
-   "after": "FINALLY",
+   "after": "finally",
    "options": [
     {
      "name": "George Kittle",
@@ -118,12 +121,13 @@
      "team": "BAL",
      "pts": 98.4
     }
-   ]
+   ],
+   "react": "ok one good one"
   }
  ],
  "end_head": "what they actually scored",
  "end_miss": "could've had",
- "closer": "what would you have scored?",
+ "closer": "my dog drafts better",
  "mine_label": "my team",
  "best_label": "best picks"
 }

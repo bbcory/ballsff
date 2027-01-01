@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Trade chain: a card table. His worst bench card goes out, a better one slides in, trade by trade; one offer is a trap; the last
-one is turned down; then the whole chain laid out. build.py <out_dir> [episode.json]"""
+"""Trade chain: his phone. "5.4 guy → Ja'Marr Chase??", then one chat at a time: who asks, what he gets and what he gives,
+his answer. One pick-up is a trap, the league chat cries foul, the last ask gets "lol no". build.py <out_dir> [episode.json]"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from frame import E, load, need, write
@@ -9,55 +9,65 @@ out, ep = load(__file__)
 S, steps, last = ep["start"], ep["steps"], ep["last"]
 need(3 <= len(steps) <= 8, "three to eight trades")
 chain = [S] + [s["get"] for s in steps]
+goal = chain[-1]
 
-TEAM = {"ARI": "#97233f", "ATL": "#a71930", "BAL": "#3a27a8", "BUF": "#0a4bbd", "CAR": "#0085ca", "CHI": "#1a2552", "CIN": "#f4500f", "CLE": "#e2560f",
-        "DAL": "#0a47a8", "DEN": "#fb5a14", "DET": "#0076b6", "GB": "#25543f", "HOU": "#0d3a58", "IND": "#0a4586", "JAX": "#00798c", "KC": "#e31837",
-        "LV": "#33363c", "LAC": "#0080c6", "LA": "#0a47a8", "MIA": "#008e97", "MIN": "#5b2d9a", "NE": "#0a3266", "NO": "#8a7440", "NYG": "#1b3a8c",
-        "NYJ": "#14704c", "PHI": "#006a73", "PIT": "#1c1c1f", "SF": "#b80f0f", "SEA": "#0a3a63", "TB": "#d50a0a", "TEN": "#3a80c9", "WAS": "#7a1c1c"}
-first = lambda n: n.split()[0]
+TEAM = {"ARI": "#97233f", "ATL": "#a71930", "BAL": "#3a27a8", "BUF": "#0a4bbd", "CAR": "#0085ca", "CHI": "#1a2552", "CIN": "#e8480a", "CLE": "#c9490c",
+        "DAL": "#0a47a8", "DEN": "#e8500e", "DET": "#0076b6", "GB": "#25543f", "HOU": "#0d3a58", "IND": "#0a4586", "JAX": "#00798c", "KC": "#d01130",
+        "LV": "#33363c", "LAC": "#0073b0", "LA": "#0a47a8", "MIA": "#00808a", "MIN": "#5b2d9a", "NE": "#0a3266", "NO": "#7d6a38", "NYG": "#1b3a8c",
+        "NYJ": "#14704c", "PHI": "#00606a", "PIT": "#1c1c1f", "SF": "#b80f0f", "SEA": "#0a3a63", "TB": "#c50a0a", "TEN": "#2f6fb5", "WAS": "#7a1c1c"}
+tc = lambda p: TEAM.get(p["team"], "#333")
 last_name = lambda n: " ".join(n.split()[1:]) or n
+fit = lambda name, big, w: min(big, int(w / max(1, len(name)) / 0.44))
 
 css = """
 @font-face { font-family:"Marker"; src:url("https://cdn.jsdelivr.net/fontsource/fonts/permanent-marker@latest/latin-400-normal.woff2") format("woff2"); }
-#root { background:#0f9d58; }
+#root { background:#2236d9; }
 #glow, #grain, #flash { display:none; }
-.felt { position:absolute; inset:0; background:radial-gradient(ellipse 900px 1100px at 50% 45%, #2fd27f 0, #17ac62 55%, #0a7a45 100%); }
-.weave { position:absolute; inset:0; background:repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 3px, transparent 3px 9px), repeating-linear-gradient(-45deg, rgba(0,0,0,.04) 0 3px, transparent 3px 9px); }
+.bg { position:absolute; inset:0; background:radial-gradient(ellipse 900px 1100px at 50% 40%, #6f86ff 0, #3b4ff0 50%, #2236d9 100%); }
 .m { font-family:"Marker", cursive; }
-#ttl { position:absolute; left:96px; top:248px; width:780px; font-size:72px; line-height:1.08; color:#fff; text-shadow:0 6px 0 rgba(0,0,0,.25); transform:rotate(-2deg); }
-.card { position:absolute; left:170px; top:500px; width:600px; height:588px; border-radius:30px; background:#fff; padding:16px; box-shadow:0 26px 40px rgba(0,0,0,.38); visibility:hidden; }
-.card .in { position:relative; width:568px; height:556px; border-radius:18px; overflow:hidden; color:#fff; }
-.card .num { position:absolute; left:0; top:24px; width:568px; text-align:center; font-family:"League Gothic", sans-serif; font-size:300px; line-height:1; color:rgba(255,255,255,.93); text-shadow:10px 10px 0 rgba(0,0,0,.25); }
-.card .pg { position:absolute; left:0; top:318px; width:568px; text-align:center; font-size:46px; }
-.card .was { position:absolute; left:0; top:24px; }
-.card .band { position:absolute; left:0; bottom:0; width:568px; height:174px; background:#fff; color:#141518; }
-.card .f { position:absolute; left:24px; top:8px; font-size:34px; font-weight:800; white-space:nowrap; }
-.card .l { position:absolute; left:24px; top:52px; font-family:"League Gothic", sans-serif; line-height:1; white-space:nowrap; text-transform:uppercase; }
-.card .tm { position:absolute; left:20px; bottom:8px; font-size:24px; font-weight:800; letter-spacing:.1em; color:#666; }
-.ppg { position:absolute; left:578px; top:610px; width:260px; text-align:left; color:#fff; font-family:"League Gothic", sans-serif; font-size:236px; line-height:1; text-shadow:0 10px 0 rgba(0,0,0,.28); visibility:hidden; white-space:nowrap; }
-#ag { position:absolute; left:584px; top:870px; font-size:50px; color:#fff; white-space:nowrap; }
-.was { position:absolute; left:584px; top:938px; font-size:46px; font-weight:800; color:#d9ffe9; white-space:nowrap; visibility:hidden; }
-.msg { position:absolute; left:96px; top:1104px; width:780px; visibility:hidden; }
-.msg .who { font-size:32px; font-weight:800; color:#eafff3; margin:0 0 8px 24px; }
-.msg .b { display:inline-block; max-width:720px; background:#fff; color:#141518; border-radius:34px 34px 34px 8px; padding:18px 30px; font-size:66px; font-weight:700; line-height:1.18; box-shadow:0 10px 22px rgba(0,0,0,.28); }
-.me { position:absolute; left:96px; width:760px; top:1370px; text-align:right; visibility:hidden; }
-.me span { display:inline-block; background:#1677ff; color:#fff; border-radius:34px 34px 8px 34px; padding:18px 30px; font-size:66px; font-weight:800; box-shadow:0 10px 22px rgba(0,0,0,.28); }
-.chip { position:absolute; top:1510px; width:96px; height:96px; border-radius:12px; border:5px solid #fff; color:#fff; font-family:"League Gothic", sans-serif; font-size:52px; line-height:86px; text-align:center; box-shadow:0 8px 14px rgba(0,0,0,.35); visibility:hidden; }
-#ruin { position:absolute; left:100px; top:414px; font-size:52px; color:#ffe25a; white-space:nowrap; transform:rotate(-2deg); text-shadow:0 5px 0 rgba(0,0,0,.28); }
-#drop { position:absolute; left:250px; top:1244px; padding:6px 34px; border:10px solid #b3121d; border-radius:20px; background:#fff; color:#b3121d; font-family:"League Gothic", sans-serif; font-size:130px; line-height:1.1; white-space:nowrap; visibility:hidden; z-index:5; }
-#redwash { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 45%, rgba(170,20,30,.2), rgba(120,5,15,.86)); opacity:0; }
-#no .b { font-size:110px; background:#ffe25a; }
+.g { font-family:"League Gothic", sans-serif; text-transform:uppercase; line-height:1; white-space:nowrap; }
+#redwash { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 45%, rgba(190,20,40,.55), rgba(120,5,15,.95)); opacity:0; }
+.now { position:absolute; left:70px; top:236px; width:940px; height:170px; color:#fff; visibility:hidden; }
+.now .k { position:absolute; left:8px; top:0; font-size:46px; white-space:nowrap; color:#ffe25a; }
+.now .v { position:absolute; left:8px; top:58px; font-size:118px; }
+.phone { position:absolute; left:50px; top:440px; width:980px; height:1090px; border-radius:64px; background:#f2f2f7; border:14px solid #111216; box-shadow:0 30px 60px rgba(0,0,0,.4); }
+.chat { position:absolute; left:0; top:0; width:1080px; height:1920px; visibility:hidden; }
+.hd { position:absolute; left:104px; top:482px; white-space:nowrap; color:#111216; }
+.hd .av { display:inline-block; width:86px; height:86px; border-radius:50%; color:#fff; text-align:center; font-size:48px; line-height:86px; font-weight:800; vertical-align:middle; }
+.hd .nm { display:inline-block; margin-left:20px; font-size:48px; font-weight:800; vertical-align:middle; }
+.bub { position:absolute; max-width:820px; padding:18px 30px; font-size:52px; font-weight:700; line-height:1.18; border-radius:38px; visibility:hidden; }
+.them { left:96px; background:#e1e1e8; color:#111216; border-bottom-left-radius:8px; }
+.me { right:140px; background:#1677ff; color:#fff; border-bottom-right-radius:8px; }
+.deal { position:absolute; left:96px; width:888px; height:388px; visibility:hidden; }
+.row { position:absolute; left:0; width:888px; height:186px; border-radius:28px; color:#fff; }
+.row .k { position:absolute; left:28px; top:16px; font-size:40px; font-weight:800; letter-spacing:.06em; }
+.row .n { position:absolute; left:28px; top:72px; }
+.row .p { position:absolute; right:196px; top:22px; font-size:150px; }
+.row .u { position:absolute; right:30px; top:68px; width:140px; font-size:34px; line-height:1.15; font-weight:800; }
+.row.give { opacity:.78; }
+.yes { position:absolute; left:520px; top:900px; padding:0 40px; border:11px solid #0c8a3e; border-radius:22px; background:#fff; color:#0c8a3e; font-size:78px; line-height:1.35; white-space:nowrap; visibility:hidden; z-index:5; }
+#drop { position:absolute; left:110px; top:1180px; width:860px; text-align:center; font-size:190px; line-height:1.15; color:#b3121d; background:#fff; border:12px solid #b3121d; border-radius:30px; visibility:hidden; z-index:6; }
+#note { position:absolute; left:60px; top:470px; width:960px; height:250px; border-radius:44px; background:#131418; color:#fff; box-shadow:0 24px 50px rgba(0,0,0,.5); visibility:hidden; z-index:8; }
+#note .k { position:absolute; left:40px; top:28px; font-size:36px; font-weight:800; color:#9aa0ad; white-space:nowrap; }
+#note .t { position:absolute; left:40px; top:98px; width:880px; font-size:74px; line-height:1.2; white-space:nowrap; }
+#calm { position:absolute; right:90px; top:752px; padding:18px 30px; font-size:52px; font-weight:800; border-radius:38px 38px 8px 38px; background:#1677ff; color:#fff; white-space:nowrap; visibility:hidden; z-index:8; box-shadow:0 14px 30px rgba(0,0,0,.4); }
+#lol { position:absolute; left:80px; top:900px; width:760px; text-align:center; font-size:230px; line-height:1.25; color:#131418; background:#ffe25a; border-radius:56px 56px 56px 10px; visibility:hidden; z-index:6; box-shadow:0 30px 50px rgba(0,0,0,.35); }
+#open { position:absolute; left:0; top:0; width:1080px; height:1920px; }
+#oh { position:absolute; left:70px; top:250px; width:940px; text-align:center; font-size:104px; line-height:1.2; color:#fff; }
+.oc { position:absolute; top:700px; width:440px; height:620px; border-radius:36px; border:12px solid #fff; box-shadow:0 26px 0 rgba(0,0,0,.25); color:#fff; text-align:center; }
+.oc .p { position:absolute; left:0; top:40px; width:100%; font-size:250px; }
+.oc .u { position:absolute; left:0; top:330px; width:100%; font-size:40px; font-weight:800; }
+.oc .n { position:absolute; left:0; top:440px; width:100%; }
+#arrow { position:absolute; left:452px; top:930px; width:176px; text-align:center; font-size:170px; line-height:1; color:#ffe25a; z-index:3; }
 #end { position:absolute; left:0; top:0; visibility:hidden; }
-#eh { position:absolute; left:96px; top:262px; width:750px; font-size:60px; line-height:1.1; color:#fff; transform:rotate(-2deg); text-shadow:0 6px 0 rgba(0,0,0,.25); }
-.line { position:absolute; left:96px; width:740px; height:92px; border-radius:16px; background:#fff; box-shadow:0 10px 18px rgba(0,0,0,.28); visibility:hidden; }
-.line .d { position:absolute; left:0; top:0; width:92px; height:92px; border-radius:16px 0 0 16px; color:#fff; font-family:"League Gothic", sans-serif; font-size:60px; line-height:92px; text-align:center; }
-.line .n { position:absolute; left:112px; top:14px; font-family:"League Gothic", sans-serif; font-size:64px; line-height:1; text-transform:uppercase; color:#141518; white-space:nowrap; }
-.line .p { position:absolute; right:24px; top:10px; font-family:"League Gothic", sans-serif; font-size:74px; line-height:1; color:#141518; }
-.line.bad { background:#ffd4d4; }
-.line.bad .p { color:#b3121d; }
-#big { position:absolute; left:96px; top:1240px; font-family:"League Gothic", sans-serif; font-size:170px; line-height:1; color:#ffe25a; white-space:nowrap; text-shadow:0 8px 0 rgba(0,0,0,.28); visibility:hidden; }
-#thr { position:absolute; white-space:nowrap; left:100px; top:1444px; font-size:30px; font-weight:800; color:#eafff3; visibility:hidden; }
-#closer { position:absolute; left:96px; top:1500px; font-size:84px; color:#fff; white-space:nowrap; visibility:hidden; transform:rotate(-2deg); }
+#big { position:absolute; left:70px; top:240px; width:940px; text-align:center; font-size:270px; color:#ffe25a; }
+#closer { position:absolute; left:70px; top:520px; width:940px; text-align:center; font-size:112px; line-height:1.15; color:#fff; white-space:nowrap; }
+.line { position:absolute; left:130px; width:820px; height:82px; border-radius:18px; color:#fff; }
+.line .n { position:absolute; left:30px; top:10px; font-size:62px; }
+.line .p { position:absolute; right:30px; top:8px; font-size:68px; }
+.line.bad { border:7px solid #ff3b4e; width:806px; height:68px; }
+.line.bad .n, .line.bad .p { top:2px; }
+#thr { position:absolute; left:130px; width:820px; text-align:center; top:1420px; font-size:36px; font-weight:800; color:#dfe4ff; }
 """
 
 cues, js, quiet = [], [], []
@@ -69,100 +79,141 @@ def gone(sel, t):   # a whole screen: hidden children that were set visible woul
     js.append(f'tl.set("{sel}", {{ display:"none" }}, {t:.3f});')
 def fx(sel, frm, to, t, dur, ease="power3.out"):
     js.append(f'tl.fromTo("{sel}", {{ {frm} }}, {{ {to}, duration:{dur}, ease:"{ease}", immediateRender:false }}, {t:.3f});')
+def pop(sel, t, kind="popup", gain=0.9):
+    show(sel, t)
+    fx(sel, "scale:0.7, y:34", "scale:1, y:0", t, 0.18, "back.out(2.2)")
+    if kind:
+        cues.append([t, kind, gain])
+def shake(sel, t, x=-30):
+    fx(sel, f"x:{x}", "x:0", t, 0.4, "elastic.out(1,0.2)")
 
-def card(i, p):
-    ln = last_name(p["name"])
-    return (f'<div class="card" id="c{i}"><div class="in" style="background:{TEAM.get(p["team"], "#444")}"><div class="num" data-layout-allow-overlap data-layout-allow-occlusion>{p["ppg"]:.1f}</div><div class="pg m" data-layout-allow-overlap data-layout-allow-occlusion>pts a game</div>'
-            f'<div class="band"><div class="f" data-layout-allow-overlap data-layout-allow-occlusion>{E(first(p["name"]))} · {p["pos"]} {p["team"]}</div><div class="l" data-layout-allow-overlap data-layout-allow-occlusion style="font-size:{min(118, int(520 / len(ln) / 0.44))}px">{E(ln)}</div>'
-            f'</div></div></div>')
+AV = ["#e0489a", "#0c8a6a", "#d97706", "#7c3aed", "#dc2626", "#0369a1", "#65a30d", "#be123c"]
+def head(name, i):
+    return f'<div class="hd"><span class="av" style="background:{AV[i % len(AV)]}">{E(name[:1].upper())}</span><span class="nm">{E(name)}</span></div>'
+def row(kind, p, top):
+    n = last_name(p["name"])
+    return (f'<div class="row {kind}" style="top:{top}px;background:{tc(p)}"><div class="k" data-layout-allow-overlap>you {kind}</div>'
+            f'<div class="n g" style="font-size:{fit(n, 100, 400)}px" data-layout-allow-overlap data-layout-allow-occlusion>{E(n)}</div>'
+            f'<div class="p g" data-layout-allow-overlap data-layout-allow-occlusion>{p["ppg"]:.1f}</div><div class="u">pts a game</div></div>')
 
-body = ['<div class="felt"></div><div class="weave"></div><div id="redwash"></div><div id="play">',
-        f'<div id="ttl" class="m" data-layout-allow-occlusion>{E(ep["title"])}</div><div id="ruin" class="m">{E(ep["ruin"])}</div>']
+def card(p, left, who):
+    n = last_name(p["name"])
+    return (f'<div class="oc" id="{who}" style="left:{left}px;background:{tc(p)}"><div class="p g">{p["ppg"]:.1f}</div><div class="u">pts a game</div>'
+            f'<div class="n g" style="font-size:{fit(n, 150, 400)}px">{E(n)}</div></div>')
+
+body = ['<div class="bg"></div><div id="redwash"></div>',
+        f'<div id="open"><div id="oh" class="m">{E(ep["title"])}</div>{card(S, 50, "oa")}{card(goal, 590, "ob")}<div id="arrow" class="g" data-layout-allow-occlusion data-layout-allow-overlap>→</div></div>',
+        '<div id="play" style="visibility:hidden"><div class="phone"></div>']
 for i, p in enumerate(chain):
-    body.append(card(i, p))
-    body.append(f'<div class="chip" id="k{i}" style="left:{96 + i * 104}px;background:{TEAM.get(p["team"], "#444")};transform:rotate({[-5, 3, -2, 4, -4, 2, -3, 3, -2][i]}deg)">{p["ppg"]:.1f}</div>')
+    body.append(f'<div class="now" id="now{i}"><div class="k m">my guy now</div><div class="v g" data-layout-allow-occlusion>{p["ppg"]:.1f} {E(last_name(p["name"]))}</div></div>')
 
-# Frame 0: the first card, its number, and the first offer already on the table.
-show("#c0", 0); show("#k0", 0)
-js.append('tl.set("#c0", { rotation:-4 }, 0);')
-t = 0.0
-rots = [3, -3, 2, -2, 5, -3, 2, -2]
+# The opening: both ends of the chain, then the phone.
+fx("#oa", "x:-60, rotation:-9", "x:0, rotation:-4", 0.0, 0.35, "back.out(2)")
+fx("#ob", "x:520, rotation:16", "x:0, rotation:4", 0.25, 0.3, "back.out(1.8)")
+cues.extend([[0.0, "card", 0.9], [0.45, "impact", 0.8]])
+OPEN = 1.5
+gone("#open", OPEN)
+show("#play", OPEN)
+show("#now0", OPEN)
+
+t = OPEN
 for i, s in enumerate(steps, 1):
-    body.append(f'<div class="msg" id="o{i}"><div class="who">{E(s["from"])}</div><div class="b">{E(s["offer"])}</div></div>')
-    body.append(f'<div class="me" id="y{i}"><span>{E(s["say"])}</span></div>')
     sag = bool(s.get("sag"))
-    show(f"#o{i}", t)
-    if i > 1:
-        fx(f"#o{i}", "y:60, scale:0.86", "y:0, scale:1", t, 0.22, "back.out(2)")
-        cues.append([t, "popup", 0.9])
-    reply = t + (0.9 if i == 1 else 0.55) + max(0, s["hold"] - 0.9) * 0.6
-    show(f"#y{i}", reply)
-    fx(f"#y{i}", "scale:0.6, y:30", "scale:1, y:0", reply, 0.2, "back.out(2.4)")
-    cues.append([reply, "pop", 0.9])
-    swap = reply + 0.4
-    # The old card is flicked off the table; the new one drops onto it.
-    fx(f"#c{i - 1}", "x:0, rotation:-2", "x:-780, rotation:-24", swap, 0.24, "power2.in")
-    hide(f"#c{i - 1}", swap + 0.25)
-    show(f"#c{i}", swap + 0.08)
-    fx(f"#c{i}", f"x:520, y:-380, rotation:{rots[i - 1] * 7}", f"x:0, y:0, rotation:{rots[i - 1]}", swap + 0.08, 0.3)
-    cues.append([swap, "swish", 1.0])
-    cues.append([swap + 0.34, "card", 1.0])
-    land = swap + 0.36
-    show(f"#k{i}", land)
-    fx(f"#k{i}", "y:-60, scale:1.4", "y:0, scale:1", land, 0.2)
-    hide(f"#o{i}", swap + 0.5); hide(f"#y{i}", swap + 0.5)
+    pace = 0.7 if i in (2, 3) else 1.0
+    msgs = s.get("msgs") or [{"text": s["offer"]}]
+    parts = [f'<div class="chat" id="ch{i}">', head(s["from"], i - 1)]
+    y, at = 596, t
+    show(f"#ch{i}", t)
+    times = []
+    for j, m in enumerate(msgs):
+        mine_ = bool(m.get("me"))
+        parts.append(f'<div class="bub {"me" if mine_ else "them"}" id="b{i}_{j}" style="top:{y}px" data-layout-allow-overlap>{E(m["text"])}</div>')
+        y += 104 if len(m["text"]) <= 30 else 166
+        times.append(at)
+        if j == 0:
+            show(f"#b{i}_{j}", at)   # the chat is never empty on the cut
+            cues.append([at, "popup", 0.9])
+        else:
+            pop(f"#b{i}_{j}", at, "pop" if mine_ else "popup")
+        at += (0.5 if j + 1 < len(msgs) else 0.32) * pace
+    y += 14
+    parts.append(f'<div class="deal" id="dl{i}" style="top:{y}px">{row("get", s["get"], 0)}{row("give", chain[i - 1], 200)}</div>')
+    pop(f"#dl{i}", at, "card", 1.0)
+    at += 0.85 * pace
+    parts.append(f'<div class="bub me" id="rp{i}" style="top:{y + 412}px" data-layout-allow-overlap>{E(s["say"])}</div>')
+    pop(f"#rp{i}", at, "pop")
+    at += 0.3 * pace
+    parts.append(f'<div class="yes m" id="ok{i}" style="top:{y + 130}px" data-layout-allow-overlap data-layout-allow-occlusion>ACCEPTED</div>')
+    show(f"#ok{i}", at)
+    fx(f"#ok{i}", "scale:2.4, rotation:-24", "scale:1, rotation:-9", at, 0.15, "power4.in")
+    cues.append([at + 0.13, "stamp", 0.9])
+    land = at + 0.15
+    hide(f"#now{i - 1}", land)
+    show(f"#now{i}", land)
+    fx(f"#now{i}", "scale:1.25, y:-20", "scale:1, y:0", land, 0.22, "power3.in")
+    parts.append("</div>")
+    body.append("".join(parts))
     if sag:
-        # The trap: the table goes red, the number is smaller than what he gave up, and everything stops.
-        js.append(f'tl.to("#redwash", {{ opacity:1, duration:0.18 }}, {land:.3f});')
-        fx("#play", "x:-26", "x:0", land, 0.5, "elastic.out(1,0.2)")
-        fx(f"#c{i}", f"rotation:{rots[i - 1]}, y:0", "rotation:11, y:38", land + 0.5, 0.9, "bounce.out")
-        cues.append([land, "impact", 0.9]); cues.append([land + 0.5, "low", 1.0])
-        body.append(f'<div class="msg" id="sag"><div class="b">{E(s["sag"])}</div></div>')
-        body.append(f'<div id="drop" data-layout-allow-overlap data-layout-allow-occlusion>{chain[i - 1]["ppg"]:.1f} → {s["get"]["ppg"]:.1f}</div>')
-        show("#drop", land + 0.25); fx("#drop", "scale:2.2, rotation:-16", "scale:1, rotation:-8", land + 0.25, 0.22, "power4.in"); hide("#drop", land + 2.0)
-        show("#sag", land + 0.7)
-        quiet.append([land, land + 2.1])
-        t = land + 2.2
-        hide("#sag", t)
-        js.append(f'tl.to("#redwash", {{ opacity:0, duration:0.25 }}, {t:.3f});')
+        # The trap: the screen goes red, the number is smaller than what he gave up, and everything stops.
+        red = land + 0.35
+        js.append(f'tl.to("#redwash", {{ opacity:1, duration:0.16 }}, {red:.3f});')
+        body.append(f'<div id="drop" class="g" data-layout-allow-overlap data-layout-allow-occlusion>{chain[i - 1]["ppg"]:.1f} → {s["get"]["ppg"]:.1f}</div>')
+        show("#drop", red)
+        fx("#drop", "scale:2.2, rotation:-16", "scale:1, rotation:-6", red, 0.2, "power4.in")
+        shake("#play", red + 0.2, -46)
+        cues.extend([[red, "impact", 0.9], [red + 0.5, "low", 1.0]])
+        body.append(f'<div class="bub me" id="sag" style="top:1420px;z-index:7" data-layout-allow-overlap data-layout-allow-occlusion>{E(s["sag"])}</div>')
+        pop("#sag", red + 0.8, None)
+        quiet.append([red, red + 2.0])
+        t = red + 2.1
+        hide("#drop", t); hide("#sag", t)
+        js.append(f'tl.to("#redwash", {{ opacity:0, duration:0.2 }}, {t:.3f});')
     else:
-        cues.append([land, "ding", 0.55 + 0.06 * i])
-        t = swap + 0.5 + s["hold"] * 0.5
+        t = land + 0.45 * pace
+        if s.get("note"):
+            # The league chat has something to say about it.
+            body.append(f'<div id="note" data-layout-allow-occlusion data-layout-allow-overlap><div class="k">LEAGUE CHAT · now</div><div class="t m" data-layout-allow-occlusion>{E(s["note"])}</div></div>'
+                        f'<div id="calm" data-layout-allow-overlap>{E(s["calm"])}</div>')
+            show("#note", t)
+            fx("#note", "y:-520", "y:0", t, 0.22, "back.out(1.4)")
+            cues.append([t, "buzz", 0.7])
+            pop("#calm", t + 0.65, "pop")
+            t += 1.5
+            hide("#note", t); hide("#calm", t)
+    hide(f"#ch{i}", t)
 
-# One more: he asks for the best back in football. Typing... and no.
-body.append(f'<div class="me" id="ask" style="top:1110px"><span>{E(last["me"])}</span></div>')
-body.append('<div class="msg" id="dots" style="top:1236px"><div class="b">. . .</div></div>')
-body.append(f'<div class="msg" id="no" style="top:1236px"><div class="who">{E(last["from"])}</div><div class="b">{E(last["reply"])}</div></div>')
-show("#ask", t); fx("#ask", "scale:0.6", "scale:1", t, 0.2, "back.out(2)"); cues.append([t, "pop", 0.9])
-show("#dots", t + 0.5)
-for j in range(3):
-    fx("#dots", "y:0", "y:-12", t + 0.5 + j * 0.42, 0.18, "sine.out")
-    fx("#dots", "y:-12", "y:0", t + 0.68 + j * 0.42, 0.18, "sine.in")
-    cues.append([t + 0.5 + j * 0.42, "tick", 0.7])
-quiet.append([t + 0.4, t + 2.0])
-hide("#dots", t + 1.85)
-show("#no", t + 1.85); fx("#no", "scale:1.8", "scale:1", t + 1.85, 0.18, "power3.in"); fx("#play", "x:-24", "x:0", t + 2.0, 0.45, "elastic.out(1,0.2)"); cues.append([t + 1.85, "buzz", 0.9])
-t += 3.1
+# One more: he asks for the best back in football. Half a second of dots, then no.
+n = len(steps) + 1
+body.append(f'<div class="chat" id="ch{n}">{head(last["from"], 1)}<div class="bub me" id="ask" style="top:620px">{E(last["me"])}</div>'
+            f'<div class="bub them" id="dots" style="top:760px">. . .</div><div id="lol" class="m" data-layout-allow-overlap>{E(last["reply"])}</div>'
+            f'<div class="bub me" id="aft" style="top:1290px">{E(last["after"])}</div></div>')
+show(f"#ch{n}", t)
+show("#ask", t)
+cues.append([t, "pop", 0.9])
+pop("#dots", t + 0.25, "tick", 0.9)
+no = t + 0.8
+hide("#dots", no)
+show("#lol", no)
+fx("#lol", "scale:2.6, rotation:-18", "scale:1, rotation:-4", no, 0.16, "power4.in")
+shake("#play", no + 0.16, -52)
+cues.extend([[no + 0.14, "impact", 0.9], [no + 0.18, "buzz", 0.9]])
+pop("#aft", no + 0.8, "pop")
+t = no + 1.7
 body.append("</div>")
 
-end = [f'<div id="end"><div id="eh" class="m">{E(ep["end_head"])}</div>']
-H = min(104, int(820 / len(chain)))
+# The end: where it started and finished, the question, and the whole chain small.
+end = [f'<div id="end"><div id="big" class="g">{S["ppg"]:.1f} → {goal["ppg"]:.1f}</div><div id="closer" class="m">{E(ep["closer"])}</div>']
+H = min(92, int(700 / len(chain)))
 for i, p in enumerate(chain):
-    c = TEAM.get(p["team"], "#444")
     bad = i > 0 and p["ppg"] < chain[i - 1]["ppg"]
-    end.append(f'<div class="line{" bad" if bad else ""}" id="e{i}" style="top:{420 + i * H}px;transform:rotate({[-.6, .5, -.4, .7, -.5, .4, -.6, .5, -.3][i]}deg)"><div class="d" style="background:{c}">{p["pos"]}</div><div class="n">{E(p["name"])}</div><div class="p">{p["ppg"]:.1f}</div></div>')
-end.append(f'<div id="big">{S["ppg"]:.1f} → {chain[-1]["ppg"]:.1f}</div><div id="thr">{E(ep["through"])} · {len(steps)} trades</div><div id="closer" class="m">{E(ep["closer"])}</div></div>')
+    end.append(f'<div class="line{" bad" if bad else ""}" style="top:{700 + i * H}px;background:{tc(p)}"><div class="n g">{E(p["name"])}</div><div class="p g">{p["ppg"]:.1f}</div></div>')
+end.append(f'<div id="thr">{E(ep["through"])}</div></div>')
 body.append("".join(end))
-gone("#play", t); show("#end", t)
-for i in range(len(chain)):
-    at = t
-    show(f"#e{i}", at)
-    if i:   # the whole list is there on the cut, so the screen is never empty
-        fx(f"#e{i}", f"x:{50 + i * 30}", "x:0", at, 0.2)
-    if i == 0: cues.append([at, "card", 0.9])
-show("#big", t); fx("#big", "scale:1.25", "scale:1", t, 0.2, "power4.in"); cues.append([t + 0.15, "impact", 0.9])
-show("#thr", t)
-show("#closer", t)
+gone("#play", t)
+show("#end", t)
+fx("#big", "scale:1.3", "scale:1", t, 0.2, "power4.in")
+fx("#closer", "scale:1.5, rotation:-10", "scale:1, rotation:-2", t + 0.25, 0.2, "power4.in")
+cues.extend([[t + 0.15, "impact", 0.9], [t + 0.4, "popup", 1.0]])
 TOTAL = t + 2.2
 
 write(out, "trade_chain", css, "\n".join(body), "\n".join(js), TOTAL, {"events": cues, "quiet": quiet})

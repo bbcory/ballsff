@@ -1,7 +1,7 @@
 {
  "episode": 1,
  "through": "points a game, weeks 1-16, PPR",
- "title": "worst bench guy into ja'marr chase?",
+ "title": "5.4 guy \u2192 Ja'Marr Chase??",
  "start": {
   "name": "Courtland Sutton",
   "pos": "WR",
@@ -47,7 +47,21 @@
     "team": "BAL",
     "number": 22,
     "ppg": 14.2
-   }
+   },
+   "msgs": [
+    {
+     "me": true,
+     "text": "henry for jones?"
+    },
+    {
+     "text": "no."
+    },
+    {
+     "text": "...ok i'm panicking"
+    }
+   ],
+   "note": "this is collusion",
+   "calm": "it's called negotiating"
   },
   {
    "from": "jay",
@@ -91,11 +105,12 @@
   }
  ],
  "last": {
-  "me": "chase for gibbs?",
+  "me": "chase for your gibbs?",
   "from": "marcus",
   "reply": "lol no",
   "name": "Jahmyr Gibbs",
-  "ppg": 29.1
+  "ppg": 29.1,
+  "after": "worth a shot"
  },
  "end_head": "5.4 guy to Ja'Marr Chase",
  "closer": "veto or legit?",
