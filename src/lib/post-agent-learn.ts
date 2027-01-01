@@ -25,8 +25,8 @@ export function addReading(have: Readings | undefined, postedAt: string, now: nu
   return { ...have, [String(age)]: [Math.round(views), Math.round(watch * 100) / 100] };
 }
 
-export interface Measured { template: string; /** The words it went out with: caption, and the video's own hook. */ text: string; readings: Readings }
-export interface Scored { template: string; text: string; score: number }
+export interface Measured { template: string; /** The words it went out with: caption, and the video's own hook. */ text: string; readings: Readings; /** Eastern HH:MM it went out, left out on Sundays (their times are fixed). */ time?: string }
+export interface Scored { template: string; text: string; score: number; /** Views against the usual at that age, alone. */ reach: number; time?: string }
 
 const WATCH_WEIGHT = 0.65, SCORE_CAP = 1.5, MIN_PEERS = 5;
 
@@ -56,7 +56,8 @@ export function scorePosts(posts: readonly Measured[]): Scored[] {
     if (peers.length < MIN_PEERS) continue;
     const [views, watch] = p.readings[String(age)]!;
     const score = (1 - WATCH_WEIGHT) * Math.log(views / median(peers.map((r) => r[0]))) + WATCH_WEIGHT * Math.log(watch / median(peers.map((r) => r[1])));
-    out.push({ template: p.template, text: p.text, score: Math.max(-SCORE_CAP, Math.min(SCORE_CAP, score)) });
+    const capped = (x: number) => Math.max(-SCORE_CAP, Math.min(SCORE_CAP, x));
+    out.push({ template: p.template, text: p.text, score: capped(score), reach: capped(Math.log(views / median(peers.map((r) => r[0])))), ...(p.time ? { time: p.time } : {}) });
   }
   return out;
 }

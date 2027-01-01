@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/lib/auth";
 import { dropAgentPost, postAgentQuery, runPostAgentNow, savePostAgentSettings } from "@/lib/post-agent.functions";
-import type { PostAgentSettings } from "@/lib/post-agent";
+import { addDays, type PostAgentSettings } from "@/lib/post-agent";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { askConfirm } from "@/components/confirm-host";
 import { LoadingLine } from "@/components/loading";
@@ -20,7 +20,7 @@ const TEMPLATE: Record<string, string> = {
   "fleece-or-fair": "Fleece or Fair", "blind-rank": "Blind Rank", "random-week-bracket": "Random Week Bracket",
   "guess-the-player": "Guess the Player", "perfect-season": "Perfect Season", "birthday-picks": "Birthday Picks", "stat-shock": "Stat Shock",
   "sim-10000": "Simmed 10,000 Times", "perfect-lineup": "Perfect Lineup", "stat-by-stat": "Stat by Stat", "points-replay": "Points Replay",
-  "would-you-rather": "Would You Rather", "power-12": "Power List", "go-nuclear": "About to Go Nuclear", "odd-one-out": "Odd One Out",
+  "would-you-rather": "Would You Rather", "power-12": "Power List", "go-nuclear": "About to Go Nuclear", "odd-one-out": "Odd One Out", "promo-film": "Promo film",
 };
 /** One line on what each format shows, so a post can be judged before its video exists. */
 const WHAT: Record<string, string> = {
@@ -43,6 +43,7 @@ const WHAT: Record<string, string> = {
   "intel-report": "Informative: 3 things to know (a role on the rise, the next man up after an injury, a role slipping).",
   "start-sit": "Informative: 4-5 quick start/sit verdicts, each with the stat behind it.",
   "app-spotlight": "App spotlight: one feature of the app being played for real, recorded from the live app, then where to get it.",
+  "promo-film": "A finished promo film from the list, posted as it is.",
   "waiver-wire": "Informative: the week's best waiver adds (Wednesday: deep adds under 25% rostered).",
 };
 const STATUS: Record<string, { label: string; tone: string }> = {
@@ -91,7 +92,7 @@ function PostAgentAdmin() {
   const dayLabel = (day: string) => (day === d?.today ? "Today" : day > (d?.today ?? "") ? "Tomorrow" : new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }));
 
   return (
-    <AdminShell title="Post Agent" description="Writes 4 X posts and 3 TikToks a day from the app's own data, checks every number, renders them and posts through Buffer. No approvals. You get one summary push a night.">
+    <AdminShell title="Post Agent" description="Writes 4 X posts and 5 TikToks a day from the app's own data, checks every number, renders them and posts through Buffer. No approvals. You get one summary push a night.">
       {q.isLoading ? <LoadingLine className="text-sm text-muted-foreground">Loading…</LoadingLine> : null}
       {q.error ? <p className="text-sm text-destructive">{q.error.message}</p> : null}
       {d && draft ? (
@@ -125,6 +126,26 @@ function PostAgentAdmin() {
               <button type="button" disabled={save.isPending} onClick={() => save.mutate(draft)} className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">Save accounts</button>
               <button type="button" disabled={run.isPending} onClick={() => run.mutate()} className="rounded-md border border-border bg-surface-2 px-3 py-2 text-sm font-semibold disabled:opacity-50">{run.isPending ? "Writing…" : "Run it now"}</button>
             </div>
+          </section>
+
+          <section className="space-y-3 rounded-lg border border-border bg-card p-3 text-sm">
+            <label className="flex items-center justify-between gap-3">
+              <span><b>The game is open to everybody</b><span className="block text-xs text-muted-foreground">Videos and captions say "available now" instead of "coming soon".</span></span>
+              <input type="checkbox" className="h-5 w-5" checked={draft.gameOpen} disabled={save.isPending} onChange={(e) => save.mutate({ ...draft, gameOpen: e.target.checked })} />
+            </label>
+            <div className="flex items-center justify-between gap-3">
+              <span><b>{draft.perDay} TikToks a day</b><span className="block text-xs text-muted-foreground">{trialLine(draft, d.trial)}</span></span>
+              {!draft.trialFrom ? (
+                <button type="button" disabled={save.isPending} className="shrink-0 rounded-md border border-border bg-surface-2 px-3 py-2 font-semibold"
+                  onClick={async () => { if (await askConfirm({ title: "Try 7 a day?", description: "Four weeks, 5 and 7 taking turns by week. It stops by itself if 7 clearly hurts." })) save.mutate({ ...draft, trialFrom: addDays(d.today, 2) }); }}>Try 7</button>
+              ) : (
+                <div className="flex shrink-0 gap-2">
+                  {d.trial.state === "keep7" && draft.perDay === 5 ? <button type="button" disabled={save.isPending} className="rounded-md bg-primary px-3 py-2 font-semibold text-primary-foreground" onClick={() => save.mutate({ ...draft, perDay: 7, trialFrom: "" })}>Use 7</button> : null}
+                  <button type="button" disabled={save.isPending} className="rounded-md border border-border bg-surface-2 px-3 py-2 font-semibold" onClick={() => save.mutate({ ...draft, trialFrom: "" })}>{["running", "off"].includes(d.trial.state) ? "Stop" : "Clear"}</button>
+                </div>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">Promo films in the list: {d.films}.</p>
           </section>
 
           {days.map((day) => (
@@ -164,6 +185,13 @@ function PostAgentAdmin() {
       ) : null}
     </AdminShell>
   );
+}
+
+function trialLine(s: PostAgentSettings, t: { state: string; five?: { views: number }; seven?: { views: number } }) {
+  if (!s.trialFrom) return s.perDay === 5 ? "Whether 7 would do as well hasn't been tried." : "Set after the trial.";
+  const views = t.five && t.seven && t.seven.views ? ` So far a video gets ${Math.round(t.five.views)} views at 5 a day and ${Math.round(t.seven.views)} at 7.` : "";
+  const said = t.state === "stop" ? "Stopped: 7 clearly hurt, it's 5 again." : t.state === "keep7" ? "Done: 7 did as well. Your choice." : t.state === "keep5" ? "Done: 7 didn't earn it." : `Trial running from ${s.trialFrom}.`;
+  return said + views;
 }
 
 function Check({ ok, text }: { ok: boolean; text: string }) {

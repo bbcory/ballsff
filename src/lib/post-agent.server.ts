@@ -27,6 +27,8 @@ import {
   type PostAgentSettings, type PostPlatform, type PostTemplate, allowedNumbers, numbersIn,
 } from "./post-agent";
 import { spareSpot } from "./post-agent-spare";
+import { fillCaption, FILMS, freshFilms, type FilmUse } from "./post-agent-films";
+import { hourValues, trialVerdict, videosOn, type Trial, type TrialPost } from "./post-agent-schedule";
 import { gapTo, isFun, LOOK_BACK_DAYS, tryOrder, type Use } from "./post-agent-rotation";
 import { addReading, chooseWording, MAIN_DAYS, mainIds, scorePosts, tasteFrom, unknownIds, type Readings, type Scored, type Taste } from "./post-agent-learn";
 import type { VideoExtra } from "./post-agent-videos/shared";
@@ -88,25 +90,40 @@ const failedOf = (r: { checks?: Record<string, unknown> | null }) => (Array.isAr
 const MAX_STAND_INS = 2;
 /** A slot stops trying other templates after this many that were built and then couldn't be written. */
 const MAX_MISSES = 3;
-/** How far back results count. */
-const TASTE_DAYS = 28;
+/** How far back results count (the 5-or-7 trial needs its four weeks and the days its last videos take to be read). */
+const TASTE_DAYS = 35;
 
-interface Learned { scored: Scored[]; taste: Taste }
+interface Learned { scored: Scored[]; taste: Taste; hours: Record<string, number>; trial: Trial }
+
+const easternTime = (iso: string) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 
 /** Scores from the readings kept on sent rows. Any trouble = nothing learned, and everything runs as before. */
-async function learned(now: number): Promise<Learned> {
+async function learned(now: number, settings?: PostAgentSettings): Promise<Learned> {
   try {
     const conn = await db();
-    const { data } = await conn.from("post_queue").select("template, caption, checks, data").eq("platform", "tiktok").eq("status", "posted")
+    const s = settings ?? await readSettings();
+    const { data } = await conn.from("post_queue").select("day, post_at, template, caption, checks, data").eq("platform", "tiktok").eq("status", "posted")
       .gte("posted_at", new Date(now - TASTE_DAYS * 86_400_000).toISOString()).limit(500);
-    const scored = scorePosts(((data ?? []) as Array<Pick<QueueRow, "template" | "caption" | "checks" | "data">>)
-      .map((r) => ({ template: r.template, text: `${r.caption} ${String(r.data?.["hook"] ?? "")}`, readings: (r.checks?.["result"] ?? {}) as Readings })));
+    const posted = (data ?? []) as Array<Pick<QueueRow, "day" | "post_at" | "template" | "caption" | "checks" | "data">>;
+    const readings = (r: Pick<QueueRow, "checks">) => (r.checks?.["result"] ?? {}) as Readings;
+    const sunday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay() === 0;
+    const scored = scorePosts(posted.map((r) => ({ template: r.template, text: `${r.caption} ${String(r.data?.["hook"] ?? "")}`, readings: readings(r), ...(sunday(r.day) ? {} : { time: easternTime(r.post_at) }) })));
+    const trial = trialVerdict(posted.map((r): TrialPost => ({ day: r.day, readings: readings(r) })), s.trialFrom, easternDay(now));
     const recent = await conn.from("post_queue").select("checks").eq("platform", "tiktok").gte("day", addDays(easternDay(now), -3)).limit(100);
     const broken = new Set(((recent.data ?? []) as Array<Pick<QueueRow, "checks">>).flatMap(failedOf));
-    return { scored, taste: tasteFrom(scored, broken) };
+    return { scored, taste: tasteFrom(scored, broken), hours: hourValues(scored.filter((p) => isFun(p.template))), trial };
   } catch {
-    return { scored: [], taste: tasteFrom([]) };
+    return { scored: [], taste: tasteFrom([]), hours: {}, trial: { state: "off" } };
   }
+}
+
+/** Which film went out on which day, and how many film slots are planned but not yet filled. */
+async function filmUses(): Promise<{ used: FilmUse[]; waiting: number }> {
+  const conn = await db();
+  const { data } = await conn.from("post_queue").select("day, status, facts").eq("platform", "tiktok").eq("template", "promo-film")
+    .in("status", ["planned", "ready", "rendering", "rendered", "queued", "posted"]).limit(1000);
+  const rows = (data ?? []) as Array<Pick<QueueRow, "day" | "status" | "facts">>;
+  return { used: rows.flatMap((r) => (r.status !== "planned" && r.facts?.["film"] ? [{ film: String(r.facts["film"]), day: r.day }] : [])), waiting: rows.filter((r) => r.status === "planned").length };
 }
 
 /**
@@ -133,7 +150,7 @@ export async function readResults(now = Date.now(), settings?: PostAgentSettings
     const n = of.get(r.buffer_post_id ?? "");
     const result = n ? addReading(r.checks?.["result"] as Readings | undefined, r.posted_at, now, n.views, n.watch) : null;
     return result ? [{ id: r.id, checks: { ...r.checks, result } }] : [];
-  }).slice(0, 40);
+  }).slice(0, 100);
   for (let i = 0; i < writes.length; i += 8) {
     await Promise.all(writes.slice(i, i + 8).map((w) => conn.from("post_queue").update({ checks: w.checks as never }).eq("id", w.id).eq("status", "posted")));
   }
@@ -150,9 +167,14 @@ export async function ensurePlan(now = Date.now()) {
   const kickoffs = ((games ?? []) as Array<{ kickoff: string | null }>).map((g) => g.kickoff).filter((k): k is string => Boolean(k));
   // Today first, then tomorrow around it: each day sees what went out before it and what is already laid out.
   const uses = await videoUses(today);
-  const { taste } = await learned(now);
+  const settings = await readSettings();
+  const { taste, hours, trial } = await learned(now, settings);
+  const films = await filmUses();
+  let waiting = films.waiting;
   const rows = [today, addDays(today, 1)].flatMap((day) => {
-    const plan = planDay(day, kickoffs, uses, taste);
+    const film = freshFilms(FILMS, films.used, day).length > waiting;
+    const plan = planDay(day, kickoffs, uses, taste, { videos: videosOn(day, settings, trial.state), hours, film });
+    if (plan.some((p) => p.template === "promo-film" && !uses.some((u) => u.day === day && u.slot === p.slot))) waiting++;
     for (const p of plan) if (p.platform === "tiktok" && !uses.some((u) => u.day === day && u.slot === p.slot)) uses.push({ day, slot: p.slot, template: p.template, made: false });
     return plan.map((p) => ({ day, slot: p.slot, platform: p.platform, format: p.format, template: p.template, kind: p.kind, post_at: easternToUtc(day, p.time) }));
   }
@@ -681,6 +703,20 @@ const chooser = (scored: readonly Scored[], template: string, seed: number): Cho
   return (options) => chooseWording(options, mine, rand);
 };
 
+/** The next finished film, with one of its captions. */
+function buildFilm(row: QueueRow, used: readonly FilmUse[], s: PostAgentSettings, choose: Choose): Built | BuildFail {
+  const film = freshFilms(FILMS, used, row.day)[0];
+  if (!film) return { fail: "No fresh film." };
+  const filled = film.captions.map((c) => fillCaption(c, s.gameOpen));
+  const caption = choose(filled) ?? filled[Math.floor(seeded(daySeed(row.day, row.slot))() * filled.length)]!;
+  return {
+    template: "promo-film", ask: "",
+    data: { file: film.file, ...(film.fileOpen ? { fileOpen: film.fileOpen } : {}), caption },
+    // `say` keeps the placeholders, so a caption written before the game opened is still right when it goes out.
+    facts: { film: film.id, ids: [], say: film.captions[filled.indexOf(caption)] },
+  };
+}
+
 /** An informative slot that can't be made tries these, the one that has waited longest first (Game Day only on its own slot: it needs the timing). */
 const INFO_BACKUPS: PostTemplate[] = ["intel-report", "start-sit", "waiver-wire"];
 
@@ -785,6 +821,8 @@ export async function writeDue(now = Date.now(), max = 4) {
   const recent = await recentIds(now);
   const uses = await videoUses(easternDay(now));
   const { scored, taste } = await learned(now);
+  const settings = await readSettings();
+  const films = (await filmUses()).used;
   // Who has led a video in the last few days, and the players most viewers wouldn't know.
   const { data: led } = await conn.from("post_queue").select("id, day, template, facts").eq("platform", "tiktok")
     .in("status", ["ready", "rendering", "rendered", "queued", "posted"]).gte("day", addDays(easternDay(now), -MAIN_DAYS)).limit(100);
@@ -832,7 +870,8 @@ export async function writeDue(now = Date.now(), max = 4) {
         const { snap: v, through } = viewFor(template, snap, timing);
         const ids = new Set(v.pool.players.map((p) => p.id));
         const fc = v === snap ? forecasts : forecasts.filter((f) => ids.has(f.id));
-        return template === "take" ? buildTake(row, v, fc, recent, sense, timing)
+        return template === "promo-film" ? buildFilm(row, films, settings, chooser(scored, template, daySeed(row.day, row.slot * 131)))
+          : template === "take" ? buildTake(row, v, fc, recent, sense, timing)
           : template === "list" ? await buildList(row, v, fc, recent, timing, sense)
           : template === "trade" ? buildTrade(row, v, fc, recent, timing, picks, packageValue)
           : template === "fleece-or-fair" ? buildFleece(row, v, fc, recent, timing, picks, await episode(template))
@@ -847,6 +886,8 @@ export async function writeDue(now = Date.now(), max = 4) {
       // are due. An informative slot stays informative (another of the four, or nothing).
       const others = uses.filter((u) => !(u.day === row.day && u.slot === row.slot));
       const order: PostTemplate[] = (row.platform !== "tiktok" ? [row.template]
+        // A film slot with no film to give gets a normal video.
+        : row.template === "promo-film" ? ["promo-film" as const, ...tryOrder(row.template, row.day, row.slot, others.filter((u) => u.made), others.filter((u) => !u.made), taste)]
         : isFun(row.template) ? tryOrder(row.template, row.day, row.slot, others.filter((u) => u.made), others.filter((u) => !u.made), taste)
         : (INFO_TEMPLATES as readonly string[]).includes(row.template) ? [row.template, ...INFO_BACKUPS.filter((t) => t !== row.template).sort((a, b) => Math.min(99, gapTo(b, row.day, others)) - Math.min(99, gapTo(a, row.day, others)))]
         : [row.template]).filter((t) => !failed.includes(t));
@@ -872,7 +913,8 @@ export async function writeDue(now = Date.now(), max = 4) {
         // Each wording that can't be written has already used its AI tries: after MAX_MISSES the slot is given up, not the whole list walked.
         let misses = 0;
         const take = async (t: PostTemplate, b: Built) => {
-          const w = await write(b);
+          // A film's caption is written by hand in the list: nothing to write or fact-check.
+          const w = b.template === "promo-film" ? { ok: true as const, out: { caption: String(b.data["caption"]) }, attempts: 0, writer: "no-ai" as const, note: "" } : await write(b);
           if (!w.ok) { misses++; why ||= w.error; return false; }
           built = t === row.template ? b : { ...b, swap: `Swapped from ${row.template}: ${why}` };
           words = w;
@@ -909,6 +951,7 @@ export async function writeDue(now = Date.now(), max = 4) {
     if (row.platform === "tiktok") leads.push({ id: row.id, day: row.day, ids: mainIds(built.template, built.facts["ids"]) });
     const use = uses.find((u) => row.platform === "tiktok" && u.day === row.day && u.slot === row.slot);
     if (use) Object.assign(use, { template: built.template, made: true });
+    if (built.template === "promo-film") films.push({ film: String(built.facts["film"]), day: row.day });
     await conn.from("post_queue").update({
       status: "ready", template: built.template, data: merge(built.template, built.data, w.out), facts: built.facts,
       caption: String(w.out["caption"] ?? ""), checks: { writer: w.writer, attempts: w.attempts, passed: true, at: nowIso(), ...(row.checks?.["rewrites"] ? { rewrites: row.checks["rewrites"] } : {}), ...(w.writer === "no-ai" && w.note ? { why: w.note } : {}), ...(built.swap ? { swap: built.swap } : {}), ...(failed.length ? { failed } : {}) }, error: null, updated_at: nowIso(),
@@ -937,6 +980,7 @@ export async function waitingRenders(now = Date.now()) {
 /** Ready posts for the render job, each with a one-time upload link. Stuck claims (30 min) go back to ready, at most 3 tries. `skip`: posts this run already failed at. */
 export async function claimRenders(limit = 4, skip: readonly string[] = [], now = Date.now()) {
   const conn = await db();
+  const { gameOpen } = await readSettings();
   const { data: stuck } = await conn.from("post_queue").select("id, attempts").eq("status", "rendering").lt("claimed_at", new Date(now - 30 * 60_000).toISOString());
   for (const r of (stuck ?? []) as Array<{ id: string; attempts: number }>) {
     await conn.from("post_queue").update(r.attempts >= 3 ? { status: "failed", error: "The render job didn't finish it three times.", updated_at: nowIso() } : { status: "ready", updated_at: nowIso() }).eq("id", r.id).eq("status", "rendering");
@@ -955,7 +999,7 @@ export async function claimRenders(limit = 4, skip: readonly string[] = [], now 
       await conn.from("post_queue").update({ status: "ready", error: `Upload link failed: ${error?.message ?? "unknown"}`, updated_at: nowIso() }).eq("id", row.id);
       continue;
     }
-    jobs.push({ id: row.id, platform: row.platform, format: row.format, template: row.template, data: row.data, path, uploadUrl: up.signedUrl, token: up.token });
+    jobs.push({ id: row.id, platform: row.platform, format: row.format, template: row.template, data: row.format === "video" ? { ...row.data, gameOpen, ...(gameOpen && row.data?.["fileOpen"] ? { file: row.data["fileOpen"] } : {}) } : row.data, path, uploadUrl: up.signedUrl, token: up.token });
   }
   return { jobs };
 }
@@ -977,6 +1021,12 @@ export async function finishRender(id: string, ok: boolean, path: string, error?
       return { ok: true, again: true };
     }
     // An app screen changed and can't be recorded any more: after two tries the day's spare feature goes instead.
+    // A film that can't be fetched gives its slot to a normal video.
+    if (r.template === "promo-film" && r.attempts >= 2) {
+      await conn.from("post_queue").update({ status: "planned", attempts: 0, checks: { ...r.checks, failed: [...failed, r.template] }, error: `Another one is being made. The film: ${(error ?? "").slice(0, 240)}`, updated_at: nowIso() }).eq("id", id);
+      await writeDue(Date.now()).catch(() => null);
+      return { ok: true, again: true };
+    }
     const spare = r.template === "app-spotlight" && (check || r.attempts >= 2) ? spareSpot(r.data ?? {}) : null;
     if (spare) {
       await conn.from("post_queue").update({ status: "ready", attempts: 0, data: spare.data, facts: spare.facts, caption: spare.caption, error: `Used the spare: ${(error ?? "").slice(0, 280)}`, updated_at: nowIso() }).eq("id", id);
@@ -1091,9 +1141,12 @@ export async function queueDue(now = Date.now(), settings?: PostAgentSettings) {
     const linkSecs = Math.max(3600, Math.ceil((Date.parse(r.post_at) - now) / 1000) + 2 * 86_400);
     const { data: signed } = await conn.storage.from(MEDIA_BUCKET).createSignedUrl(r.media_path!, linkSecs);
     if (!signed?.signedUrl) { errors.push("Couldn't make a download link for the rendered file."); continue; }
+    const say = r.template === "promo-film" ? String((r.facts as { say?: unknown } | null)?.say ?? "") : "";
+    const text = say ? fillCaption(say, s.gameOpen) : r.caption;
+    if (text !== r.caption) await conn.from("post_queue").update({ caption: text }).eq("id", r.id);
     const res = await bufferCreatePost({
-      channelId: channel.id, text: r.caption, mediaUrl: signed.signedUrl, fileName: r.media_path!.split("/").at(-1)!, kind: r.format, dueAt: due, altText: altFor(r.caption),
-      ...(r.platform === "tiktok" ? { tiktokTitle: r.caption.split("\n")[0] ?? "" } : {}),
+      channelId: channel.id, text, mediaUrl: signed.signedUrl, fileName: r.media_path!.split("/").at(-1)!, kind: r.format, dueAt: due, altText: altFor(text),
+      ...(r.platform === "tiktok" ? { tiktokTitle: text.split("\n")[0] ?? "" } : {}),
     });
     if (!res.ok) {
       await conn.from("post_queue").update({ status: "failed", error: res.error, updated_at: nowIso() }).eq("id", r.id).eq("status", "rendered");
@@ -1216,10 +1269,13 @@ export async function postAgentView(now = Date.now()) {
     for (const x of signed ?? []) if (x.path && x.signedUrl) links.set(x.path, x.signedUrl);
   }
   const settings = await readSettings();
+  const { trial } = await learned(now, settings);
   const { bufferKey, bufferChannels } = await import("./buffer.server");
   const channels = bufferKey() ? await bufferChannels() : { ok: false as const, error: "BUFFER_API_KEY isn't set in Lovable Cloud secrets." };
   return {
     settings,
+    trial,
+    films: FILMS.length,
     today,
     posts: ((data ?? []) as Array<Pick<QueueRow, "id" | "day" | "slot" | "platform" | "format" | "template" | "kind" | "post_at" | "status" | "caption" | "media_path" | "post_url" | "error"> & { facts: unknown }>)
       .map(({ media_path, facts, ...r }) => ({ ...r, cast: postCast(facts), media_url: media_path ? links.get(media_path) ?? null : null })),

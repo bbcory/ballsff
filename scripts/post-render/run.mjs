@@ -39,6 +39,17 @@ function renderStill(post, out) {
 }
 
 async function renderVideo(post, out) {
+  // A finished film: nothing to render, just fetch it.
+  if (post.template === "promo-film") {
+    const { file } = post.data;
+    if (/^https:\/\//.test(file)) {
+      const res = await fetch(file);
+      if (!res.ok) throw new Error(`Film download failed ${res.status}`);
+      writeFileSync(out, Buffer.from(await res.arrayBuffer()));
+    } else copyFileSync(join(ROOT, file), out);
+    if (statSync(out).size < 100_000) throw new Error("The film came out empty.");
+    return;
+  }
   const dir = mkdtempSync(join(tmpdir(), "ep-"));
   const ep = join(dir, "episode.json");
   let data = post.data;

@@ -19,6 +19,9 @@ export const savePostAgentSettings = createServerFn({ method: "POST" })
     xChannel: z.string().max(80),
     tiktokChannel: z.string().max(80),
     platforms: z.array(z.enum(["x", "tiktok"])).max(2),
+    gameOpen: z.boolean(),
+    perDay: z.union([z.literal(5), z.literal(7)]),
+    trialFrom: z.string().max(10),
   }).parse(d))
   .handler(async ({ data }) => {
     await requireSiteAdmin();

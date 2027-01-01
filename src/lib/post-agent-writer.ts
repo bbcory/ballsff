@@ -314,6 +314,8 @@ function appSpotlight(f: Facts, p: Pick) {
 }
 
 const WRITERS: Record<PostTemplate, (f: Facts, p: Pick) => Record<string, unknown>> = {
+  // A film's words are written in post-agent-films.ts.
+  "promo-film": (f) => ({ caption: String(f["say"] ?? "") }),
   take, list, trade, moment,
   "fleece-or-fair": fleece, "blind-rank": blindRank, "random-week-bracket": bracket, "guess-the-player": guess, "perfect-season": perfect,
   "birthday-picks": birthdayPicks, "stat-shock": statShock, "sim-10000": sim10000, "perfect-lineup": perfectLineup, "stat-by-stat": statByStat,
