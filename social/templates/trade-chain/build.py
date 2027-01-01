@@ -74,7 +74,7 @@ def card(i, p):
     ln = last_name(p["name"])
     return (f'<div class="card" id="c{i}"><div class="in" style="background:{TEAM.get(p["team"], "#444")}"><div class="num" data-layout-allow-overlap data-layout-allow-occlusion>{p["ppg"]:.1f}</div><div class="pg m" data-layout-allow-overlap data-layout-allow-occlusion>pts a game</div>'
             f'<div class="band"><div class="f" data-layout-allow-overlap data-layout-allow-occlusion>{E(first(p["name"]))} · {p["pos"]} {p["team"]}</div><div class="l" data-layout-allow-overlap data-layout-allow-occlusion style="font-size:{min(118, int(520 / len(ln) / 0.44))}px">{E(ln)}</div>'
-            f'</div></div></div></div>')
+            f'</div></div></div>')
 
 body = ['<div class="felt"></div><div class="weave"></div><div id="redwash"></div><div id="play">',
         f'<div id="ttl" class="m" data-layout-allow-occlusion>{E(ep["title"])}</div><div id="ruin" class="m">{E(ep["ruin"])}</div>']

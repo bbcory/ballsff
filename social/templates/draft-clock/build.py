@@ -56,7 +56,7 @@ css = """
 .pk .p { position:absolute; left:0; top:190px; width:100%; font-family:"League Gothic", sans-serif; font-size:350px; line-height:1; }
 .pk .p.low { color:#b3121d; }
 .pk .g { position:absolute; left:0; top:540px; width:100%; font-size:50px; font-weight:800; }
-.pk .x { position:absolute; left:20px; right:20px; bottom:30px; background:#fff; border-radius:18px; font-size:60px; line-height:110px; white-space:nowrap; }
+.pk .x { position:absolute; left:20px; right:20px; bottom:30px; background:#fff; border-radius:18px; font-size:50px; line-height:110px; white-space:nowrap; }
 .tot { position:absolute; left:104px; width:760px; visibility:hidden; }
 .tot .v { font-family:"League Gothic", sans-serif; font-size:300px; line-height:1; white-space:nowrap; }
 .tot .k { font-size:64px; white-space:nowrap; }
