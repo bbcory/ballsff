@@ -44,7 +44,7 @@ css = """
 .me span { display:inline-block; background:#1677ff; color:#fff; border-radius:34px 34px 8px 34px; padding:18px 30px; font-size:66px; font-weight:800; box-shadow:0 10px 22px rgba(0,0,0,.28); }
 .chip { position:absolute; top:1510px; width:96px; height:96px; border-radius:12px; border:5px solid #fff; color:#fff; font-family:"League Gothic", sans-serif; font-size:52px; line-height:86px; text-align:center; box-shadow:0 8px 14px rgba(0,0,0,.35); visibility:hidden; }
 #ruin { position:absolute; left:100px; top:416px; font-size:46px; color:#ffe25a; white-space:nowrap; transform:rotate(-2deg); text-shadow:0 5px 0 rgba(0,0,0,.28); }
-#drop { position:absolute; left:250px; top:920px; padding:6px 34px; border:10px solid #b3121d; border-radius:20px; background:#fff; color:#b3121d; font-family:"League Gothic", sans-serif; font-size:130px; line-height:1.1; white-space:nowrap; visibility:hidden; z-index:5; }
+#drop { position:absolute; left:250px; top:1244px; padding:6px 34px; border:10px solid #b3121d; border-radius:20px; background:#fff; color:#b3121d; font-family:"League Gothic", sans-serif; font-size:130px; line-height:1.1; white-space:nowrap; visibility:hidden; z-index:5; }
 #redwash { position:absolute; inset:0; background:radial-gradient(ellipse at 50% 45%, rgba(170,20,30,.2), rgba(120,5,15,.86)); opacity:0; }
 #no .b { font-size:110px; background:#ffe25a; }
 #end { position:absolute; left:0; top:0; visibility:hidden; }

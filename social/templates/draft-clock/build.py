@@ -79,7 +79,7 @@ body = ['<div class="board"></div><div class="rail" style="top:0"></div><div cla
         '<div id="play"><div id="t1" class="m" data-layout-allow-occlusion>' + E(ep["title"]) + '</div><div id="t2" class="m">' + E(ep["sub"]) + '</div>',
         '<div id="timer">' + "".join(f'<div class="dig" id="d{i}">{i}</div>' for i in range(4)) + '</div>']
 body.append('<div id="team"><div class="h m">my team</div>' + "".join(
-    f'<div class="mini" id="mi{i}" style="left:{(i % 2) * 356}px;top:{50 + (i // 2) * 88}px;background:{COL[p["pos"]]}">{E(p["name"])}</div>' for i, p in enumerate(mine)) + '</div>')
+    f'<div class="mini" id="mi{i}" style="left:{(i % 2) * 356}px;top:{64 + (i // 2) * 88}px;background:{COL[p["pos"]]}">{E(p["name"])}</div>' for i, p in enumerate(mine)) + '</div>')
 
 TOPS = [640, 884, 1128]
 # How long each round takes: the first pick is quick, the third runs the clock out, the fourth is a snap.
