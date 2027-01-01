@@ -39,6 +39,7 @@ function painted(boards: readonly string[]): THREE.CanvasTexture {
 /** Two drawings for the whole post, however many boards: the wood in one, their faces in the other. */
 export function signpost(x: number, z: number, /** The way its boards look. */ face: number, boards: readonly string[], night: boolean): THREE.Group {
   const post = new THREE.Group();
+  post.name = "the signpost";
   post.position.set(x, 0, z);
   post.rotation.y = face;
   const tinted = (part: THREE.BufferGeometry, hex: number) => {

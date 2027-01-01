@@ -155,7 +155,6 @@ if (!field) {
 }
 dark.style.opacity = "0";
 over.lift();
-if (!field && !straight) town.look?.();
 // (Coral Street, where he started elsewhere.)
 town.behind?.();
 // The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
