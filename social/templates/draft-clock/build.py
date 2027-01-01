@@ -67,7 +67,7 @@ css = """
 .react { position:absolute; left:80px; top:1300px; width:920px; text-align:center; font-size:112px; line-height:1.2; color:#b3121d; white-space:nowrap; visibility:hidden; }
 .tot { position:absolute; left:84px; white-space:nowrap; visibility:hidden; }
 #l1 { top:420px; font-size:58px; } #v1 { top:490px; font-size:290px; color:#b3121d; }
-#l2 { top:806px; font-size:58px; } #v2 { top:876px; font-size:190px; color:#0c6b35; }
+#l2 { top:806px; font-size:58px; } #v2 { top:876px; font-size:190px; color:#0c6b35; transform-origin:left center; }
 #names { position:absolute; left:88px; top:1076px; width:900px; font-size:48px; font-weight:800; line-height:1.36; visibility:hidden; }
 #roast { position:absolute; left:60px; top:1356px; width:960px; text-align:center; font-size:92px; line-height:1.15; color:#fff; background:#131418; border-radius:30px; padding:20px 0; visibility:hidden; transform:rotate(-3deg); }
 """
@@ -209,10 +209,9 @@ for n, i in enumerate(order):
         cues.append([hit + 0.14, "slap", 0.9])
     at += 1.55 if last_one else 1.05
     gone(f"#pk{n}", at)
-show("#l1", at); show("#v1", at)
+show("#l1", at); show("#v1", at); show("#l2", at); show("#names", at)
 cues.append([at, "impact", 0.9])
-for sel, d in (("#l2", 0.4), ("#v2", 0.4), ("#names", 0.55)):
-    show(sel, at + d)
+show("#v2", at + 0.4); fx("#v2", "scale:1.7", "scale:1", at + 0.4, 0.16, "power4.in")
 cues.append([at + 0.4, "stamp", 1.0])
 end_at = at + 1.5
 show("#roast", end_at)

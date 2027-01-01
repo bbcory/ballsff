@@ -180,7 +180,7 @@ for i, s in enumerate(steps, 1):
             pop("#calm", t + 0.65, "pop")
             t += 1.5
             hide("#note", t); hide("#calm", t)
-    hide(f"#ch{i}", t)
+    gone(f"#ch{i}", t)
 
 # One more: he asks for the best back in football. Half a second of dots, then no.
 n = len(steps) + 1
