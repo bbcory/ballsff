@@ -124,7 +124,7 @@ for (const sport of (process.env["SPORTS"] || "nfl,nba").split(",")) for (let ta
       await p.waitForTimeout(1500); await press(button(/^\s*Leave/i), 1500); await p.waitForTimeout(3000);
       // (Still on the field: the cross beside the score, by where it is.)
       if (await button(/^\s*ready/i).count()) { await p.mouse.click(710, 22); await p.waitForTimeout(2500); console.log(`SUMMARY ${sport} after the cross: ${await buttons()}`); await press(button(/^\s*(Leave|Quit|Yes)/i), 2500); await p.waitForTimeout(3000); }
-      for (let i = 0; i < 20; i++) { if (await press(button(/Sim it[\s\S]*(Finishes|ratings)/i), 1500)) break; if (await press(p.locator("button:visible").filter({ hasText: /^\s*Skip\s*$/ }).last(), 800)) { await p.waitForTimeout(1500); continue; } if (!(await press(button(/^\s*Go on\s*$/i), 800))) await press(button(/^\s*Game\s*$/), 1500); await p.waitForTimeout(1000); }
+      for (let i = 0; i < 20; i++) { if (await press(button(/Sim it[\s\S]*(Finishes|ratings)/i), 1500)) break; if (await press(p.locator("button:visible").filter({ hasText: /^\s*Skip\s*$/ }).last(), 800)) { await p.waitForTimeout(1500); continue; } if (!(await press(button(/^\s*Go on\s*$/i), 800)) && !(await press(button(/^\s*Play\s*$/i), 1500))) await press(button(/^\s*Game\s*$/), 1500); await p.waitForTimeout(1000); }
       await p.waitForTimeout(6000); await shot(`take${take}-5-after-sim`);
       console.log(`SUMMARY ${sport} NEW after Sim it: ${await state()} | final shown ${await final()} | buttons: ${await buttons()}`);
     } else {

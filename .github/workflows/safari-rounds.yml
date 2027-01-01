@@ -184,6 +184,7 @@ jobs:
         if: matrix.kind == 'half'
         timeout-minutes: 55
         env:
+          SPORTS: ${{ matrix.sports }}
           PW: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
         run: |
           bun tool/scripts/crash-rounds/halfgame.ts "$RUNNER_TEMP/built/career" "$GITHUB_WORKSPACE/app/public" "$RUNNER_TEMP/built/other" "$GITHUB_WORKSPACE/app2/public" "$RUNNER_TEMP/shots/half" 2>&1 | tee "$RUNNER_TEMP/tour.log"
@@ -845,11 +846,13 @@ jobs:
           printf '#!/bin/sh\nfor p in "$@"; do last="$p"; done; kill -9 "$last" 2>/dev/null; exit 0\n' > "$RUNNER_TEMP/shim/taskkill"; chmod +x "$RUNNER_TEMP/shim/taskkill"; export PATH="$RUNNER_TEMP/shim:$PATH"
           cd app && bun install --frozen-lockfile >/dev/null
           : > "$RUNNER_TEMP/tour.log"
-          for sport in nfl nba; do
+          only="${{ matrix.only }}"
+          for sport in $([ -z "$only" ] && echo nfl nba); do
             timeout 300 bun scripts/career-review/six-walk.ts 390x844 $sport "$RUNNER_TEMP/shots/six" walk > "$RUNNER_TEMP/six-$sport.log" 2>&1; rc=$?
             echo "SUMMARY six screens $sport: exit $rc; steps $(grep -c 'taps so far' "$RUNNER_TEMP/six-$sport.log"); $(grep -E 'stopped|page error|nothing to tap' "$RUNNER_TEMP/six-$sport.log" | head -4 | cut -c1-120 | tr '\n' ' ')" | tee -a "$RUNNER_TEMP/tour.log"
             tail -5 "$RUNNER_TEMP/six-$sport.log" | cut -c1-200
           done
+          if [ -z "$only" ]; then
           cp "$RUNNER_TEMP/shim/chrome" "$RUNNER_TEMP/shim/google-chrome"
           for e in enfl390 enba390; do
             timeout 900 bun ../tool/scripts/crash-rounds/once/walk.tmp.ts ../tool/scripts/crash-rounds/once/$e.json > "$RUNNER_TEMP/$e.log" 2>&1; rc=$?
@@ -861,6 +864,7 @@ jobs:
           for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:5396/town.html && break; sleep 2; done
           PW="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" timeout 900 bun ../tool/scripts/crash-rounds/once/citycheck.ts "$RUNNER_TEMP/shots/city" > "$RUNNER_TEMP/city.log" 2>&1
           grep -a '^SUMMARY' "$RUNNER_TEMP/city.log" | tee -a "$RUNNER_TEMP/tour.log"; pkill -f hoops-serve
+          fi
           cp ../tool/scripts/crash-rounds/once/zz-walk.html ../tool/scripts/crash-rounds/once/zz-walk.tsx scripts/gameday/
           bun --bun node_modules/vite/bin/vite.js --config scripts/gameday/arcade-play.config.ts --port 5398 --host 127.0.0.1 > "$RUNNER_TEMP/walkoff-serve.log" 2>&1 &
           for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:5398/zz-walk.html && break; sleep 2; done
