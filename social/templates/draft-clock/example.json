@@ -1,0 +1,22 @@
+{
+ "episode": 1,
+ "through": "weeks 1-16, PPR",
+ "title": "you're on the clock",
+ "sub": "3 seconds a pick. no stats.",
+ "rounds": [
+  {"say": "gibbs just went. your pick", "clock": 3.0, "act": "take", "take": 1, "after": "easiest pick of my life",
+   "options": [{"name": "Bijan Robinson", "pos": "RB", "team": "ATL", "pts": 265.1}, {"name": "Saquon Barkley", "pos": "RB", "team": "PHI", "pts": 110.4}, {"name": "Ja'Marr Chase", "pos": "WR", "team": "CIN", "pts": 289.7}]},
+  {"say": "round 2. who you got", "clock": 2.0, "act": "take", "take": 1, "after": "he's due",
+   "options": [{"name": "CeeDee Lamb", "pos": "WR", "team": "DAL", "pts": 308.8}, {"name": "A.J. Brown", "pos": "WR", "team": "NE", "pts": 23.8}, {"name": "Derrick Henry", "pos": "RB", "team": "BAL", "pts": 212.4}]},
+  {"say": "uhhh hold on", "clock": 3.0, "act": "auto", "after": "NO NO NO",
+   "auto": {"name": "Lamar Jackson", "pos": "QB", "team": "BAL", "pts": 79.1},
+   "options": [{"name": "Brock Bowers", "pos": "TE", "team": "LV", "pts": 197.3}, {"name": "Breece Hall", "pos": "RB", "team": "NYJ", "pts": 112.8}, {"name": "Nico Collins", "pos": "WR", "team": "HOU", "pts": 179.8}]},
+  {"say": "ok focus", "clock": 1.0, "act": "take", "take": 0, "after": "fine",
+   "options": [{"name": "Jaylen Warren", "pos": "RB", "team": "PIT", "pts": 190.5}, {"name": "Brian Thomas Jr.", "pos": "WR", "team": "JAX", "pts": 55.6}, {"name": "Quinshon Judkins", "pos": "RB", "team": "CLE", "pts": 132.2}]},
+  {"say": "last pick. need a qb", "clock": 2.0, "act": "take", "take": 0, "after": "please",
+   "options": [{"name": "Dak Prescott", "pos": "QB", "team": "DAL", "pts": 319.0}, {"name": "Joe Burrow", "pos": "QB", "team": "CIN", "pts": 333.9}, {"name": "Jalen Hurts", "pos": "QB", "team": "PHI", "pts": 80.0}]}
+ ],
+ "end_head": "what my team actually scored",
+ "end_miss": "the other picks:",
+ "closer": "who would you have taken?"
+}

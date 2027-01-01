@@ -1,0 +1,11 @@
+{
+  "id": "draft-clock",
+  "title": "Draft against the clock",
+  "what": "Five picks, three names each, a few seconds a pick, one autopick; then what those five really scored this season and what was there to be had.",
+  "formats": ["story"],
+  "size": "1080x1920",
+  "fps": 30,
+  "offseason": false,
+  "fields": {"through": "which weeks and scoring the points are", "rounds": "5 of {say, clock 1-3, act take|auto, take 0-2, auto, after, options 3 of {name, pos, team, pts}}"},
+  "example": "example.json"
+}
