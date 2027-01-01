@@ -52,8 +52,8 @@ body = f"""
   {header(S.get("eyebrow", ""), f'{E(S["title_top"])}<br><b>{E(S["title_gold"])}</b>')}
   <div id="vl">{E(S.get("value_label", ""))}</div>
   <div id="rows">{"".join(row(r) for r in rows)}</div>
-  {call("rise", rise, S.get("riser_title", "BIGGEST RISER"), GREEN, T_RISE, T_FALL)}
-  {call("fall", fall, S.get("faller_title", "BIGGEST FALL"), RED, T_FALL, T_CTA)}
+  {call("rise", rise, S.get("riser_title", "BIGGEST RISER"), GREEN, T_RISE, T_FALL + 0.15)}
+  {call("fall", fall, S.get("faller_title", "BIGGEST FALL"), RED, T_FALL, T_CTA + 0.1)}
   <div id="cta" class="clip" data-start="{T_CTA:.3f}" data-duration="{TOTAL - T_CTA:.3f}" data-layout-allow-occlusion><div id="c1">{E(S["cta"])}</div></div>
 """
 css = f"""
@@ -85,9 +85,14 @@ T.forEach((t, i) => tl.fromTo("#r" + i, {{ opacity: 0, x: 120 }}, {{ opacity: 1,
 tl.fromTo("#r0", {{ scale: 1.12 }}, {{ scale: 1, duration: 0.35, ease: "power4.in", immediateRender: false }}, {T_ONE:.3f});
 tl.fromTo("#flash", {{ opacity: 0 }}, {{ opacity: 0.3, duration: 0.05 }}, {T_ONE + 0.3:.3f});
 tl.to("#flash", {{ opacity: 0, duration: 0.4 }}, {T_ONE + 0.35:.3f});
-tl.to("#rows", {{ autoAlpha: 0, duration: 0.15 }}, {T_RISE - 0.15:.3f});
-tl.fromTo("#rise", {{ opacity: 0, scale: 1.15 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "power4.in" }}, {T_RISE:.3f});
-tl.fromTo("#fall", {{ opacity: 0, scale: 1.15 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "power4.in" }}, {T_FALL:.3f});
+// The next thing is on screen before the last one leaves: the rows go only once a card is there to replace them, and a card is
+// solid at once (its scale does the landing). Fading both on a slow start left the screen empty for two frames.
+tl.to("#rows", {{ autoAlpha: 0, duration: 0.15 }}, {(T_RISE if rise else T_FALL if fall else T_CTA) + 0.1:.3f});
+["#rise", "#fall"].forEach((c, i) => {{
+  const t = [{T_RISE:.3f}, {T_FALL:.3f}][i];
+  tl.fromTo(c, {{ opacity: 0 }}, {{ opacity: 1, duration: 0.07 }}, t);
+  tl.fromTo(c, {{ scale: 1.15 }}, {{ scale: 1, duration: 0.3, ease: "power4.in" }}, t);
+}});
 tl.to("#rows", {{ autoAlpha: 1, duration: 0.2 }}, {T_CTA - 0.1:.3f});
 tl.fromTo("#cta", {{ opacity: 0, y: 20 }}, {{ opacity: 1, y: 0, duration: 0.3 }}, {T_CTA:.3f});
 """
