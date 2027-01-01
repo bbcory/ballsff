@@ -28,3 +28,15 @@ describe("a kick run back by hand, the rule", { timeout: 120_000 }, () => {
     }
   });
 });
+
+describe("running out of bounds", () => {
+  it("ends it where he went out, with no hand on him", () => {
+    let out = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const run = new ReturnRun({ kind: "ko", seed, toGoal: 97, spd: 91, agi: 88 });
+      while (!run.over) run.step({ x: -1, y: 0 });
+      if (run.man.x < 0.5 && !run.over.by) out++, expect(run.over.td).toBe(false);
+    }
+    expect(out).toBeGreaterThan(150);
+  });
+});

@@ -30,6 +30,25 @@ describe("kicks run back by hand, in a game", { timeout: 300_000 }, () => {
     expect(seen.punt).toBeGreaterThan(0);
     expect(seen.fc).toBeGreaterThan(0);
   });
+  it("all the way is six for him, off a kickoff and off a punt", () => {
+    const done = { ko: false, punt: false };
+    for (let seed = 1; seed <= 8 && !(done.ko && done.punt); seed++) {
+      const save = newSave(pack, 6, 0, seed), game = startCall(save, "jump", true, true, true, true)!;
+      for (let i = 0; i < 300 && game.game.waiting; i++) {
+        const w = game.game.waiting;
+        if (w.kind !== "ret" || !w.back || done[w.back.kind]) {
+          answerCall(save, game, null);
+          continue;
+        }
+        const had = game.game.score[game.side];
+        answerCall(save, game, "ret:td");
+        expect(game.game.score[game.side]).toBeGreaterThanOrEqual(had + 6);
+        expect(game.game.plays.some((p) => p.td && p.o === game.side && /returned/.test(p.txt))).toBe(true);
+        done[w.back.kind] = true;
+      }
+    }
+    expect(done).toEqual({ ko: true, punt: true });
+  });
   it("never on the kickoff that opens the game", () => {
     for (let seed = 1; seed <= 12; seed++) {
       const w = startCall(newSave(pack, 6, 0, seed), "jump", true, true, true, true)!.game.waiting!;
