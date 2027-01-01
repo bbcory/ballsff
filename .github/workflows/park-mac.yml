@@ -18,8 +18,8 @@ jobs:
     env:
       LIVE: 0ee98b5627ee2a7708e8f88cf5ae8eeceeef50fb
       NEW: d3b1f9ce5c98dfb7e71a4a9b0081ad0df462f25b
-      PROBE: ""
-      TIMES: "8"
+      PROBE: "1"
+      TIMES: "3"
       VITE_CAREER_OPEN: "1"
       VITE_SUPABASE_URL: http://127.0.0.1:9
       SUPABASE_URL: http://127.0.0.1:9
