@@ -50,8 +50,8 @@ css = """
 .say .b { display:inline-block; padding:18px 44px; font-size:68px; font-weight:800; line-height:1.15; border-radius:50px 50px 50px 12px; background:#fff; color:#131418; box-shadow:0 20px 44px rgba(0,0,0,.45); white-space:nowrap; }
 .say.me { text-align:right; }
 .say.me .b { background:#1677ff; color:#fff; border-radius:50px 50px 12px 50px; }
-#stamp { position:absolute; left:80px; top:1310px; width:920px; text-align:center; font-size:124px; line-height:1.5; border:16px solid #d2142c; border-radius:36px; background:#fff; color:#d2142c; visibility:hidden; z-index:9; white-space:nowrap; }
-#closer { position:absolute; left:80px; top:1540px; width:920px; text-align:center; font-size:84px; line-height:1.5; background:#131418; color:#fff; border-radius:36px; visibility:hidden; z-index:9; white-space:nowrap; }
+#stamp { position:absolute; left:80px; top:1340px; width:920px; text-align:center; font-size:124px; line-height:1.5; border:16px solid #d2142c; border-radius:36px; background:#fff; color:#d2142c; visibility:hidden; z-index:9; white-space:nowrap; }
+#closer { position:absolute; left:80px; top:1580px; width:920px; text-align:center; font-size:84px; line-height:1.5; background:#131418; color:#fff; border-radius:36px; visibility:hidden; z-index:9; white-space:nowrap; }
 #thr { position:absolute; left:50px; top:1280px; width:980px; text-align:center; font-size:34px; font-weight:800; color:#06231c; visibility:hidden; }
 """
 

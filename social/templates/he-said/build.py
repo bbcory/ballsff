@@ -18,13 +18,13 @@ css = """
 .g { font-family:"League Gothic", sans-serif; text-transform:uppercase; white-space:nowrap; }
 .abs { position:absolute; }
 #ttl { position:absolute; left:40px; top:222px; width:1000px; text-align:center; font-size:76px; line-height:110px; color:#fff; text-shadow:0 5px 0 rgba(0,0,0,.28); white-space:nowrap; }
-.take { position:absolute; left:60px; top:360px; width:960px; height:360px; visibility:hidden; z-index:3; }
-.take .b { position:absolute; left:0; top:0; width:960px; height:340px; border-radius:60px 60px 60px 12px; background:#fff; box-shadow:0 22px 44px rgba(0,0,0,.3); display:flex; align-items:center; justify-content:center; text-align:center; padding:0 40px; box-sizing:border-box; font-weight:800; font-size:92px; line-height:1.12; color:#131418; }
-#slot { position:absolute; left:130px; top:756px; width:820px; height:44px; border-radius:22px; background:#131418; z-index:5; }
-.clip { position:absolute; left:160px; top:780px; width:760px; height:800px; overflow:hidden; z-index:4; }
-.paper { position:absolute; left:0; top:0; width:760px; height:760px; background:#fffdf4; color:#131418; text-align:center; visibility:hidden; box-shadow:0 20px 40px rgba(0,0,0,.3); }
+.take { position:absolute; left:60px; top:340px; width:960px; height:320px; visibility:hidden; z-index:3; }
+.take .b { position:absolute; left:0; top:0; width:960px; height:300px; border-radius:60px 60px 60px 12px; background:#fff; box-shadow:0 22px 44px rgba(0,0,0,.3); display:flex; align-items:center; justify-content:center; text-align:center; padding:0 40px; box-sizing:border-box; font-weight:800; font-size:92px; line-height:1.12; color:#131418; }
+#slot { position:absolute; left:130px; top:676px; width:820px; height:44px; border-radius:22px; background:#131418; z-index:5; }
+.clip { position:absolute; left:160px; top:700px; width:760px; height:660px; overflow:hidden; z-index:4; }
+.paper { position:absolute; left:0; top:0; width:760px; height:620px; background:#fffdf4; color:#131418; text-align:center; visibility:hidden; box-shadow:0 20px 40px rgba(0,0,0,.3); }
 .paper div { position:absolute; left:0; width:760px; white-space:nowrap; }
-.mark { position:absolute; left:100px; width:880px; top:1330px; text-align:center; font-size:130px; line-height:190px; border:16px solid; border-radius:36px; background:#fff; visibility:hidden; z-index:7; white-space:nowrap; }
+.mark { position:absolute; left:100px; width:880px; top:1340px; text-align:center; font-size:130px; line-height:190px; border:16px solid; border-radius:36px; background:#fff; visibility:hidden; z-index:7; white-space:nowrap; }
 .react { position:absolute; left:40px; width:1000px; top:1570px; text-align:center; font-size:72px; line-height:110px; color:#131418; visibility:hidden; z-index:7; white-space:nowrap; }
 #end { position:absolute; left:0; top:0; width:1080px; height:1920px; visibility:hidden; z-index:9; background:#131418; color:#fff; text-align:center; }
 #end div { position:absolute; left:0; width:1080px; white-space:nowrap; }
@@ -42,13 +42,13 @@ for i, k in enumerate(T):
     body.append(f'<div class="take" id="k{i}"><div class="b" {A}>"{E(k["say"])}"</div></div>')
 body.append('<div class="clip">')
 for i, k in enumerate(T):
-    big = min(340, int(700 / (len(k["big"]) * 0.44)))
+    big = min(300, int(700 / (len(k["big"]) * 0.44)))
     more = min(60, int(700 / (len(k["more"]) * 0.56)))
-    body.append(f'<div class="paper" id="pp{i}"><div class="m" style="top:30px;font-size:52px;line-height:70px" {A}>the numbers said</div>'
-                f'<div class="g" style="top:110px;font-size:{big}px;line-height:350px" {A}>{E(k["big"])}</div>'
-                f'<div style="top:460px;font-size:52px;font-weight:800;line-height:66px" {A}>{E(k["unit"])}</div>'
-                f'<div style="top:540px;font-size:{more}px;font-weight:800;line-height:80px" {A}>{E(k["more"])}</div>'
-                f'<div style="top:660px;font-size:32px;font-weight:700;line-height:44px;color:#666" {A}>{E(ep["through"])}</div></div>')
+    body.append(f'<div class="paper" id="pp{i}"><div class="m" style="top:18px;font-size:48px;line-height:64px" {A}>the numbers said</div>'
+                f'<div class="g" style="top:78px;font-size:{big}px;line-height:310px" {A}>{E(k["big"])}</div>'
+                f'<div style="top:390px;font-size:46px;font-weight:800;line-height:66px" {A}>{E(k["unit"])}</div>'
+                f'<div style="top:462px;font-size:{more}px;font-weight:800;line-height:80px" {A}>{E(k["more"])}</div>'
+                f'<div style="top:556px;font-size:30px;font-weight:700;line-height:44px;color:#666" {A}>{E(ep["through"])}</div></div>')
 body.append('</div>')
 for i, k in enumerate(T):
     col = "#13924a" if k["right"] else "#d2142c"
@@ -66,9 +66,9 @@ for i, k in enumerate(T):
     t += 0.95 if i == 0 else 0.8
     # the receipt prints in jerks
     show(f"#pp{i}", t)
-    js.append(f'tl.set("#pp{i}", {{ y:-780 }}, {t:.3f});')
+    js.append(f'tl.set("#pp{i}", {{ y:-640 }}, {t:.3f});')
     at = t
-    for y, gap in ((-520, 0.12), (-400, 0.16 if not last_one else 0.45), (0, 0.16)):
+    for y, gap in ((-430, 0.12), (-330, 0.16 if not last_one else 0.45), (0, 0.16)):
         js.append(f'tl.to("#pp{i}", {{ y:{y}, duration:0.12, ease:"power2.out" }}, {at:.3f});')
         cues.append([at, "slap", 0.6])
         at += gap + 0.08
@@ -86,10 +86,10 @@ for i, k in enumerate(T):
     for sel in (f"#k{i}", f"#pp{i}", f"#mk{i}", f"#rx{i}"):
         hide(sel, t)
 
-rows = "".join(f'<div class="line" id="ln{i}" style="top:{640 + i * 150}px;color:{"#4be38a" if k["right"] else "#ff6b78"}" {A}>{"TRUE" if k["right"] else "NOPE"} · {E(k["say"]) if len(k["say"]) <= 24 else E(k["say"][:k["say"].rfind(" ", 0, 22)]) + "..."}</div>' for i, k in enumerate(T))
+rows = "".join(f'<div class="line" id="ln{i}" style="top:{660 + i * 180}px;color:{"#4be38a" if k["right"] else "#ff6b78"}" {A}>{"TRUE" if k["right"] else "NOPE"} · {E(k.get("short") or k["say"])}</div>' for i, k in enumerate(T))
 right = sum(k["right"] for k in T)
 body.append(f'<div id="end"><div class="m" style="top:320px;font-size:130px;line-height:220px;color:#ffb13d">{E(ep["who"])}: {right} of 3</div>{rows}'
-            f'<div id="closer" class="m" style="top:1220px;font-size:64px;line-height:120px;visibility:hidden">{E(ep["closer"])}</div></div>')
+            f'<div id="closer" class="m" style="top:1300px;font-size:64px;line-height:120px;visibility:hidden">{E(ep["closer"])}</div></div>')
 show("#end", t)
 js.append(f'tl.set("#play", {{ display:"none" }}, {t:.3f});')
 cues.append([t, "impact", 0.9])

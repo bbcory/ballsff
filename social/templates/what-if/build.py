@@ -11,7 +11,7 @@ for p in P:
 COL = ["#00606a", "#0076b6"]
 XS = [80, 560]
 TOTALS = [round(sum(w or 0 for w in p["weeks"]), 1) for p in P]
-BASE, TALL = 1300, 660
+BASE, TALL = 1300, 600
 H = lambda v: max(12, TALL * v / max(TOTALS))
 last = lambda p: p["name"].split()[-1]
 
@@ -50,7 +50,7 @@ for w in range(16):
 for c, p in enumerate(P):
     body.append(f'<div class="bar" id="b{c}" style="left:{XS[c]}px;background:{COL[c]}"></div><div class="ride" id="r{c}" style="left:{XS[c]}px">')
     run = 0
-    body.append(f'<div class="tot g" id="t{c}_x" style="opacity:1" {A}>0</div>')
+    body.append(f'<div class="tot g" id="t{c}_x" style="opacity:1" {A}>??</div>')
     for w, v in enumerate(p["weeks"]):
         run = round(run + (v or 0), 1)
         body.append(f'<div class="tot g" id="t{c}_{w}" {A}>{run:.1f}</div>')
@@ -59,8 +59,8 @@ for c, p in enumerate(P):
         txt = "no game" if v is None else f"+{v:.1f}"
         body.append(f'<div class="plus g" id="p{c}_{w}" style="left:{XS[c]}px" {A}>{txt}</div>')
     body.append(f'<div class="who g" style="left:{XS[c]}px" {A}>{E(last(p))}</div><div class="tag m" style="left:{XS[c]}px" {A}>{E(p["label"])}</div>')
-    js.append(f'tl.set("#b{c}", {{ scaleY:{12 / TALL:.4f} }}, 0);')
-    js.append(f'tl.set("#r{c}", {{ y:{BASE - 12 - 170} }}, 0);')
+    js.append(f'tl.set("#b{c}", {{ scaleY:0.7 }}, 0);')
+    js.append(f'tl.set("#r{c}", {{ y:{BASE - 0.7 * TALL - 170:.0f} }}, 0);')
 says = ep.get("says", {})
 for k, s in says.items():
     body.append(f'<div class="say m" id="s{k}" {A}><span {A}>{E(s)}</span></div>')
@@ -68,9 +68,9 @@ body.append('</div>')
 
 # the two cards stand a moment with the question, then the season runs
 for c in range(2):
-    fx(f"#b{c}", f"scaleY:{180 / TALL:.3f}", f"scaleY:{12 / TALL:.4f}", 0.5, 0.5, "power2.in")
-    fx(f"#r{c}", f"y:{BASE - 350}", f"y:{BASE - 182}", 0.5, 0.5, "power2.in")
-cues.extend([[0.05, "impact", 0.8], [0.5, "swish", 0.7]])
+    fx(f"#b{c}", "scaleY:0.7", f"scaleY:{12 / TALL:.4f}", 0.8, 0.35, "power2.in")
+    fx(f"#r{c}", f"y:{BASE - 0.7 * TALL - 170:.0f}", f"y:{BASE - 182}", 0.8, 0.35, "power2.in")
+cues.extend([[0.05, "impact", 0.8], [0.8, "swish", 0.7]])
 t, run = 1.15, [0, 0]
 for w in range(16):
     key = str(w + 1)
