@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gradeOf, ORDINARY, spreadOf } from "./grade";
+import { gradeOf, night, ORDINARY, spreadOf } from "./grade";
 import { learnedAt } from "./result";
 
 describe("a player from the open builder is marked further apart", () => {
@@ -27,5 +27,16 @@ describe("a player from the open builder is marked further apart", () => {
     expect(learnedAt(54)).toBeLessThan(0.9);
     expect(learnedAt(71)).toBeGreaterThan(1.1);
     expect(learnedAt(100)).toBeLessThan(1.25);
+  });
+});
+
+describe("results carry the grade", () => {
+  it("a huge night is an A whatever the marks said, a good one never under a B", () => {
+    expect(night(39, { pts: 42, fga: 22, fta: 5 }, true)).toBeGreaterThanOrEqual(87);
+    expect(night(40, { pts: 24, fga: 14, fta: 0 }, false)).toBeGreaterThanOrEqual(69);
+  });
+  it("many shots for few points stays poor, and an ordinary night is left to the marks", () => {
+    expect(night(75, { pts: 15, fga: 25, fta: 0 }, false)).toBeLessThanOrEqual(56);
+    expect(night(62, { pts: 7, fga: 6, fta: 0 }, true)).toBe(62);
   });
 });

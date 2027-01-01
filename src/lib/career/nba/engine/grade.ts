@@ -454,14 +454,19 @@ export function gradeOf(total: number, plays: number, graded = plays): number {
 
 /**
  * `rule` 2, the whole game: the line he put up speaks. `over` is the points he scored above what his shots ought to have brought (1.05 a shot, free
- * throws at their usual weight): 42 on 22 shots is +17, 15 points on 25 is -12. A game that good is never under a B, and a poor one from many
- * shots is never better than a C. Passing, defense and boards are in the play marks already.
+ * throws at their usual weight): 42 on 22 shots is about +17, 15 points on 25 is about -12. An ordinary night (within `dead` of par) is left to the
+ * play marks, where passing, defense and boards are. Beyond that a big night goes up (more for one with a lot of points), a poor one down a little.
+ * A night well over par is never under a B, a huge one never under an A, and a poor one from many shots is never better than a C.
+ * Fitted to ten nights and to 200 games by scripted thumbs, whose average stays where it was (`shift`).
  */
-export const NIGHT = { par: 1.05, per: 1.3, most: 22, least: -14, win: 2, shift: 0, floorOver: 8, floor: 69, capOver: -9, capShots: 14, cap: 56 };
+export const NIGHT = { par: 1.05, dead: 5, per: 1.8, most: 30, neg: 0.6, least: -8, volFrom: 18, vol: 0.7, win: 1, shift: -1, floorOver: 8, floor: 69, hugeOver: 14, hugePts: 28, huge: 87, capOver: -9, capShots: 14, cap: 56 };
 export function night(mark: number, line: { pts: number; fga: number; fta: number }, won: boolean): number {
   const over = line.pts - NIGHT.par * (line.fga + 0.44 * line.fta);
-  let g = mark + clamp(over * NIGHT.per, NIGHT.least, NIGHT.most) + (won ? NIGHT.win : -NIGHT.win) + NIGHT.shift;
+  const up = Math.min(NIGHT.most, NIGHT.per * Math.max(0, over - NIGHT.dead)) + (over >= 0 ? NIGHT.vol * Math.max(0, line.pts - NIGHT.volFrom) : 0);
+  const down = Math.max(NIGHT.least, NIGHT.neg * Math.min(0, over + NIGHT.dead));
+  let g = mark + up + down + (won ? NIGHT.win : -NIGHT.win) + NIGHT.shift;
   if (over >= NIGHT.floorOver) g = Math.max(g, NIGHT.floor);
+  if (over >= NIGHT.hugeOver && line.pts >= NIGHT.hugePts) g = Math.max(g, NIGHT.huge);
   if (over <= NIGHT.capOver && line.fga >= NIGHT.capShots) g = Math.min(g, NIGHT.cap);
   return Math.round(clamp01(g));
 }
