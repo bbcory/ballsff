@@ -17,7 +17,7 @@ jobs:
         place: [field, street]
     env:
       LIVE: 0ee98b5627ee2a7708e8f88cf5ae8eeceeef50fb
-      NEW: d3b1f9ce5c98dfb7e71a4a9b0081ad0df462f25b
+      NEW: 8a18a36407737a104efcb0372b6b2f67de37ca3e
       PROBE: "1"
       TIMES: "3"
       VITE_CAREER_OPEN: "1"
@@ -47,4 +47,4 @@ jobs:
         run: mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install playwright@1.66.1 >/dev/null && npx playwright install --with-deps webkit >/dev/null
       - name: Starts
         run: |
-          PW="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" PLACE=${{ matrix.place }} SIDES="live|$RUNNER_TEMP/built/app|$GITHUB_WORKSPACE/app/public;new|$RUNNER_TEMP/built/app2|$GITHUB_WORKSPACE/app2/public" bun tool/scripts/park-mac/still.ts
+          PW="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" PLACE=${{ matrix.place }} SIDES="live|$RUNNER_TEMP/built/app|$GITHUB_WORKSPACE/app/public;new|$RUNNER_TEMP/built/app2|$GITHUB_WORKSPACE/app2/public;pace|$RUNNER_TEMP/built/app2|$GITHUB_WORKSPACE/app2/public|pace=1;nowhole|$RUNNER_TEMP/built/app2|$GITHUB_WORKSPACE/app2/public|whole=0;both|$RUNNER_TEMP/built/app2|$GITHUB_WORKSPACE/app2/public|pace=1&whole=0" bun tool/scripts/park-mac/still.ts
