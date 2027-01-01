@@ -1,82 +1,78 @@
-"""Perfect Lineup: a whole lineup of starters that busted, the one player who outscored all of them alone, then the best
-lineup anybody could have had."""
+"""Perfect Lineup, on a diner table: the bill for a lineup of starters that busted, then the one player who beat all of them
+alone slapped on top of it, then the best lineup anybody could have ordered."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from frame import load, need, fmt
-from bold import E, X, W, YELLOW, GREEN, RED, INK, FREE, full, trim, last, first, gothic, sans, typed, paint, turf, screen, write
+from bold import E, X, W, YELLOW, INK, FREE, full, last, first, gothic, sans, typed, shirt, screen, fonts, write
 
 OUT, S = load(__file__)
 best, worst, beat = S["best"], S["worst"], S["beater"]
 need(len(best["slots"]) == len(worst["slots"]) and 6 <= len(best["slots"]) <= 10, "best and worst need the same 6-10 slots")
 need(1 <= len(beat["players"]) <= 3, "beater: 1 to 3 players")
 N, K, week = len(best["slots"]), len(beat["players"]), S.get("week")
-WHEN = f"week {week}" if week else "this week"
-NUM = {6: "six", 7: "seven", 8: "eight", 9: "nine", 10: "ten"}[N]
-T_W = 1.3
-STEP = 0.5
+HOW = {1: "one guy", 2: "two guys", 3: "three guys"}[K]
+T_W, STEP = 0.7, 0.46
 T_WT = T_W + N * STEP + 0.1
-T_B = T_WT + 1.5
-T_G = T_B + 3.9
-GS = 0.3
-T_GT = T_G + 0.5 + N * GS
-TOTAL = T_GT + 2.8
-Y0 = 560
-RH = min(118, (1450 - Y0) // N)
+T_B = T_WT + 1.3
+T_G = T_B + 2.9
+T_GT = T_G + 0.9
+TOTAL = T_GT + 3.0
+RED, GREEN = "#c8232c", "#12883f"
+RH = min(92, 700 // N)
 
 
-def rows(tag, slots, bad):
-    return "".join(f'<div class="rw" id="{tag}{i}" style="top:{Y0 + i * RH}px; height:{RH - 12}px" {FREE}><div class="sl">{E(p["slot"])}</div>'
-                   f'<div class="nm" style="font-size:{sans(p["name"], 470, 50)}px">{E(p["name"])}</div>'
-                   f'<div class="vl" id="{tag}v{i}" style="font-size:{min(84, RH - 24)}px; color:{RED if bad else GREEN}">{"?" if bad else fmt(p["pts"])}</div></div>' for i, p in enumerate(slots))
+def bill(tag, head, slots, total, blank):
+    lines = "".join(f'<div class="li" style="height:{RH}px"><b>{E(p["slot"])}</b><span style="font-size:{min(44, int(455 / (len(p["name"]) * .6)))}px">{E(p["name"])}</span>'
+                    f'<u id="{tag}v{i}"{" style=" + chr(34) + "opacity:0" + chr(34) if blank else ""}>{p["pts"]:.1f}</u></div>' for i, p in enumerate(slots))
+    return (f'<div class="bill" id="{tag}"><div class="hd">{E(head)}</div><div class="sm">fantasy points{f" · week {week}" if week else ""}</div><div class="cut"></div>{lines}<div class="cut"></div>'
+            f'<div class="to"><span>TOTAL</span><u id="{tag}t">{"0.0" if blank else format(total, ".1f")}</u></div></div>')
 
 
+p = beat["players"][0]
 if K == 1:
-    p = beat["players"][0]; big = last(p["name"]).upper()
-    hero = (f'<div class="fn" style="top:300px; font-size:{sans(first(p["name"]), W, 84)}px">{E(first(p["name"]))}</div>'
-            f'<div class="ln" id="bn" style="top:392px; font-size:{gothic(big, 860, 420)}px">{E(big)}</div>'
-            f'<div class="ln" id="bp" style="top:800px; font-size:430px">{fmt(p["pts"])}</div>')
-    said = ["beat all " + NUM + " of them.", "by himself."]
+    solo = (f'<div class="sh">{shirt(p["team"], p["name"], p.get("number") or "", 470)}</div><div class="to one"><span style="font-size:{min(64, int(700 / (len(p["name"]) * .6)))}px">{E(p["name"])}</span></div><div class="to big"><u>{p["pts"]:.1f}</u></div>')
 else:
-    hero = "".join(f'<div class="ln" style="top:{330 + i * 200}px; font-size:{gothic(last(q["name"]).upper(), 540, 200)}px">{E(last(q["name"]).upper())}</div>'
-                   f'<div class="ln two" style="top:{330 + i * 200}px; font-size:200px">{fmt(q["pts"])}</div>' for i, q in enumerate(beat["players"])) + f'<div class="ln" id="bp" style="top:940px; font-size:330px">{fmt(beat["total"])}</div>'
-    said = [f"{'two' if K == 2 else 'three'} guys beat all {NUM} of them."]
-lead = beat["players"][0]["team"]
-body = (screen("sw", 0, T_B, paint("#b3202a", "#ffffff") + f'<div class="tt" id="wt">0</div>' + rows("w", worst["slots"], True)) +
-        screen("sb", T_B, T_G - T_B, paint(full(lead), trim(lead)) + hero) +
-        screen("sg", T_G, TOTAL - T_G, turf() + f'<div class="tt" id="gt">0</div>' + rows("g", best["slots"], False)) +
-        typed("l1", [f"{NUM} guys you probably started in {WHEN}"], 190, 52, clip=(0, T_WT + 0.3)) +
-        typed("l2", [f"{fmt(worst['total'])}. the whole lineup."], 190, 60, clip=(T_WT + 0.3, T_B - T_WT - 0.3)) +
-        typed("l3", said, 1250 if K == 1 else 1290, 62, "y", clip=(T_B + 1.2, T_G - T_B - 1.2)) +
-        typed("l4", ["the best lineup you could have had"], 190, 54, clip=(T_G, T_GT + 0.9 - T_G)) +
-        typed("l5", [S["cta"].lower()], 190, 60, "y", clip=(T_GT + 0.9, TOTAL - T_GT - 0.9)))
-css = f"""
-.tt {{ position:absolute; left:{X}px; top:276px; font-family:"League Gothic", sans-serif; font-size:280px; line-height:.98; color:#fff; font-variant-numeric:tabular-nums; text-shadow:0 8px 0 rgba(0,0,0,.18); }}
-.sl {{ width:92px; font-family:"League Gothic", sans-serif; font-size:50px; color:#6a7078; }}
-.two {{ text-align:right; }}
+    solo = "".join(f'<div class="li" style="height:120px"><b>{E(q["pos"])}</b><span style="font-size:{min(48, int(455 / (len(q["name"]) * .6)))}px">{E(q["name"])}</span><u>{q["pts"]:.1f}</u></div>' for q in beat["players"]) + f'<div class="cut"></div><div class="to big"><span>TOTAL</span><u>{beat["total"]:.1f}</u></div>'
+body = ('<div id="cloth"></div>' +
+        f'<div id="w1" class="clip" data-start="0" data-duration="{T_G:.3f}" {FREE}>{bill("w", "YOUR STARTERS", worst["slots"], worst["total"], True)}<svg id="pen" viewBox="0 0 400 200"><path d="M40 104 C40 30 160 12 250 22 C350 32 384 80 368 120 C350 176 190 190 100 172 C30 158 14 110 60 70" fill="none" stroke="{RED}" stroke-width="11" stroke-linecap="round" pathLength="100" stroke-dasharray="100 100"/></svg></div>' +
+        f'<div id="b1" class="clip" data-start="{T_B:.3f}" data-duration="{T_G - T_B:.3f}" {FREE}><div class="bill solo" id="b">{solo}</div><div id="stamp">BEAT ALL {N}</div></div>' +
+        f'<div id="g1" class="clip" data-start="{T_G:.3f}" data-duration="{TOTAL - T_G:.3f}" {FREE}>{bill("g", "THE PERFECT ORDER", best["slots"], best["total"], False)}</div>' +
+        typed("l1", [f"{HOW} outscored", f"all {N} of these starters"], 150, 76, clip=(0, T_B)) +
+        typed("l3", ["by himself." if K == 1 else f"just the {'two' if K == 2 else 'three'} of them."], 190, 84, "y", clip=(T_B + 1.0, T_G - T_B - 1.0)) +
+        typed("l4", ["best lineup you could have had"], 190, 56, clip=(T_G, T_GT + 0.5 - T_G)) +
+        typed("l5", [S["cta"].lower()], 190, 64, "y", clip=(T_GT + 0.5, TOTAL - T_GT - 0.5)))
+css = fonts(OUT, ("jetbrains-mono-latin-600.woff2", "JetBrains Mono", 600)) + f"""
+#cloth {{ position:absolute; inset:0; background-color:#f6e7d6; background-image:linear-gradient(90deg, rgba(206,32,41,.78) 50%, transparent 50%), linear-gradient(rgba(206,32,41,.78) 50%, transparent 50%); background-size:180px 180px; }}
+#w1, #b1, #g1 {{ position:absolute; inset:0; filter:drop-shadow(0 20px 18px rgba(70,0,0,.55)); }}
+.bill {{ position:absolute; left:90px; top:390px; width:800px; background:#fffdf6; color:#1a1a1a; font-family:"JetBrains Mono"; font-weight:600; padding:34px 40px 44px; box-sizing:border-box; box-shadow:0 26px 50px rgba(40,0,0,.45); transform-origin:50% 40%;
+  clip-path:polygon(0 0, 100% 0, 100% calc(100% - 16px), {", ".join(f"{100 - i * 2.5:g}% calc(100% - {0 if i % 2 else 16}px)" for i in range(1, 40))}, 0 calc(100% - 16px)); }}
+.hd {{ font-size:58px; line-height:1.1; text-align:center; white-space:nowrap; }}
+.sm {{ font-size:32px; text-align:center; color:#6b665a; margin-top:4px; }}
+.cut {{ border-top:5px dashed #1a1a1a; margin:16px 0; }}
+.li {{ display:flex; align-items:center; white-space:nowrap; }}
+.li b {{ width:110px; font-size:36px; color:#8a8474; }}
+.li span {{ flex:1; }}
+.li u, .to u {{ text-decoration:none; font-size:50px; font-variant-numeric:tabular-nums; }}
+.to {{ display:flex; justify-content:space-between; align-items:center; font-size:60px; line-height:1.2; white-space:nowrap; }}
+.to u {{ font-size:96px; }}
+#gt {{ color:{GREEN}; }}
+#pen {{ position:absolute; left:530px; top:{390 + 34 + 64 + 46 + 37 + N * RH + 37 - 32}px; width:380px; height:190px; overflow:visible; }}
+.solo {{ top:330px; padding-top:20px; }}
+.sh {{ text-align:center; }} .sh svg {{ display:block; margin:0 auto; }}
+.one {{ justify-content:center; margin-top:10px; }}
+.big {{ justify-content:{'center' if K == 1 else 'space-between'}; }}
+.big u {{ font-size:{250 if K == 1 else 150}px; line-height:1; color:{GREEN}; }}
+#stamp {{ position:absolute; left:190px; top:{1215 if K == 1 else 330 + 60 + K * 120 + 260}px; padding:8px 34px; border:12px solid {RED}; border-radius:16px; color:{RED}; font-family:"League Gothic", sans-serif; font-size:170px; line-height:1; white-space:nowrap; transform:rotate(-7deg); background:rgba(255,253,246,.86); }}
 """
-js, ev = "", []
-
-
-def count(el, a, b, at, dur):
-    return (f'{{ const o = {{ v: {a} }}; tl.fromTo(o, {{ v: {a} }}, {{ v: {b}, duration: {dur}, ease: "power2.out", immediateRender: false, onUpdate: () => {{ '
-            f'document.getElementById("{el}").textContent = Math.abs(o.v - {b}) < 0.001 ? "{b:g}" : o.v.toFixed(1); }} }}, {at:.3f}); }}\n')
-
-
-run = 0
-for i, p in enumerate(worst["slots"]):
+js, ev, run = 'tl.set("#w", { rotation: -1.6 }, 0);\n', [], 0
+for i, q in enumerate(worst["slots"]):
     t = T_W + i * STEP
-    js += f'tl.set("#wv{i}", {{ textContent: "{fmt(p["pts"])}" }}, {t:.3f});\ntl.fromTo("#wv{i}", {{ scale: 1.7, transformOrigin: "100% 50%" }}, {{ scale: 1, duration: 0.18, ease: "power4.in", immediateRender: false }}, {t:.3f});\n'
-    js += count("wt", round(run, 1), round(run + p["pts"], 1), t + 0.08, 0.3)
-    run += p["pts"]
-    ev.append([t + 0.14, "stamp" if p["pts"] < 5 else "pop", 0.7])
-js += f'tl.set("#wt", {{ textContent: "{fmt(worst["total"])}" }}, {T_WT + 0.28:.3f});\ntl.fromTo("#wt", {{ scale: 1, transformOrigin: "0% 50%" }}, {{ scale: 1.14, duration: 0.14, yoyo: true, repeat: 1, immediateRender: false }}, {T_WT + 0.3:.3f});\n'
-js += f'tl.fromTo("#bp", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.05 }}, {T_B + 0.75:.3f});\ntl.fromTo("#bp", {{ scale: 1.5, transformOrigin: "0% 50%" }}, {{ scale: 1, duration: 0.22, ease: "power4.in", immediateRender: false }}, {T_B + 0.75:.3f});\n'
-run = 0
-for i, p in enumerate(best["slots"]):
-    t = T_G + 0.4 + i * GS
-    js += f'tl.fromTo("#g{i}", {{ x: 1100 }}, {{ x: 0, duration: 0.22, ease: "power3.out" }}, {t:.3f});\n' + count("gt", round(run, 1), round(run + p["pts"], 1), t + 0.06, 0.22)
-    run += p["pts"]
-    ev.append([t, "pop", 0.8])
-js += f'tl.set("#gt", {{ textContent: "{fmt(best["total"])}" }}, {T_GT + 0.1:.3f});\ntl.fromTo("#gt", {{ scale: 1, transformOrigin: "0% 50%" }}, {{ scale: 1.14, duration: 0.14, yoyo: true, repeat: 1, immediateRender: false }}, {T_GT + 0.12:.3f});\n'
-ev += [[T_WT + 0.3, "buzz"], [T_B, "whoosh"], [T_B + 0.95, "impact"], [T_B + 0.95, "crowd:1.6"], [T_G, "whoosh"], [T_GT + 0.15, "ding"]]
-write(OUT, "pl", css, body, js, TOTAL, ev, [(T_WT + 0.3, T_B + 0.9)])
+    run += q["pts"]
+    js += f'tl.set("#wv{i}", {{ opacity: 1 }}, {t:.3f});\ntl.fromTo("#wv{i}", {{ scale: 1.9, color: "{RED}" }}, {{ scale: 1, color: "{RED}", duration: 0.16, ease: "power4.in", immediateRender: false }}, {t:.3f});\ntl.set("#wt", {{ textContent: "{run:.1f}" }}, {t + 0.14:.3f});\n'
+    ev.append([t + 0.14, "stamp" if q["pts"] < 5 else "tick", 0.8])
+js += f'tl.set("#wt", {{ textContent: "{worst["total"]:.1f}", color: "{RED}" }}, {T_WT:.3f});\ntl.fromTo("#pen path", {{ strokeDashoffset: 100, opacity: 0 }}, {{ strokeDashoffset: 100, opacity: 1, duration: 0.01 }}, {T_WT + 0.1:.3f});\ntl.fromTo("#pen path", {{ strokeDashoffset: 100 }}, {{ strokeDashoffset: 0, duration: 0.4, ease: "power1.inOut", immediateRender: false }}, {T_WT + 0.12:.3f});\n'
+js += f'tl.fromTo("#b", {{ scale: 1.7, rotation: 9, opacity: 0 }}, {{ scale: 1, rotation: 2.2, opacity: 1, duration: 0.24, ease: "power3.in" }}, {T_B:.3f});\n'
+js += f'tl.fromTo("#stamp", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.02 }}, {T_B + 0.98:.3f});\ntl.fromTo("#stamp", {{ scale: 2.2, rotation: -7 }}, {{ scale: 1, rotation: -7, duration: 0.16, ease: "power4.in", immediateRender: false }}, {T_B + 0.98:.3f});\n'
+js += f'tl.fromTo("#g", {{ y: 1500, rotation: 5 }}, {{ y: 0, rotation: -0.8, duration: 0.42, ease: "power3.out" }}, {T_G:.3f});\ntl.fromTo("#gt", {{ scale: 1 }}, {{ scale: 1.2, duration: 0.15, yoyo: true, repeat: 1, transformOrigin: "100% 50%", immediateRender: false }}, {T_GT:.3f});\n'
+ev += [[T_WT + 0.12, "swish"], [T_B + 0.2, "impact"], [T_B + 1.12, "stamp"], [T_B + 1.12, "crowd:1.4"], [T_G, "whoosh"], [T_GT, "ding"]]
+write(OUT, "pl", css, body, js, TOTAL, ev, [(T_WT, T_B + 0.2)])

@@ -94,3 +94,36 @@ def screen(id_, start, dur, inner):
 def write(out, comp_id, css, body, script, total, events, quiet=()):
     """Like frame.write, in this look. The video goes straight on into the outro, so it needs no closing card of its own."""
     frame.write(out, comp_id, CSS + css, body, script, total, {"events": events, "quiet": [list(q) for q in quiet]})
+
+
+# ── things in the four places (each template is somewhere of its own) ──
+def fonts(out, *names):
+    """The app's own fonts (public/fonts), taken along into the project. Gives the @font-face lines."""
+    import shutil
+    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "public", "fonts")
+    os.makedirs(f"{out}/assets", exist_ok=True)
+    css = ""
+    for file, family, weight in names:
+        shutil.copy(os.path.join(src, file), f"{out}/assets/{file}")
+        css += f'@font-face {{ font-family:"{family}"; font-weight:{weight}; src:url("assets/{file}") format("woff2"); }}\n'
+    return css
+
+
+def shade(hexed, k):
+    """Darker (k below 1) or lighter (above 1)."""
+    c = [int(hexed[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{int(v * k if k <= 1 else v + (255 - v) * (k - 1)):02x}" for v in c)
+
+
+def shirt(team, name, number="", width=300, extra=""):
+    """The back of a football jersey in team colors: the name across the shoulders, a number or nothing."""
+    c, t = full(team), trim(team)
+    big = last(name).upper()
+    size = min(64, gothic(big, 146, 64))
+    num = f'<text x="150" y="232" text-anchor="middle" font-family="League Gothic, sans-serif" font-size="150" fill="#fff" stroke="{t}" stroke-width="3">{E(str(number))}</text>' if number != "" else ""
+    return (f'<svg viewBox="0 0 300 320" width="{width}" height="{width * 320 // 300}" {extra}>'
+            f'<path d="M104 14 L62 30 L6 96 L50 140 L72 118 L72 306 Q150 318 228 306 L228 118 L250 140 L294 96 L238 30 L196 14 Q150 40 104 14 Z" fill="{c}" stroke="{shade(c, .6)}" stroke-width="3" stroke-linejoin="round"/>'
+            f'<path d="M104 14 Q150 40 196 14 L188 10 Q150 30 112 10 Z" fill="{t}"/>'
+            f'<path d="M19 82 L62 126 L50 140 L6 96 Z M281 82 L238 126 L250 140 L294 96 Z" fill="{t}"/><path d="M30 69 L72 112 L72 118 L67 122 L24 76 Z M270 69 L228 112 L228 118 L233 122 L276 76 Z" fill="#fff" opacity=".85"/>'
+            f'<path d="M72 286 Q150 298 228 286 L228 296 Q150 308 72 296 Z" fill="{t}"/><path d="M196 60 Q214 170 206 300 L228 306 L228 118 Z" fill="#000" opacity=".12"/>'
+            f'<text x="150" y="{70 + size * .5:.0f}" text-anchor="middle" font-family="League Gothic, sans-serif" font-size="{size}" fill="#fff" letter-spacing="1">{E(big)}</text>{num}</svg>')

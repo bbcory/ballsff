@@ -2,27 +2,29 @@
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from frame import load, need
-from bold import E, X, W, YELLOW, INK, FREE, full, trim, last, first, gothic, sans, typed, paint, screen, write
+from bold import E, X, W, YELLOW, INK, FREE, full, trim, shade, last, first, gothic, sans, typed, screen, fonts, write
 
 OUT, S = load(__file__)
 P, LOG, POS = S["players"], S["log"], str(S["position"]).upper()
 need(len(P) == 8 and len(LOG) == 7, "the bracket needs 8 players and 7 games")
-DUR = [2.5, 2.1, 2.1, 2.1, 2.4, 2.4, 3.9]
-mt = [sum(DUR[:k]) for k in range(7)]
-T_CH = sum(DUR)
+DUR = [2.4, 1.9, 1.9, 1.9, 2.3, 2.3, 3.6]
+LEFT4 = 1.7   # who is left, before the semifinals
+mt = [sum(DUR[:k]) + (LEFT4 if k > 3 else 0) for k in range(7)]
+T_4 = sum(DUR[:4])
+T_CH = sum(DUR) + LEFT4
 TOTAL = T_CH + 3.0
 ROUND = ["first round"] * 4 + ["semifinal"] * 2 + ["final"]
 
 
 def half(k, side, pi, pts):
-    p = P[pi]; big = last(p["name"]).upper(); y = 0 if side == "a" else 960
-    edge = ' style="top:0"' if side == "a" else ' style="top:960px"'
-    gone = '<div class="ty y" style="top:{}px; font-size:38px"><div><span>didn\'t play that week</span></div></div>'.format(424 if side == "a" else 430) if pts == 0 else ""
-    top = 500 if side == "a" else 130
-    return (f'<div class="hf" id="h{k}{side}"{edge} {FREE}>{paint(full(p["team"]), trim(p["team"]), "right:-160px; top:120px; width:820px")}'
-            f'<div class="fn" style="top:{top}px; font-size:{sans(first(p["name"]), 520, 60)}px">{E(first(p["name"]))} <small>#{pi + 1} seed</small></div>'
-            f'<div class="ln" style="top:{top + 72}px; font-size:{gothic(big, 540, 280)}px">{E(big)}</div>'
-            f'<div class="pt" id="p{k}{side}" style="top:{top + 6}px">0</div><div class="gone" id="g{k}{side}">{gone}</div><div class="dim" id="d{k}{side}"></div></div>')
+    """One end of the field: the end zone in his team's color with his name painted in it, his points on the grass."""
+    p = P[pi]; big = last(p["name"]).upper(); c = full(p["team"]); up = side == "a"
+    zone = (f'<div class="ez" style="top:{0 if up else 420}px; background-color:{c}"><div class="hatch"></div>'
+            f'<div class="en" style="top:{(292 if up else 26)}px; font-size:{gothic(big, 860, 330) * .93:.0f}px; color:#fff; -webkit-text-stroke:{6}px {shade(c, .55)}">{E(big)}</div></div>')
+    note = f'<div class="nb" style="top:{650 if up else 250}px">{E(first(p["name"]))}, #{pi + 1} seed</div>'
+    out_ = f'<div class="nb yl" style="top:{725 if up else 325}px">didn\'t play that week</div>' if pts == 0 else ""
+    return (f'<div class="hf" id="h{k}{side}" style="top:{0 if up else 960}px" {FREE}><div class="grass" style="top:{620 if up else 0}px; height:{340 if up else 420}px"></div>{zone}{note}'
+            f'<div class="pt" id="p{k}{side}" style="top:{640 if up else 130}px">0</div><div class="dim" id="d{k}{side}"></div><div class="gone" id="g{k}{side}">{out_}</div></div>')
 
 
 def duel(k):
@@ -32,23 +34,36 @@ def duel(k):
 
 champ = LOG[-1][5]; c = P[champ]; fa, fb, fw, fpa, fpb, _ = LOG[-1]
 big = last(c["name"]).upper()
+out1 = next((g for g in LOG if 0 in g[:2] and g[5] != 0), None)
+sting = ("the #1 seed. no upset today" if not champ else f"#1 {last(P[0]['name']).lower()} went out with {(out1[3] if out1[0] == 0 else out1[4]):g} in week {out1[2]}")
 how = [f"won it with week {fw}", f"{max(fpa, fpb):g} to {min(fpa, fpb):g} over {last(P[fb if champ == fa else fa]['name']).lower()}"]
 body = ("".join(duel(k) for k in range(7)) +
-        screen("ch", T_CH, TOTAL - T_CH, paint(full(c["team"]), trim(c["team"])) +
-               f'<div class="fn" style="top:380px; font-size:{sans(first(c["name"]), W, 84)}px">{E(first(c["name"]))}</div>'
-               f'<div class="ln" id="cl" style="top:480px; font-size:{gothic(big, 860, 520)}px">{E(big)}</div>' + typed("how", how, 1010, 62, "y") +
-               typed("seed", f"he was the #{champ + 1} seed" if champ else "the #1 seed. no upset today", 1200, 50)) +
-        typed("rule", [f"top 8 {POS}s. one random week decides it"], 190, 50) +
-        "".join(typed(f"rd{i}", lbl, 272, 42, clip=(s, d)) for i, (lbl, s, d) in enumerate([(ROUND[0], 0, mt[4]), (ROUND[4], mt[4], mt[6] - mt[4]), (ROUND[6], mt[6], DUR[6])])))
-css = f"""
+        screen("l4", T_4, LEFT4, '<div class="grass" style="top:0; height:1920px"></div>' + "".join(f'<div class="duo" style="top:{420 + i * 470}px">' + "".join(f'<div class="nm" style="background:{full(P[q]["team"])}; font-size:{gothic(last(P[q]["name"]).upper(), W - 60, 190)}px">{E(last(P[q]["name"]).upper())}</div>' for q in LOG[4 + i][:2]) + "</div>" for i in range(2))) +
+        typed("four", ["4 left. who you got?"], 272, 64, "y", clip=(T_4, LEFT4)) +
+        screen("ch", T_CH, TOTAL - T_CH, f'<div class="ez" style="top:0; height:1920px; background-color:{full(c["team"])}"><div class="hatch"></div></div>'
+               f'<div class="stripe" style="top:330px"></div><div class="stripe" style="top:960px"></div>'
+               f'<div class="en" id="cl" style="top:470px; font-size:{gothic(big, 860, 480) * .93:.0f}px; color:#fff; -webkit-text-stroke:8px {shade(full(c["team"]), .55)}">{E(big)}</div>' +
+               typed("how", how, 1030, 62, "y") + typed("seed", sting, 1215, 50)) +
+        typed("rule", [f"top 8 fantasy {POS}s. a random week decides"], 190, 50) +
+        "".join(typed(f"rd{i}", lbl, d2, 50, clip=(s, d)).replace("left:", "left:").replace('style="', 'style="left:350px; width:400px; ') for i, (lbl, d2, s, d) in enumerate([("semifinal", 925, mt[4], mt[6] - mt[4]), ("final", 925, mt[6], DUR[6])])))
+css = fonts(OUT, ("barlow-condensed-latin-700.woff2", "Barlow Condensed", 700)) + f"""
 .hf {{ position:absolute; left:0; width:1080px; height:960px; overflow:hidden; }}
-.hf .fn small {{ font-size:30px; font-weight:700; opacity:.75; }}
-.pt {{ position:absolute; right:150px; width:330px; text-align:right; font-family:"League Gothic", sans-serif; font-size:280px; line-height:1; color:#fff; font-variant-numeric:tabular-nums; letter-spacing:-.02em; text-shadow:0 8px 0 rgba(0,0,0,.16); opacity:0; }}
-.gone, .dim {{ opacity:0; }}
-.gone {{ position:absolute; inset:0; z-index:3; }}
-.dim {{ position:absolute; inset:0; background:rgba(6,8,14,.72); }}
-.wk {{ position:absolute; left:{X}px; top:896px; height:128px; border-radius:26px; background:{INK}; color:#fff; font-weight:800; font-size:56px; display:flex; align-items:center; gap:18px; padding:0 34px; }}
-.wk b {{ font-family:"League Gothic", sans-serif; font-weight:400; font-size:110px; line-height:1; color:{YELLOW}; min-width:84px; text-align:center; }}
+.grass {{ position:absolute; left:0; right:0; background:repeating-linear-gradient(180deg, #2aa053 0 105px, #249349 105px 210px); }}
+.grass::after {{ content:""; position:absolute; inset:0; background:repeating-linear-gradient(180deg, rgba(255,255,255,.85) 0 7px, transparent 7px 105px); opacity:.55; }}
+.ez {{ position:absolute; left:0; right:0; height:620px; border-top:14px solid #fff; border-bottom:14px solid #fff; box-sizing:border-box; overflow:hidden; }}
+.hatch {{ position:absolute; inset:0; background:repeating-linear-gradient(115deg, rgba(255,255,255,.13) 0 34px, transparent 34px 92px); }}
+.stripe {{ position:absolute; left:0; right:0; height:14px; background:#fff; }}
+.en {{ position:absolute; left:{X}px; white-space:nowrap; font-family:"League Gothic", sans-serif; line-height:.92; letter-spacing:.01em; paint-order:stroke fill; }}
+.duo {{ position:absolute; left:{X}px; width:{W}px; }}
+.duo .nm {{ height:196px; line-height:196px; padding:0 30px; margin-bottom:10px; border:8px solid #fff; box-sizing:border-box; color:#fff; font-family:"League Gothic", sans-serif; white-space:nowrap; line-height:180px; }}
+.nb {{ position:absolute; left:{X}px; font-family:"Barlow Condensed"; font-weight:700; font-size:54px; line-height:1.15; color:#fff; white-space:nowrap; text-shadow:0 3px 0 rgba(0,0,0,.3); }}
+.nb.yl {{ background:{YELLOW}; color:{INK}; padding:0 16px; border-radius:10px; text-shadow:none; }}
+.pt {{ position:absolute; right:150px; width:420px; text-align:right; font-family:"League Gothic", sans-serif; font-size:250px; line-height:1; color:#fff; font-variant-numeric:tabular-nums; text-shadow:0 8px 0 rgba(0,0,0,.25); opacity:0; }}
+.gone, .dim {{ opacity:0; position:absolute; inset:0; }}
+.gone {{ z-index:3; }}
+.dim {{ background:rgba(8,20,12,.74); }}
+.wk {{ position:absolute; left:{X}px; top:842px; width:236px; height:236px; border-radius:50%; background:#8a4a22; box-shadow:0 0 0 10px #fff, 0 16px 0 10px rgba(0,0,0,.25); color:#fff; font-family:"Barlow Condensed"; font-weight:700; font-size:50px; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:.9; }}
+.wk b {{ font-family:"League Gothic", sans-serif; font-weight:400; font-size:150px; line-height:.95; color:#fff; }}
 """
 js, ev = "", []
 for k, (a, b, week, pa, pb, win) in enumerate(LOG):
@@ -79,5 +94,5 @@ for k, (a, b, week, pa, pb, win) in enumerate(LOG):
     ev += [[hit, "ding", 0.7], [end, "stamp" if upset else "pop", 0.9]] + ([[end, "crowd:1.0"]] if upset or 0 in (pa, pb) else [])
 js += f'tl.fromTo("#cl", {{ scale: 1.35, transformOrigin: "0% 50%" }}, {{ scale: 1, duration: 0.25, ease: "power4.in" }}, {T_CH:.3f});\n'
 js += f'tl.fromTo("#how", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.15 }}, {T_CH + 0.55:.3f});\ntl.fromTo("#seed", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.15 }}, {T_CH + 1.1:.3f});\n'
-ev += [[mt[6] + 0.1, "riser:1.2", 0.7], [T_CH + 0.2, "impact"], [T_CH + 0.2, "crowd:2.2"]]
+ev += [[T_4, "whoosh"], [mt[6] + 0.1, "riser:1.2", 0.7], [T_CH + 0.2, "impact"], [T_CH + 0.2, "crowd:2.2"]]
 write(OUT, "rb", css, body, js, TOTAL, ev, [(mt[6], mt[6] + 2.2)])

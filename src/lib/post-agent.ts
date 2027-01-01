@@ -360,8 +360,11 @@ export function spoils(text: string, name: string) {
  */
 export function playBracket(weeks: Array<Map<number, number>>, playedWeeks: number[], rand: () => number) {
   const log: Array<[number, number, number, number, number, number]> = [];
-  const game = (a: number, b: number) => {
-    const week = playedWeeks[Math.floor(rand() * playedWeeks.length)]!;
+  const game = (a: number, b: number, both = false) => {
+    // No week twice: the same man with the same points in the next round looked broken (Jan 1 2027).
+    const left = playedWeeks.filter((w) => !log.some((g) => g[2] === w)), played = both ? left.filter((w) => (weeks[a]?.get(w) ?? 0) > 0 && (weeks[b]?.get(w) ?? 0) > 0) : left;
+    const from = played.length ? played : left.length ? left : playedWeeks;
+    const week = from[Math.floor(rand() * from.length)]!;
     const pa = round1(weeks[a]?.get(week) ?? 0), pb = round1(weeks[b]?.get(week) ?? 0);
     const win = pa > pb ? a : pb > pa ? b : Math.min(a, b);
     log.push([a, b, week, pa, pb, win]);
@@ -369,7 +372,7 @@ export function playBracket(weeks: Array<Map<number, number>>, playedWeeks: numb
   };
   const r1 = [game(0, 7), game(3, 4), game(1, 6), game(2, 5)];
   const sf = [game(r1[0]!, r1[1]!), game(r1[2]!, r1[3]!)];
-  const champ = game(sf[0]!, sf[1]!);
+  const champ = game(sf[0]!, sf[1]!, true);   // the final is never decided by a week off
   return { log, champ };
 }
 
