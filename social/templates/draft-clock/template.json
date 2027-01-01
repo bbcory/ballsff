@@ -1,20 +1,20 @@
 {
-  "id": "draft-clock",
-  "title": "Draft against the clock",
-  "what": "Opens on the autopick, then three names and three seconds a pick, the two worst picks and the two totals.",
-  "formats": [
-    "story"
-  ],
-  "size": "1080x1920",
-  "fps": 30,
-  "offseason": false,
-  "fields": {
-    "through": "scoring and weeks",
-    "rounds": "4 of {round, pick_no, choices 3 of [name, POS, TEAM], pick (-1 = timed out), auto?, say?, pts, games?, short, best {short, pts}, react?, react_pick?}",
-    "cards": "which picks get a result card, worst last",
-    "total": "the four added",
-    "right": "the four best added",
-    "closer": "one line"
-  },
-  "example": "example.json"
+ "id": "draft-clock",
+ "title": "Draft against the clock",
+ "what": "One question, three picks against a clock (one is autopicked), the result after each, then the two totals.",
+ "formats": [
+  "story"
+ ],
+ "size": "1080x1920",
+ "fps": 30,
+ "offseason": false,
+ "fields": {
+  "through": "scoring and weeks",
+  "question": "three short lines",
+  "rounds": "3 of {round, pick_no, choices 3 of [name, POS, TEAM], pick (-1 = timed out), auto?, say?, pts, games, short, best {short, pts}}",
+  "total": "the three added",
+  "right": "the three best added",
+  "closer": "one line"
+ },
+ "example": "example.json"
 }

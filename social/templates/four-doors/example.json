@@ -2,9 +2,9 @@
  "episode": 1,
  "through": "2026, weeks 1-16, PPR points",
  "title": [
-  "pick a door.",
-  "that's your",
-  "running back."
+  "one of these",
+  "is a league",
+  "winner. pick."
  ],
  "mine": 3,
  "switch_to": 4,
@@ -16,14 +16,16 @@
    "team": "IND",
    "pts": 252.1,
    "react": "nice one",
-   "city": "indianapolis"
+   "city": "indy",
+   "why": "points"
   },
   {
    "name": "James Cook",
    "team": "BUF",
    "pts": 272.9,
    "react": "oh, that's good",
-   "city": "buffalo"
+   "city": "buffalo",
+   "why": "points"
   },
   {
    "name": "De'Von Achane",
@@ -33,18 +35,19 @@
    "react": "3 GAMES.",
    "city": "miami",
    "bad": true,
-   "why": "hurt. injured reserve", "why_short": "hurt"
+   "why": "3 games, hurt"
   },
   {
    "name": "Christian McCaffrey",
    "team": "SF",
    "pts": 322.6,
    "react": "oh no.",
-   "city": "san francisco"
+   "city": "san fran",
+   "why": "points"
   }
  ],
  "closer": [
-  "which door",
-  "were you?"
+  "it was door 4.",
+  "which were you?"
  ]
 }

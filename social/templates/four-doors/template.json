@@ -1,22 +1,22 @@
 {
-  "id": "four-doors",
-  "title": "Four doors",
-  "what": "A running back behind each of four doors; pick one, the others open, turn down a switch, open yours.",
-  "formats": [
-    "story"
-  ],
-  "size": "1080x1920",
-  "fps": 30,
-  "offseason": false,
-  "fields": {
-    "through": "which season, weeks and scoring",
-    "mine": "1-4",
-    "switch_to": "1-4",
-    "doors": "4 of {name, team, city, pts, games?, why?, why_short?, bad?, react}",
-    "title": "three lines",
-    "offer": "one line",
-    "no": "one line",
-    "closer": "two lines"
-  },
-  "example": "example.json"
+ "id": "four-doors",
+ "title": "Four doors",
+ "what": "One question, four doors in a square with a clue each, three-two-one, they open one at a time, the bad one is dark red, the end says which door it was.",
+ "formats": [
+  "story"
+ ],
+ "size": "1080x1920",
+ "fps": 30,
+ "offseason": false,
+ "fields": {
+  "through": "season, weeks, scoring",
+  "title": "three short lines",
+  "mine": "1-4",
+  "switch_to": "1-4, must be the best door",
+  "doors": "4 of {name, team, city, pts, games?, why, bad?, react}",
+  "offer": "one line",
+  "no": "one line",
+  "closer": "two lines"
+ },
+ "example": "example.json"
 }

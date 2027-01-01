@@ -1,6 +1,11 @@
 {
  "episode": 1,
  "through": "PPR points, weeks 1-16",
+ "question": [
+  "3 seconds",
+  "a pick.",
+  "how bad?"
+ ],
  "rounds": [
   {
    "round": 1,
@@ -23,7 +28,6 @@
     ]
    ],
    "pick": 1,
-   "react_pick": "my guy",
    "pts": 110.4,
    "games": 12,
    "short": "Saquon",
@@ -53,15 +57,13 @@
     ]
    ],
    "pick": 0,
-   "react_pick": "easy",
    "pts": 23.8,
    "games": 4,
    "short": "A.J. Brown",
    "best": {
     "short": "Olave",
     "pts": 252.3
-   },
-   "react": "23.8??"
+   }
   },
   {
    "round": 6,
@@ -96,44 +98,10 @@
    "best": {
     "short": "Burrow",
     "pts": 333.9
-   },
-   "react": "5 games??"
-  },
-  {
-   "round": 8,
-   "pick_no": 76,
-   "choices": [
-    [
-     "George Kittle",
-     "TE",
-     "SF"
-    ],
-    [
-     "Sam LaPorta",
-     "TE",
-     "DET"
-    ],
-    [
-     "Mark Andrews",
-     "TE",
-     "BAL"
-    ]
-   ],
-   "pick": 0,
-   "react_pick": "finally",
-   "pts": 203.9,
-   "short": "Kittle",
-   "best": {
-    "short": "Kittle",
-    "pts": 203.9
    }
   }
  ],
- "cards": [
-  2,
-  1
- ],
- "total": 417.2,
- "right": 1112.7,
+ "total": 213.3,
+ "right": 908.8,
  "closer": "my dog drafts better"
 }

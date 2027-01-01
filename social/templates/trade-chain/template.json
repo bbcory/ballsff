@@ -1,22 +1,20 @@
 {
-  "id": "trade-chain",
-  "title": "Trade chain",
-  "what": "A bench player traded up in three offers, in order, with each one's real points a game; the second one hurts, the last ask is turned down, then the league votes.",
-  "formats": [
-    "story"
-  ],
-  "size": "1080x1920",
-  "fps": 30,
-  "offseason": false,
-  "fields": {
-    "through": "which weeks and scoring",
-    "chat": "chat name",
-    "members": "e.g. 12 people",
-    "intro": "two lines: what comes before the name, and the button",
-    "start": "{name, short, ppg}",
-    "steps": "exactly 3 of {from, offer[], say, get {name, short, ppg}, undo?, after?}; the second is the one that goes wrong",
-    "ask": "{who, text, answer (two words), reply}",
-    "poll": "two lines"
-  },
-  "example": "example.json"
+ "id": "trade-chain",
+ "title": "Trade chain",
+ "what": "One question (can I turn him into a star?), three trades one at a time, the second one hurts, the last ask is turned down, and the end answers.",
+ "formats": [
+  "story"
+ ],
+ "size": "1080x1920",
+ "fps": 30,
+ "offseason": false,
+ "fields": {
+  "through": "weeks and scoring",
+  "start": "{name, short, ppg}",
+  "goal": "{name, short, ppg}",
+  "steps": "exactly 3 of {from, offer, say, get {name, short, ppg}, after?}; the second is the one that goes wrong",
+  "ask": "{who, text, answer (two words), reply}",
+  "poll": "two lines"
+ },
+ "example": "example.json"
 }

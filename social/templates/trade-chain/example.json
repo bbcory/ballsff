@@ -1,16 +1,15 @@
 {
  "episode": 1,
  "through": "points a game, weeks 1-16, PPR",
- "chat": "the league",
- "members": "12 people",
- "intro": [
-  "started with",
-  "watch."
- ],
  "start": {
   "name": "Courtland Sutton",
   "short": "Sutton",
   "ppg": 5.4
+ },
+ "goal": {
+  "name": "Ja'Marr Chase",
+  "short": "Chase",
+  "ppg": 19.3
  },
  "steps": [
   {
@@ -20,26 +19,19 @@
     "short": "Jones",
     "ppg": 11.3
    },
-   "offer": [
-    "all my WR are hurt.",
-    "Jones for Sutton?"
-   ],
-   "undo": "you sure??",
+   "offer": "Jones for Sutton?",
    "say": "deal"
   },
   {
    "from": "jay",
    "get": {
     "name": "Saquon Barkley",
-    "short": "Barkley",
+    "short": "Saquon",
     "ppg": 9.2
    },
-   "offer": [
-    "Saquon for Jones.",
-    "today only"
-   ],
+   "offer": "Saquon for Jones?",
    "say": "ITS SAQUON. yes",
-   "after": "...i should've looked"
+   "after": "i should've looked"
   },
   {
    "from": "my cousin",
@@ -48,18 +40,15 @@
     "short": "Jefferson",
     "ppg": 16.3
    },
-   "offer": [
-    "Jefferson for Saquon?",
-    "go PSU"
-   ],
-   "say": "DONE. no takebacks"
+   "offer": "Jefferson for Saquon?",
+   "say": "DONE"
   }
  ],
  "ask": {
   "who": "marcus",
-  "text": "Jefferson for your Gibbs?",
+  "text": "Jefferson for your Chase?",
   "answer": "LOL NO",
-  "reply": "you're a coward marcus"
+  "reply": "you're cooked"
  },
  "poll": [
   "Saquon for Jefferson:",

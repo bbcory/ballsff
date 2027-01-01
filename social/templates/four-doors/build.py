@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Four doors in a stadium tunnel: steel doors, a running back behind each. A door slams open, dark, then the lights.
-build.py <out_dir> [episode.json]"""
+"""One question, four steel doors in a square, big enough to read. A full three-two-one, one door is "mine", then they open one
+at a time where they stand; the bad one is dark red. The end says which door was it. build.py <out_dir> [episode.json]"""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 from frame import E, load, need, write
@@ -8,160 +8,113 @@ from frame import E, load, need, write
 out, ep = load(__file__)
 D = ep["doors"]
 need(len(D) == 4, "four doors")
-mine, sw = int(ep["mine"]) - 1, int(ep["switch_to"]) - 1
-need(0 <= mine < 4 and 0 <= sw < 4 and mine != sw, "mine and switch_to are two different doors, 1-4")
+mine, sw = ep["mine"] - 1, ep["switch_to"] - 1
+best = max(range(4), key=lambda i: D[i]["pts"])
+need(best == sw, "the door he would not switch to is the winner")
 
 A = 'data-layout-allow-overlap data-layout-allow-occlusion data-layout-allow-overflow'
-f1 = lambda n: f"{n:,.1f}"
-last = lambda n: n.split()[-1]
-fit = lambda name, big, w: min(big, int(w / max(1, len(name)) / 0.5))
-DX = [30 + i * 260 for i in range(4)]
-
+W, H = 460, 420
+POS = [(60, 570), (560, 570), (60, 1010), (560, 1010)]
 css = """
 @font-face { font-family:"Stencil"; src:url("https://cdn.jsdelivr.net/fontsource/fonts/saira-stencil-one@latest/latin-400-normal.woff2") format("woff2"); }
-#root { background:#1d1a18; }
+#root { background:#17130f; }
 #glow, #grain, #flash { display:none; }
 .full { position:absolute; left:0; top:0; width:1080px; height:1920px; }
-.brick { position:absolute; left:0; top:0; width:1080px; height:1420px; background:
-  repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 66px, #26211d 66px 74px),
-  repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 172px, rgba(38,33,29,.75) 172px 180px),
-  repeating-linear-gradient(23deg, rgba(255,255,255,.035) 0 4px, rgba(0,0,0,.06) 4px 11px),
-  #5d5148; }
-.floor { position:absolute; left:0; top:1420px; width:1080px; height:500px; background:
-  repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 266px, rgba(0,0,0,.35) 266px 270px), linear-gradient(#57544f, #2a2825); }
-.dim { position:absolute; left:0; top:0; width:1080px; height:1920px; background:radial-gradient(ellipse 760px 900px at 50% 38%, rgba(255,236,190,.20) 0, rgba(0,0,0,0) 50%, rgba(0,0,0,.72) 100%); }
-.s { position:absolute; white-space:nowrap; font-family:"Stencil", "League Gothic", sans-serif; text-align:center; line-height:1.25; color:#fff4d6; }
-.i { position:absolute; white-space:nowrap; font-family:"Inter", sans-serif; font-weight:800; text-align:center; line-height:1.25; }
-.g { position:absolute; white-space:nowrap; font-family:"League Gothic", sans-serif; text-transform:uppercase; text-align:center; line-height:1.15; }
-.door { position:absolute; left:0; top:0; width:100%; height:100%; transform-origin:0% 50%; backface-visibility:visible; box-sizing:border-box;
-  background:linear-gradient(100deg, #6f7d86 0, #a7b4bb 18%, #66737c 46%, #8e9ba3 72%, #56626a 100%); border:6px solid #39434a; }
-.plate { position:absolute; background:linear-gradient(#c9d1d6, #8b969d); border-radius:8px; box-shadow:0 5px 8px rgba(0,0,0,.45); }
-.hole { position:absolute; overflow:hidden; background:
-  repeating-linear-gradient(0deg, rgba(0,0,0,0) 0 150px, #2e2a25 150px 168px),
-  repeating-linear-gradient(90deg, #070605 0 70px, #332e28 70px 96px); }
-.lit { position:absolute; left:0; top:0; width:100%; height:100%; opacity:0; background:
-  repeating-conic-gradient(from 150deg at 50% -8%, rgba(255,255,255,.55) 0 4deg, rgba(255,255,255,0) 4deg 11deg),
-  radial-gradient(ellipse 80% 70% at 50% 12%, #ffffff 0, #fff0bd 45%, #e9b54a 100%); }
+.brick { position:absolute; left:0; top:0; width:1080px; height:1920px; background:
+  repeating-linear-gradient(0deg, rgba(0,0,0,.55) 0 6px, transparent 6px 66px),
+  repeating-linear-gradient(90deg, rgba(0,0,0,.28) 0 5px, transparent 5px 158px), #5a4a3d; }
+.dim { position:absolute; left:0; top:0; width:1080px; height:1920px; background:radial-gradient(ellipse 70% 50% at 50% 48%, rgba(255,230,180,.16), rgba(0,0,0,.72) 100%); }
+.s { position:absolute; white-space:nowrap; font-family:"Stencil", sans-serif; text-transform:lowercase; line-height:1.2; text-align:center; color:#fff1cf; left:0; width:1080px; }
+.g { position:absolute; white-space:nowrap; font-family:"League Gothic", sans-serif; text-transform:uppercase; line-height:1.15; text-align:center; color:#15120c; left:0; width:100%; }
+.i { position:absolute; white-space:nowrap; font-family:"Inter", sans-serif; font-weight:800; line-height:1.25; text-align:center; left:0; width:1080px; }
+.hole { position:absolute; overflow:hidden; background:repeating-linear-gradient(90deg,#17130f 0 30px,#241d16 30px 36px); }
+.lit { position:absolute; left:0; top:0; width:100%; height:100%; opacity:0; background:radial-gradient(ellipse 90% 80% at 50% 20%, #fff8dc 0, #f5d67a 60%, #e0b248 100%); }
 .lit.bad { background:radial-gradient(ellipse 80% 70% at 50% 14%, #8a1016 0, #420609 55%, #140203 100%); }
-.in.bad { color:#ffd9d4; }
-.in { position:absolute; left:0; top:0; width:100%; height:100%; opacity:0; color:#15120f; }
+.leaf { position:absolute; left:0; top:0; width:100%; height:100%; transform-origin:0% 50%; border-radius:10px; box-sizing:border-box; border:6px solid #2b3236; background:linear-gradient(105deg,#8b989f 0,#c3ccd1 30%,#97a4ab 55%,#6d7a82 100%); }
 .scr { display:none; }
 """
 cues, js = [], []
 def on(sel, t): js.append(f'tl.set("{sel}", {{ display:"block" }}, {t:.3f});')
 def off(sel, t): js.append(f'tl.set("{sel}", {{ display:"none" }}, {t:.3f});')
-def op(sel, v, t): js.append(f'tl.set("{sel}", {{ opacity:{v} }}, {t:.3f});')
 def fx(sel, frm, to, t, dur, ease="power3.out"):
     js.append(f'tl.fromTo("{sel}", {{ {frm} }}, {{ {to}, duration:{dur}, ease:"{ease}", immediateRender:false }}, {t:.3f});')
+def S(s, top, size, extra="", ident="", cls=""): return f'<div class="s {cls}" {"id=" + chr(34) + ident + chr(34) if ident else ""} style="top:{top}px;font-size:{size}px;{extra}" {A}>{E(s)}</div>'
 
-def leaf(ident, i, w, h):
-    """a steel locker-room door: wired window, number stencilled on it, push bar, kick plate, hinges"""
-    wx, wy = int(w * 0.24), int(h * 0.07)
-    parts = [f'<div class="door" id="{ident}">',
-             f'<div style="position:absolute;left:{wx}px;top:{wy}px;width:{int(w * 0.48)}px;height:{int(h * 0.17)}px;border:{max(6, w // 45)}px solid #39434a;border-radius:10px;background:repeating-linear-gradient(45deg,rgba(0,0,0,0) 0 22px,#6d7a72 22px 24px),repeating-linear-gradient(-45deg,#1c2522 0 22px,#6d7a72 22px 24px)"></div>',
-             f'<div class="s" style="left:0;width:{w - 12}px;top:{int(h * 0.27)}px;font-size:{int(w * 0.46)}px;color:#1e2529" {A}>{i + 1}</div>',
-             f'<div class="s" style="left:0;width:{w - 12}px;top:{int(h * 0.585)}px;font-size:{min(int(w * 0.13), int(w * 1.45 / len(D[i]["city"])))}px;color:#1e2529" {A}>{E(D[i]["city"])}</div>',
-             f'<div class="plate" style="left:{int(w * 0.08)}px;top:{int(h * 0.70)}px;width:{int(w * 0.8)}px;height:{max(20, h // 30)}px"></div>',
-             f'<div class="plate" style="left:{int(w * 0.07)}px;top:{int(h * 0.84)}px;width:{int(w * 0.82)}px;height:{int(h * 0.11)}px"></div>']
-    for hy in (0.14, 0.5, 0.86):
-        parts.append(f'<div class="plate" style="left:0;top:{int(h * hy)}px;width:{max(10, w // 30)}px;height:{h // 14}px"></div>')
-    return "".join(parts) + '</div>'
-
-bad = lambda i: " bad" if D[i].get("bad") else ""
-
-def frame(x, y, w, h, ident, inner, i):
-    return (f'<div style="position:absolute;left:{x - 12}px;top:{y - 12}px;width:{w + 24}px;height:{h + 12}px;background:#2b3136;border-radius:8px 8px 0 0;box-shadow:0 20px 30px rgba(0,0,0,.5)"></div>'
-            f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;perspective:1900px">'
-            f'<div class="hole" style="left:0;top:0;width:{w}px;height:{h}px"><div class="lit{bad(i)}" id="{ident}L"></div><div class="in{bad(i)}" id="{ident}T">{inner}</div></div>'
-            f'{leaf(ident + "D", i, w, h)}</div>')
-
-def inside(d, w, small):
-    n = last(d["name"])
-    extra = f'in {d["games"]} games' if d.get("games") else "points"
-    why = d.get("why", "")
-    if small:
-        return (f'<div class="g" style="left:0;width:{w}px;top:150px;font-size:{fit(n, 78, w - 16)}px" {A}>{E(n)}</div>'
-                f'<div class="g" style="left:0;width:{w}px;top:260px;font-size:112px" {A}>{f1(d["pts"])}</div>'
-                f'<div class="i" style="left:0;width:{w}px;top:410px;font-size:28px" {A}>{extra}</div>'
-                f'<div class="i" style="left:0;width:{w}px;top:456px;font-size:28px" {A}>{E(d.get("why_short", ""))}</div>')
-    return (f'<div class="g" style="left:0;width:{w}px;top:150px;font-size:{fit(n, 190, w - 60)}px" {A}>{E(n)}</div>'
-            f'<div class="g" style="left:0;width:{w}px;top:390px;font-size:340px" {A}>{f1(d["pts"])}</div>'
-            f'<div class="i" style="left:0;width:{w}px;top:800px;font-size:54px" {A}>{extra}</div>'
-            f'<div class="i" style="left:0;width:{w}px;top:884px;font-size:54px" {A}>{E(why)}</div>')
-
-# --- the tunnel wall with the four doors
-body = ['<div class="full" id="wide"><div class="brick"></div><div class="floor"></div><div class="dim"></div>']
+body = ['<div class="brick"></div><div class="dim"></div>']
 for k, line in enumerate(ep["title"]):
-    body.append(f'<div class="s" style="left:0;width:1080px;top:{232 + k * 104}px;font-size:82px" {A}>{E(line)}</div>')
-body.append(f'<div class="i" style="left:0;width:1080px;top:556px;font-size:38px;color:#d9ccae" {A}>{E(ep["through"])}</div>')
+    body.append(S(line, 190 + k * 118, 96))
 for i, d in enumerate(D):
-    body.append(frame(DX[i], 680, 240, 640, f"w{i}", inside(d, 240, True), i))
-x = DX[mine]
-body.append(f'<div class="scr" id="pickring" style="position:absolute;left:{x - 20}px;top:660px;width:280px;height:670px;border:12px solid #ffcc33;border-radius:12px;box-sizing:border-box"></div>')
-body.append(f'<div class="s scr" id="pickword" style="left:{x}px;width:240px;top:1346px;font-size:64px;color:#ffcc33" {A}>mine</div>')
-body.append(f'<div class="s" id="count3" style="left:0;width:1080px;top:1440px;font-size:150px;display:none" {A}>3</div>'
-            f'<div class="s scr" id="count2" style="left:0;width:1080px;top:1440px;font-size:150px" {A}>2</div>'
-            f'<div class="s scr" id="count1" style="left:0;width:1080px;top:1440px;font-size:150px" {A}>1</div>')
-body.append(f'<div class="i scr" id="offer" style="left:90px;width:720px;top:1450px;font-size:66px;background:#fff;color:#111;border-radius:44px;line-height:118px" {A}>{E(ep["offer"])}</div>'
-            f'<div class="i scr" id="no" style="left:270px;width:720px;top:1588px;font-size:66px;background:#0a84ff;color:#fff;border-radius:44px;line-height:118px" {A}>{E(ep["no"])}</div></div>')
-# --- one door up close
+    x, y = POS[i]
+    bad = bool(d.get("bad"))
+    ink = "#ffd9d4" if bad else "#15120c"
+    inside = (f'<div class="g" style="top:6px;font-size:{min(120, int(420 / len(d["name"]) / 0.43))}px;color:{ink}" {A}>{E(d["name"])}</div>'
+              f'<div class="g" style="top:120px;font-size:200px;color:{ink}" {A}>{d["pts"]:.1f}</div>'
+              f'<div class="i" style="width:100%;top:314px;font-size:72px;color:{ink}" {A}>{E(d.get("why", "points"))}</div>')
+    body.append(f'<div class="hole" style="left:{x}px;top:{y}px;width:{W}px;height:{H}px"><div class="lit{" bad" if bad else ""}" id="L{i}"></div><div id="T{i}" style="position:absolute;left:0;top:0;width:100%;height:100%;opacity:0">{inside}</div></div>')
+    body.append(f'<div style="position:absolute;left:{x}px;top:{y}px;width:{W}px;height:{H}px"><div class="leaf" id="D{i}">'
+                f'<div class="s" style="width:100%;top:20px;font-size:220px;color:#1e2529" {A}>{i + 1}</div>'
+                f'<div class="s" style="width:100%;top:284px;font-size:84px;color:#1e2529" {A}>{E(d["city"])}</div></div></div>')
+for ident, i, color in (("ring", mine, "#ffcc33"),):
+    x, y = POS[i]
+    body.append(f'<div class="scr" id="{ident}" style="position:absolute;left:{x - 18}px;top:{y - 18}px;width:{W + 36}px;height:{H + 36}px;border:16px solid {color};border-radius:18px;box-sizing:border-box"></div>')
+    body.append(f'<div class="s scr" id="mw" style="left:{x}px;width:{W}px;top:{y + H - 6}px;font-size:84px;color:#111;background:#ffcc33;border-radius:18px;line-height:96px" {A}>mine</div>')
+body.append(f'<div class="s scr" id="count" style="left:435px;width:210px;top:895px;font-size:150px;line-height:210px;background:#111;border-radius:105px" {A}></div>')
+for n in (3, 2, 1):
+    body.append(f'<div class="s scr" id="n{n}" style="left:435px;width:210px;top:895px;font-size:150px;line-height:210px" {A}>{n}</div>')
+body.append(f'<div class="i scr" id="offer" style="left:90px;width:700px;top:1450px;font-size:80px;background:#fff;color:#111;border-radius:60px;line-height:140px" {A}>{E(ep["offer"])}</div>'
+            f'<div class="i scr" id="no" style="left:330px;width:700px;top:1610px;font-size:80px;background:#1689ff;color:#fff;border-radius:60px;line-height:140px" {A}>{E(ep["no"])}</div>')
 for i, d in enumerate(D):
-    body.append(f'<div class="full scr" id="room{i}"><div class="brick"></div><div class="floor"></div><div class="dim"></div><div id="cam{i}" class="full">'
-                f'{frame(150, 270, 780, 1150, f"z{i}", inside(d, 780, False), i)}</div>'
-                f'<div class="s scr" id="re{i}" style="left:0;width:1080px;top:1480px;font-size:{min(110, fit(d["react"], 120, 900))}px" {A}>{E(d["react"])}</div></div>')
+    body.append(S(d["react"], 1455, 110, "color:#ff8d85" if d.get("bad") else "", f"re{i}", "scr"))
+for k, line in enumerate(ep["closer"]):
+    body.append(S(line, 1445 + k * 120, 96, "color:#ffcc33", f"cl{k}", "scr"))
+body.append(f'<div class="i" style="top:1760px;font-size:44px;color:#d9ccae" {A}>{E(ep["through"])}</div>')
 
-# --- three, two, one, slow enough to choose; then he takes a door
+# --- the question and the count
+cues.append([0.05, "impact", 0.9])
+t = 1.2
+on("#count", t)
 for k, n in enumerate((3, 2, 1)):
-    at = k * 0.75
-    on(f"#count{n}", at)
+    u = t + k * 0.9
+    on(f"#n{n}", u); cues.append([u, "tick", 1.0])
     if k:
-        off(f"#count{4 - k}", at)
-    cues.append([at, "tick", 1.0])
-off("#count1", 2.25)
-on("#pickring", 2.25); on("#pickword", 2.25)
-cues.append([2.25, "slap", 1.0])
-t = 2.65
+        off(f"#n{4 - k}", u)
+t += 2.7
+off("#n1", t); off("#count", t)
+on("#ring", t); on("#mw", t); cues.append([t, "slap", 1.0])
+t += 0.9
 
-def open_room(i, t, hold, wait=0.18, dark=0.17):
-    """cut to the door, it slams open on black, then the lights come on"""
-    off("#wide", t); on(f"#room{i}", t)
-    cues.append([t, "swish", 0.6])
-    a = t + wait
-    js.append(f'tl.to("#z{i}D", {{ rotationY:-104, duration:0.13, ease:"power4.in" }}, {a:.3f});')
-    cues.append([a + 0.12, "impact", 1.0])
-    # the swung door is a sliver at the edge: no half words on it
-    js.append(f'tl.set("#z{i}D .s", {{ opacity:0 }}, {a + 0.12:.3f});')
-    fx(f"#room{i}", "x:-30", "x:0", a + 0.13, 0.3, "elastic.out(1,0.2)")
-    b = a + 0.13 + dark
-    js.append(f'tl.set("#z{i}L", {{ opacity:1 }}, {b:.3f});')
-    op(f"#z{i}T", 1, b)
-    cues.append([b, "ding" if D[i]["pts"] > 100 else "buzz", 1.0])
-    on(f"#re{i}", b + 0.22)
-    fx(f"#re{i}", "scale:0.7", "scale:1", b + 0.22, 0.14, "back.out(2)")
-    end = b + hold
-    off(f"#room{i}", end); on("#wide", end)
-    # back on the wall it stands open
-    for sel, val in ((f"#w{i}D", "scaleX:0.07"), (f"#w{i}L", "opacity:1"), (f"#w{i}T", "opacity:1")):
-        js.append(f'tl.set("{sel}", {{ {val} }}, {end:.3f});')
-    return end
+last = None
+def open_door(i, t, hold):
+    global last
+    if last is not None:
+        off(f"#re{last}", t)
+    if i == mine:
+        off("#mw", t)
+    fx(f"#D{i}", "scaleX:1", "scaleX:0.06", t, 0.4, "power2.inOut")
+    js.append(f'tl.set("#D{i} .s", {{ opacity:0 }}, {t + 0.2:.3f});')
+    js.append(f'tl.set("#L{i}", {{ opacity:1 }}, {t:.3f}); tl.set("#T{i}", {{ opacity:1 }}, {t:.3f});')
+    cues.extend([[t, "whoosh", 0.7], [t + 0.35, "buzz" if D[i].get("bad") else "ding", 1.0]])
+    on(f"#re{i}", t + 0.4)
+    fx(f"#re{i}", "scale:0.7", "scale:1", t + 0.4, 0.2, "back.out(2.4)")
+    last = i
+    return t + hold
 
 others = [i for i in range(4) if i not in (mine, sw)]
 for i in others:
-    t = open_room(i, t, 0.42, 0.08, 0.08)
+    t = open_door(i, t, 2.1)
+off(f"#re{last}", t); last = None
 on("#offer", t); cues.append([t, "popup", 1.0])
-on("#no", t + 0.5); cues.append([t + 0.5, "pop", 1.0])
-t += 1.15
+on("#no", t + 0.8); cues.append([t + 0.8, "pop", 1.0])
+t += 2.1
 off("#offer", t); off("#no", t)
-t = open_room(sw, t, 0.9)
-quiet = [[t + 0.05, t + 0.55]]
-off("#pickword", t)
-t = open_room(mine, t, 1.2, 0.6)
-
-# --- back on the four doors, all open
-for k, line in enumerate(ep["closer"]):
-    body.append(f'<div class="s scr" id="cl{k}" style="left:0;width:1080px;top:{1390 + k * 112}px;font-size:96px;color:#ffcc33" {A}>{E(line)}</div>')
-on("#cl0", t + 0.15); on("#cl1", t + 0.15)
-cues.append([t + 0.15, "pop", 1.0])
-TOTAL = t + 1.4
+t = open_door(sw, t, 2.4)
+off(f"#re{last}", t)
+t += 0.8
+t = open_door(mine, t, 2.3)
+quiet = []
+off(f"#re{mine}", t)
+on("#cl0", t); cues.append([t, "pop", 1.0])
+on("#cl1", t + 0.9); cues.append([t + 0.9, "pop", 1.0])
+TOTAL = t + 2.8
 
 write(out, "four_doors", css, "\n".join(body), "\n".join(js), TOTAL, {"events": cues, "quiet": quiet})
