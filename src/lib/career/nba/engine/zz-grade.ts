@@ -41,6 +41,9 @@ export const NIGHTS: Night[] = [
   ["quiet: 0-1, loses", "C", 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, false, false],
   ["big: 18 pts 8-12, 12 boards, wins", "A", 0, 1, 8, 3, 0, 2, 2, 4, 2, 12, 1, true, true],
   ["star 30 pts 12-18, 6 turnovers, loses", "B", 2, 2, 10, 4, 3, 3, 4, 2, 1, 3, 6, false, true],
+  ["chucker star: 8-24 all forced, loses", "-", 8, 16, 0, 0, 2, 2, 1, 1, 0, 2, 2, false, true],
+  ["chucker bench: 2-10 all forced", "-", 2, 8, 0, 0, 0, 0, 0, 1, 0, 1, 1, false, false],
+  ["tough shot maker star: 14-24 all forced, wins", "-", 14, 10, 0, 0, 3, 4, 3, 2, 1, 4, 2, true, true],
 ];
 export function markNight(n: Night, rule: number) {
   const [, , fm, fx, gm, gx, threes, ft, ast, stops, take, reb, tov, won, star] = n;
