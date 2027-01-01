@@ -846,6 +846,13 @@ jobs:
             echo "SUMMARY six screens $sport: exit $rc; steps $(grep -c 'taps so far' "$RUNNER_TEMP/six-$sport.log"); $(grep -E 'stopped|page error|nothing to tap' "$RUNNER_TEMP/six-$sport.log" | head -4 | cut -c1-120 | tr '\n' ' ')" | tee -a "$RUNNER_TEMP/tour.log"
             tail -5 "$RUNNER_TEMP/six-$sport.log" | cut -c1-200
           done
+          cp "$RUNNER_TEMP/shim/chrome" "$RUNNER_TEMP/shim/google-chrome"
+          for e in enfl390 enba390; do
+            timeout 900 bun ../tool/scripts/crash-rounds/once/walk.tmp.ts ../tool/scripts/crash-rounds/once/$e.json > "$RUNNER_TEMP/$e.log" 2>&1; rc=$?
+            mkdir -p "$RUNNER_TEMP/shots/ending"
+            grep -a '^PIC ' "$RUNNER_TEMP/$e.log" | while read -r _ name n data; do echo "$data" | base64 -d > "$RUNNER_TEMP/shots/ending/$name-$n.jpg"; done
+            echo "SUMMARY big ending $e: exit $rc; $(grep -a '^SAY' "$RUNNER_TEMP/$e.log" | cut -c1-400 | tr '\n' ' ')" | tee -a "$RUNNER_TEMP/tour.log"
+          done
           STRICT=0 bash scripts/gameday/modes-server.sh > "$RUNNER_TEMP/modes.log" 2>&1 &
           for i in $(seq 1 90); do curl -s -o /dev/null http://127.0.0.1:5261/ && break; sleep 2; done
           OUT="$RUNNER_TEMP/shots/drills" timeout 900 bun scripts/gameday/drills.ts > "$RUNNER_TEMP/drills.log" 2>&1; rc=$?
