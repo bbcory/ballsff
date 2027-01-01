@@ -25,6 +25,8 @@ export interface Walker {
   hands?(): import("./you-body").Body;
 }
 export interface Town {
+  /** Where he stands, told by the street he is on: asked for as he starts something that takes him away (next-mark.ts). */
+  where?: Partial<Record<Part, () => import("../../src/lib/park/town").CitySpot>>;
   /** All parts are in this page (else each is a page of its own, as before). */
   on: boolean;
   at: Part;

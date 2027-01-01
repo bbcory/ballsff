@@ -2,7 +2,7 @@
  * City · the career he came in from (components/park/town-screen.tsx says, on the window around this page): the town shows that one.
  * From Park's door, or by itself in a browser, there is none, and the career played last stands as before.
  */
-import type { CityAsk } from "@/lib/park/town";
+import type { CityAsk, CitySpot } from "@/lib/park/town";
 
 export function asked(): CityAsk | null {
   try {
@@ -11,6 +11,14 @@ export function asked(): CityAsk | null {
   } catch {
     return null;
   }
+}
+let been = false;
+/** Where he stood when he left for what he started out here, said once, by the street it was on. Null: he comes in as anybody does. */
+export function backTo(place: CitySpot["place"]): CitySpot | null {
+  const b = asked()?.back;
+  if (been || !b || b.place !== place) return null;
+  been = true;
+  return b;
 }
 /** The careers the street may talk about: the one he came from and no other; from Park's door, all of them, newest first. */
 export const theirs = <T extends { sport: string; slot: number; updated: number }>(cards: T[]): T[] => {

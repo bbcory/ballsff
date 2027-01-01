@@ -4,6 +4,7 @@
 import { fitted, sliced } from "./slice";
 import { SIGN_TOP } from "./out";
 import { nextAt, second } from "./next-mark";
+import { backTo } from "./from-career";
 import { ElsewhereTale } from "./elsewhere-tale";
 import * as THREE from "three";
 import { sunPass } from "./sun";
@@ -454,6 +455,7 @@ if (LIVE) {
     };
     // (Built while he still walks Coral Street it leaves his camera alone: one camera for all the streets.)
     if (!town.on || town.elsewhere || town.at === "hoops") hand.look(me.yaw);
+    if (town.on) (town.where ??= {}).hoops = () => ({ place: now?.id === "gym" ? "gym" : "street", x: me.x, z: me.z, heading: me.heading });
     // The corner: a blink of dark, and he is in the other street, still going. The thumb that was held carries him straight on, whichever
     // way the new street lies on the screen, until it is lifted (`bend`: how far the push is turned).
     const blink = el("div", "inset:0;background:#0b0d14;opacity:0;transition:opacity .14s;pointer-events:none");
@@ -574,6 +576,9 @@ if (LIVE) {
           bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
           pushed = push2 ?? 0;
         }
+        // (Back from what he started out here: where he stood.)
+        const b = Number.isFinite(x) ? null : backTo(now.id === "gym" ? "gym" : "street");
+        if (b) Object.assign(me, { x: b.x, z: b.z, heading: b.heading, yaw: b.heading }), hand.look(b.heading);
         u.into(now.scene);
         void cageTale.look();
       };

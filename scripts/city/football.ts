@@ -3,6 +3,7 @@
 // (town.html) it is the third part: Coral Street's player, picture maker and hour, come into past the top of that street.
 import { SIGN_TOP } from "./out";
 import { nextAt, second } from "./next-mark";
+import { backTo } from "./from-career";
 import { ElsewhereTale } from "./elsewhere-tale";
 import * as THREE from "three";
 import { sunPass } from "./sun";
@@ -129,6 +130,7 @@ const wider = (by: number) => {
   if (Math.abs(now.cam.fov - fov) > 0.01) (now.cam.fov = fov), now.cam.updateProjectionMatrix();
 };
 if (!town.on || town.elsewhere) hand.look(me.yaw);
+if (town.on) (town.where ??= {}).field = () => ({ place: "field", x: me.x, z: me.z, heading: me.heading });
 /** Come from Coral Street with the thumb held: how far the push is turned until it is lifted; and the way it was pushed. */
 const held = { bend: 0, by: 0, on: false };
 
@@ -329,6 +331,9 @@ if (town.on) {
       Object.assign(me, { x: ax, z: az, heading: Math.PI, yaw: Math.PI, back: CAM.back, ring: false });
     }
     hand.look(Math.PI);
+    // (Back from what he started out here: where he stood.)
+    const b = Number.isFinite(x) ? null : backTo("field");
+    if (b) Object.assign(me, { x: b.x, z: b.z, heading: b.heading, yaw: b.heading }), hand.look(b.heading);
     held.bend = push2 === null ? 0 : turnTo(push2, Math.PI / 2);
     held.by = push2 ?? 0;
     town.you?.()?.into(now.scene);

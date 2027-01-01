@@ -8,6 +8,7 @@
 //   between two in the last ten seconds and since the start. The badge is one line until tapped; a tap opens it and copies
 //   the numbers. Turning the phone and the Day / Night button change the picture inside the page, without loading it again.
 import { nextAt } from "./next-mark";
+import { backTo } from "./from-career";
 import { Restful } from "@/lib/rebuild/restful";
 import { sliced } from "./slice";
 import * as THREE from "three";
@@ -1040,7 +1041,10 @@ const me = { home: false, eye: Math.PI, x: 0, z: 0, heading: Math.PI, yaw: Math.
     if (!u) return;
     if (!me.set) {
       [me.x, me.z, me.heading, me.set] = [u.at[0], u.at[2], u.at[3], true];
-      if (town.on && !town.elsewhere) lost = [me.x, me.z];
+      const b = backTo("coral");
+      if (b) (me.x = b.x), (me.z = b.z), (me.heading = me.yaw = me.eye = b.heading), hand?.look(b.heading);
+      else if (town.on && !town.elsewhere) lost = [me.x, me.z];
+      if (town.on) (town.where ??= {}).coral = () => ({ place: "coral", x: me.x, z: me.z, heading: me.heading });
     }
     edgesStand();
     skate?.shows(!telling && !me.shop, me, me.speed);

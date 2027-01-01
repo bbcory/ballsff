@@ -36,7 +36,7 @@ import { Sheet } from "@/components/rebuild/app/sheet";
 import { Pills } from "@/components/rebuild/app/stage";
 import { RebuildBar } from "@/components/rebuild/app/bar";
 import { haptic } from "@/lib/haptics";
-import { townOn, type CityAsk } from "@/lib/park/town";
+import { townOn, type CityAsk, type CitySpot } from "@/lib/park/town";
 import { freePainter } from "./tale/people";
 import { AfterGame } from "./after";
 import { teamVars } from "./bits";
@@ -212,6 +212,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   const unread = useRef(false);
   // ── the City (the career lives there; the menus stay as they are) ──
   const [city, setCity] = useState(false);
+  /** What he started out in the City: where he stood, and whether it has come on screen yet. When it is over (done or backed out of) he is put back there. */
+  const owed = useRef<{ spot: CitySpot | null; seen: boolean } | null>(null);
+  const [cityBack, setCityBack] = useState<CitySpot | null>(null);
   /** He started the thing from the City: the way back is offered (never taken by itself: it is a load). */
   const [fromCity, setFromCity] = useState(false);
   /** After the last game everything still waiting comes, three at a time: how many of these three have been read. */
@@ -223,6 +226,14 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     setHeld(null);
   });
 
+  /** Something he started out in the City is on the screen. */
+  const away = !!(todo || drill || game || ride || after || draft || busy || bye || (reading && open?.save.story.queue.length));
+  useEffect(() => {
+    const o = owed.current;
+    if (!o) return;
+    if (away) o.seen = true;
+    else if (o.seen) (owed.current = null), setCityBack(o.spot), setCity(true);
+  }, [away]);
   if (!open)
     return (
       <div className="rebuild gmd rx-hub">
@@ -311,7 +322,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     : null;
   const nextGame = now.todos.find((t) => t.kind === "game");
   /** The City, from any button or result of his career. */
-  const openCity = () => (haptic("light"), setCity(true));
+  const openCity = () => (haptic("light"), (owed.current = null), setCityBack(null), setCity(true));
   // (The City can write this save itself: "Keep it" in the barber's chair. Then it is read again first, or the next thing he did was refused and lost.)
   const movedInTown = async () => {
     if (!(await movedSince(save, () => loadCareer(sport, slot)))) return false;
@@ -561,7 +572,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               </>
             }
             city={townOn(true) ? { back: fromCity, open: openCity } : null}
-            onNext={(t) => (setFromCity(false), drills(t) ? void practise(t) : start(t))}
+            onNext={(t) => ((owed.current = null), setFromCity(false), drills(t) ? void practise(t) : start(t))}
             onAlso={start}
             onSkip={next && drills(next) ? (t) => practised(t, 60, true) : null}
             onRead={() => (haptic("light"), setReading(true))}
@@ -654,21 +665,22 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         <Suspense fallback={null}>
           <TownScreen
             back="Back to your career"
-            ask={{ sport, slot, colors: { c: colors.c, c2: colors.c2 }, next: cityNext(next, sport), game: next?.kind === "game" ? null : (now.todos.find((t) => t.kind === "game") ?? null) }}
+            ask={{ sport, slot, colors: { c: colors.c, c2: colors.c2 }, next: cityNext(next, sport), game: next?.kind === "game" ? null : (now.todos.find((t) => t.kind === "game") ?? null), back: cityBack }}
             onBack={() => {
               setCity(false);
               setFromCity(false);
               void movedInTown().then((moved) => !moved && heard());
             }}
-            onGo={(game) => {
+            onGo={(game, back) => {
               setCity(false);
               void movedInTown().then((moved) => {
               // (Read again: he is on his page with the same thing to do.)
-              if (moved) return;
+              if (moved) return void (setCityBack(back ?? null), setCity(true));
               heard();
               const t = game ? now.todos.find((x) => x.kind === "game") : next;
               if (!t) return;
               setFromCity(true);
+              owed.current = { spot: back ?? null, seen: false };
               if (drills(t)) void practise(t);
               else start(t);
               });

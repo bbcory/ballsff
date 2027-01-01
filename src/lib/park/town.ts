@@ -21,6 +21,13 @@ export const TOWN_FRAME = "bb-town";
 /** What Park's screen hands the page, on its own window, for as long as the town is open: where the town's code is. */
 export const TOWN_KEY = "BB_TOWN";
 
+/** Where he stood in the City: the street, the spot (feet) and the way he faced. */
+export interface CitySpot {
+  place: "coral" | "street" | "gym" | "field";
+  x: number;
+  z: number;
+  heading: number;
+}
 /** What a career hands the town when it opens it: which one, and the one next thing with its place (scripts/city/next-mark.ts). */
 export interface CityAsk {
   /** His team's two colors: what he has on in the City while he has picked no clothes of his own. */
@@ -30,9 +37,11 @@ export interface CityAsk {
   next: { at: "home" | "gym" | "lot"; title: string; go: string } | null;
   /** The next game, where `next` is something else: it stays one tap away. */
   game?: { title: string } | null;
+  /** He is coming back from what he started out there: to where he stood. */
+  back?: CitySpot | null;
 }
 /** Which street he starts on, so that the thing is on it. */
-export const townPage = (ask?: CityAsk | null): string => (ask?.next?.at === "gym" ? `${TOWN_PAGE}?place=gym` : ask?.next?.at === "lot" ? `${TOWN_PAGE}?place=field` : TOWN_PAGE);
+export const townPage = (ask?: CityAsk | null): string => (ask?.back ? (ask.back.place === "coral" ? TOWN_PAGE : `${TOWN_PAGE}?place=${ask.back.place}`) : ask?.next?.at === "gym" ? `${TOWN_PAGE}?place=gym` : ask?.next?.at === "lot" ? `${TOWN_PAGE}?place=field` : TOWN_PAGE);
 /**
  * Whether the page may run the code at this address: only the app's own (the same site as the page), never one from elsewhere.
  * (The page asks this before it loads anything, so a made-up link to it can start nothing.)

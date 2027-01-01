@@ -4,6 +4,8 @@
  */
 import * as THREE from "three";
 import { asked } from "./from-career";
+import { town } from "./town";
+import type { CitySpot } from "../../src/lib/park/town";
 
 /** Where each stands (feet), and how close counts as there. */
 const SPOT = {
@@ -49,7 +51,7 @@ function make() {
   go.type = "button";
   go.textContent = next.go;
   go.style.cssText = "position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));z-index:10;min-width:132px;max-width:60vw;height:64px;padding:0 20px;border:0;border-radius:16px;background:#f0b84a;color:#20242c;font:800 19px system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.4);display:none";
-  const start = (game?: boolean) => ((go.disabled = line.disabled = true), (window.parent as unknown as { BB_TOWN?: { go?: (game?: boolean) => void } }).BB_TOWN?.go?.(game));
+  const start = (game?: boolean) => ((go.disabled = line.disabled = true), (window.parent as unknown as { BB_TOWN?: { go?: (game?: boolean, back?: CitySpot) => void } }).BB_TOWN?.go?.(game, town.where?.[town.at]?.()));
   go.onclick = () => start();
   line.onclick = () => start(!!ask.game);
   document.body.append(line, go);

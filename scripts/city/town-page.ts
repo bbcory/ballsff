@@ -13,6 +13,12 @@ import { watchScreen } from "../../src/lib/rebuild/phone-report";
 const report = watchScreen("The City", () => ({ level: (window as unknown as { SHARP?: { level: number } }).SHARP?.level ?? 0, sharp: town.r?.getPixelRatio() ?? 0, paint: town.paint }), undefined, 0);
 // (Back takes the whole frame away: that is leaving, not falling over.)
 window.addEventListener("pagehide", () => report.close());
+// (And its graphics go with it, now. Left to be collected, a City that was closed stayed on the chip: a second one beside a game's or another City's took
+// the phone past what a page may hold, and it was thrown out.)
+window.addEventListener("pagehide", () => {
+  town.r?.forceContextLoss();
+  town.r?.dispose();
+});
 
 const q = new URLSearchParams(location.search);
 for (const k of ["walk", "fit"]) if (!q.has(k)) q.set(k, "1");

@@ -3,7 +3,7 @@
  * Nothing of the town is fetched before this screen is open; Back takes the frame away, and with it everything the town held.
  */
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ComponentType } from "react";
-import { TOWN_FRAME, TOWN_KEY, TOWN_PAGE, townPage, type CityAsk } from "@/lib/park/town";
+import { TOWN_FRAME, TOWN_KEY, TOWN_PAGE, townPage, type CityAsk, type CitySpot } from "@/lib/park/town";
 import { useAuth } from "@/lib/auth";
 import type { Walking } from "@/lib/park/net/city-friends";
 import { friendsOn } from "@/lib/park/net/city-friends-switch";
@@ -34,7 +34,7 @@ interface Told {
   retry?: () => void;
   /** From a career: which one, what is next, and how to start it. */
   ask?: CityAsk;
-  go?: (game?: boolean) => void;
+  go?: (game?: boolean, back?: CitySpot) => void;
   /** He can walk: the cover comes off (town-page.ts). */
   walking?: () => void;
   /** While he is in a room with a friend. */
@@ -44,7 +44,7 @@ interface Told {
 /** The last look at the place a career left, to stand in front while the town is put up again: it never looks like loading. (One small picture, in memory only.) */
 let left: { of: string; url: string } | null = null;
 
-export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBack: () => void; ask?: CityAsk; onGo?: (game?: boolean) => void; back?: string }) {
+export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBack: () => void; ask?: CityAsk; onGo?: (game?: boolean, back?: CitySpot) => void; back?: string }) {
   /** Where the town's code is; then the frame is shown. (null: still asking. false: it could not be had.) */
   const [told, setTold] = useState<Told | null | false>(null);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -83,7 +83,7 @@ export function TownScreen({ onBack, ask, onGo, back = "Back to Park" }: { onBac
     void import("@/components/park/town/code").then(
       (m) => {
         if (gone) return;
-        const t: Told = { code: m.where, start: m.start, failed: () => !gone && setTold(false), retry, ...(ask ? { ask } : {}), ...(onGo ? { go: (game?: boolean) => (keepLook(), onGo(game)) } : {}), walking: () => !gone && setWalks(true) };
+        const t: Told = { code: m.where, start: m.start, failed: () => !gone && setTold(false), retry, ...(ask ? { ask } : {}), ...(onGo ? { go: (game?: boolean, back?: CitySpot) => (keepLook(), onGo(game, back)) } : {}), walking: () => !gone && setWalks(true) };
         hold[TOWN_KEY] = t;
         setTold(t);
       },
