@@ -73,7 +73,7 @@ css = f"""
 .cn {{ font-size:84px; line-height:1.05; }}
 .cn .mv {{ font-family:Inter, sans-serif; font-size:40px; width:auto; margin-left:10px; }}
 .cl {{ font-size:30px; font-weight:800; color:rgba(255,255,255,.8); margin-top:6px; }}
-#cta {{ position:absolute; left:{L}px; top:1160px; width:{W}px; height:72px; border-radius:16px; border:2px solid {GOLD}; background:#16140c; display:flex; align-items:center; justify-content:center; text-align:center; }}
+#cta {{ position:absolute; left:{L}px; top:1160px; width:{W}px; min-height:72px; padding:10px 24px; line-height:1.2; box-sizing:border-box; border-radius:16px; border:2px solid {GOLD}; background:#16140c; display:flex; align-items:center; justify-content:center; text-align:center; }}
 #c1 {{ font-size:32px; font-weight:900; }}
 """
 order = [t_of[r["rank"]] for r in rows]

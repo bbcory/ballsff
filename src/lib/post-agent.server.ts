@@ -86,6 +86,8 @@ async function videoUses(today: string): Promise<Array<Use & { made: boolean }>>
 const failedOf = (r: { checks?: Record<string, unknown> | null }) => (Array.isArray(r.checks?.["failed"]) ? (r.checks["failed"] as unknown[]).map(String) : []);
 /** A video that fails its check is replaced by another template at most this many times per slot. */
 const MAX_STAND_INS = 2;
+/** A slot stops trying other templates after this many that were built and then couldn't be written. */
+const MAX_MISSES = 3;
 /** How far back results count. */
 const TASTE_DAYS = 28;
 
@@ -867,14 +869,17 @@ export async function writeDue(now = Date.now(), max = 4) {
       } else {
         // One whose main player led a video a few days ago is kept back, in case nothing else can be made.
         let again: Built | null = null;
+        // Each wording that can't be written has already used its AI tries: after MAX_MISSES the slot is given up, not the whole list walked.
+        let misses = 0;
         const take = async (t: PostTemplate, b: Built) => {
           const w = await write(b);
-          if (!w.ok) { why ||= w.error; return false; }
+          if (!w.ok) { misses++; why ||= w.error; return false; }
           built = t === row.template ? b : { ...b, swap: `Swapped from ${row.template}: ${why}` };
           words = w;
           return true;
         };
         for (const t of order) {
+          if (misses >= MAX_MISSES) break;
           const b = await build(t);
           if ("fail" in b) { built = { fail: (why ||= b.fail) }; continue; }
           if (row.platform === "tiktok" && !news(t) && mainIds(b.template, b.facts["ids"]).some((id) => near.has(id))) {
@@ -1167,9 +1172,10 @@ export async function runPostAgent(now = Date.now()) {
   const written = await writeDue(now);
   const queue = await queueDue(now, s);
   const sync = await syncQueued(now);
-  const results = await readResults(now, s).catch(() => ({ results: 0 }));
   const warn = s.enabled ? await warnUnmade(now).catch(() => ({ warned: 0 })) : { warned: 0 };
   const summary = await dailySummary(now).catch(() => ({ summary: 0 }));
+  // Last: a slow Buffer must not hold up the warning or the summary.
+  const results = await readResults(now, s).catch(() => ({ results: 0 }));
   return { enabled: s.enabled, planned, ...recheck, ...warn, ...written, ...queue, ...sync, ...results, ...summary };
 }
 
