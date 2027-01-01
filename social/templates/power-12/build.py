@@ -68,7 +68,7 @@ css = f"""
 .mv {{ font-size:28px; font-weight:900; width:84px; text-align:right; }}
 .mv.up {{ color:{GREEN}; }} .mv.dn {{ color:#ff6b6b; }} .mv.eq {{ color:rgba(255,255,255,.4); }} .mv.new {{ color:{GOLD}; }}
 .tv {{ width:100px; text-align:right; font-size:44px; }}
-.call {{ position:absolute; left:{L}px; top:{Y0 + 2 * RH}px; width:{W}px; height:260px; border-radius:22px; background:rgba(10,10,13,.96); border:3px solid; padding:24px 28px; }}
+.call {{ position:absolute; left:{L}px; top:{Y0 + 2 * RH}px; width:{W}px; height:260px; border-radius:22px; background:#0a0a0d; border:3px solid; padding:24px 28px; opacity:0; }}
 .ch {{ font-size:28px; font-weight:900; letter-spacing:.12em; }}
 .cn {{ font-size:84px; line-height:1.05; }}
 .cn .mv {{ font-family:Inter, sans-serif; font-size:40px; width:auto; margin-left:10px; }}
@@ -85,12 +85,12 @@ T.forEach((t, i) => tl.fromTo("#r" + i, {{ opacity: 0, x: 120 }}, {{ opacity: 1,
 tl.fromTo("#r0", {{ scale: 1.12 }}, {{ scale: 1, duration: 0.35, ease: "power4.in", immediateRender: false }}, {T_ONE:.3f});
 tl.fromTo("#flash", {{ opacity: 0 }}, {{ opacity: 0.3, duration: 0.05 }}, {T_ONE + 0.3:.3f});
 tl.to("#flash", {{ opacity: 0, duration: 0.4 }}, {T_ONE + 0.35:.3f});
-// The next thing is on screen before the last one leaves: the rows go only once a card is there to replace them, and a card is
-// solid at once (its scale does the landing). Fading both on a slow start left the screen empty for two frames.
+// The next thing is on screen before the last one leaves: the rows go only once a card is there to replace them, and a card
+// is a clean cut, solid at once (its scale does the landing). Fading both on a slow start left the screen empty for two frames.
 tl.to("#rows", {{ autoAlpha: 0, duration: 0.15 }}, {(T_RISE if rise else T_FALL if fall else T_CTA) + 0.1:.3f});
 ["#rise", "#fall"].forEach((c, i) => {{
   const t = [{T_RISE:.3f}, {T_FALL:.3f}][i];
-  tl.fromTo(c, {{ opacity: 0 }}, {{ opacity: 1, duration: 0.07 }}, t);
+  tl.set(c, {{ opacity: 1 }}, t);
   tl.fromTo(c, {{ scale: 1.15 }}, {{ scale: 1, duration: 0.3, ease: "power4.in" }}, t);
 }});
 tl.to("#rows", {{ autoAlpha: 1, duration: 0.2 }}, {T_CTA - 0.1:.3f});
