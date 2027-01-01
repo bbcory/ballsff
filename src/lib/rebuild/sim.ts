@@ -234,7 +234,9 @@ export type FourthCall = "go" | "fg" | "punt";
 
 export interface Question {
   /** "xp" and "fg" (an extra point; a field goal as the half runs out) are only asked with `hand` on (career/nfl/engine/my-kick.ts). "kick" = a kickoff by the side being asked, late and behind: kick deep or try the onside kick (Jump In only; live.ts asks). */
-  kind: "off" | "def" | "fourth" | "kick" | "xp" | "fg" | "two";
+  kind: "off" | "def" | "fourth" | "kick" | "xp" | "fg" | "two" | "ret";
+  /** "ret": a kick coming to the side being asked, which he may run back by hand. `at`: his own yard line where it comes down; `seed`: the run's. Answers: "ret:<yards>", "ret:td", "ret:fc" (fair catch), or nothing. */
+  back?: { kind: "ko" | "punt"; at: number; seed: number };
   /** The one down for two points (`tries`). "two" itself asks which: "kick", "go", or nothing for the coach. */
   two?: true;
   /** The side being asked (the user's side). */
@@ -291,6 +293,8 @@ export interface SimOptions {
   hand?: boolean | undefined;
   /** Kicks can be blocked (kick-block.ts, its own switch): the seed it is rolled from. Left out: never, and no roll. */
   blocks?: number | undefined;
+  /** Kicks to the person's side can be run back by hand (return-hand.ts): the seed each one's place and run come from. Left out: never, and no question. */
+  returns?: number | undefined;
   /** Spotlight's rating lift (default SPOT_LIFT). Tests turn it up to see its direction clearly. */
   spotLift?: number | undefined;
 }
@@ -477,6 +481,8 @@ class Game {
   given: Partial<Record<Question["kind"], Answer | null>> = {};
   /** A kickoff that is waiting on the user's answer (kick deep or onside); advance() kicks it once answered. */
   pendingKick: 0 | 1 | null = null;
+  /** A kick in the air that waits to hear how he ran it back; advance() finishes it. The dice before it are drawn already. */
+  private pendingBack: (() => void) | null = null;
   /** An extra point that is waiting for the one who kicks it. */
   pendingTry: 0 | 1 | null = null;
   /** One or two points is being asked, and the one down for two. */
@@ -697,6 +703,12 @@ class Game {
         this.extraPoint(k);
         continue;
       }
+      if (this.pendingBack !== null) {
+        const finish = this.pendingBack;
+        this.pendingBack = null;
+        finish();
+        continue;
+      }
       if (this.pendingKick !== null) {
         const k = this.pendingKick;
         this.pendingKick = null;
@@ -723,11 +735,12 @@ class Game {
   }
 
   /** Ask the caller (if any). Returns the answer, null (coordinator decides), or "wait". */
-  ask(kind: Question["kind"], side: 0 | 1): Answer | null | "wait" {
+  ask(kind: Question["kind"], side: 0 | 1, back?: Question["back"]): Answer | null | "wait" {
     if (!this.opts.ask) return null;
     if (kind in this.given) return this.given[kind] ?? null;
     const q: Question = { kind, side, q: this.q, clock: Math.round(this.clock), down: this.down, togo: this.togo, yl: Math.round(this.yl), score: [...this.score] as [number, number], off: this.off, ...(this.twoDown !== null ? { two: true as const } : {}), to: this.timeouts[side], half: Math.round(this.halfLeft) };
     if (kind === "off" && this.shown) q.look = this.shown;
+    if (back) q.back = back;
     const a = this.opts.ask(q);
     if (a === undefined) {
       this.waiting = q;
@@ -822,6 +835,21 @@ class Game {
     this.togo = Math.min(10, 100 - this.yl);
   }
 
+  /** A kick to `side` that he may run back: asked now or later, and `done` gets his answer (null: the engine's own way). */
+  private offerBack(side: 0 | 1, back: NonNullable<Question["back"]>, done: (a: string | null) => void) {
+    const a = this.ask("ret", side, back);
+    if (a === "wait") {
+      this.pendingBack = () => this.offerBack(side, back, done);
+      return;
+    }
+    delete this.given.ret;
+    done(a);
+  }
+  /** The roll for a kick's place and run, its own, so no roll of the game's is used up. */
+  private backDice(kind: "ko" | "punt") {
+    return makeRng(mixSeed(this.opts.returns!, `${kind}:${this.q}:${Math.round(this.clock)}:${Math.round(this.yl)}:${this.score.join("-")}`));
+  }
+
   kickoff(kicking: 0 | 1) {
     // (A drill is one drive: whatever would be kicked off ends it.)
     if (this.opts.from) {
@@ -862,6 +890,42 @@ class Game {
       this.newPossession(receiving, at);
       return;
     }
+    // (His to run back: the same share of kickoffs as ever come back, each from its own place.)
+    const engines = () => this.kickoffBack(kicking, savedOff);
+    if (this.opts.returns !== undefined) {
+      const dice = this.backDice("ko");
+      if (dice.next() > TUNE.touchback + (A(K, "kpw") - 80) * 0.006) {
+        const at = Math.round(clamp(3 + dice.normal() * 2.5, 1, 9)), seed = dice.int(0x7fffffff);
+        this.off = savedOff;
+        this.offerBack(receiving, { kind: "ko", at, seed }, (a) => {
+          const ran = /^ret:(td|\d{1,3})$/.exec(a ?? "")?.[1];
+          if (ran === undefined) {
+            this.off = kicking;
+            return engines();
+          }
+          const end = ran === "td" ? 100 : clamp(at + Number(ran), 1, 99);
+          if (end >= 100) {
+            this.off = receiving;
+            this.log("ko", 100, `Kickoff returned for a touchdown!`, { td: true });
+            this.touchdown(receiving, null, null);
+            return;
+          }
+          this.off = kicking;
+          this.tick(false);
+          this.log("ko", 0, `${shortName(K.n)} kicks off, returned to the ${end > 50 ? "opponent " + (100 - end) : end}`);
+          this.off = savedOff;
+          this.newPossession(receiving, end);
+        });
+        return;
+      }
+    }
+    engines();
+  }
+
+  /** A kickoff as the engine rolls it. */
+  private kickoffBack(kicking: 0 | 1, savedOff: 0 | 1) {
+    const receiving: 0 | 1 = kicking === 0 ? 1 : 0;
+    const K = this.L[kicking].K;
     let yl = 35;
     let txt = `${shortName(K.n)} kicks off, touchback`;
     if (this.rng.next() > TUNE.touchback + (A(K, "kpw") - 80) * 0.006) {
@@ -1841,6 +1905,29 @@ class Game {
       this.turnover(by.at);
       return;
     }
+    // (His to run back: any punt that comes down in the field of play.)
+    if (this.opts.returns !== undefined && !by && this.yl + gross < 100) {
+      const dice = this.backDice("punt"), land = this.yl + gross, at = Math.max(1, 100 - land), seed = dice.int(0x7fffffff), side2: 0 | 1 = side === 0 ? 1 : 0;
+      this.offerBack(side2, { kind: "punt", at, seed }, (a) => {
+        const said = /^ret:(td|fc|\d{1,3})$/.exec(a ?? "")?.[1];
+        if (said === undefined) return this.puntDown(side, P, gross);
+        this.stat(P, side, "pn");
+        this.stat(P, side, "pny", gross);
+        const ran = said === "fc" ? 0 : said === "td" ? 100 - at : Math.min(99 - at, Number(said));
+        if (said === "td") return this.puntBack(`${shortName(P.n)} punts ${yardText(gross)}`, ran);
+        const end = at + ran;
+        if (end <= 20) this.stat(P, side, "pi20");
+        this.log("punt", 0, `${shortName(P.n)} punts ${yardText(gross)}${said === "fc" ? ", fair catch" : `, returned ${yardText(ran)}`}`);
+        this.tick(false);
+        this.turnover(100 - end);
+      });
+      return;
+    }
+    this.puntDown(side, P, gross);
+  }
+
+  /** A punt as the engine rolls it from its length on. */
+  private puntDown(side: 0 | 1, P: Player, gross: number) {
     let land = this.yl + gross;
     let txt: string;
     this.stat(P, side, "pn");

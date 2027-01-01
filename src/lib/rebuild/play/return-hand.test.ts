@@ -4,7 +4,7 @@ import { RETURN_HAND, ReturnRun, runBack, type ReturnAsk, type ThumbKind } from 
 const ask = (kind: "ko" | "punt", seed: number): ReturnAsk => ({ kind, seed, toGoal: kind === "ko" ? 97 : 72, spd: 91, agi: 88 });
 const mean = (kind: "ko" | "punt", thumb: ThumbKind, n = 1500) => { const r = Array.from({ length: n }, (_, i) => runBack(ask(kind, i + 1), thumb)); return { y: r.reduce((s, x) => s + x.yards, 0) / n, td: r.filter((x) => x.td).length / n }; };
 describe("a kick run back by hand, the rule", { timeout: 120_000 }, () => {
-  it("is off", () => expect(RETURN_HAND.on).toBe(false));
+  it("is on", () => expect(RETURN_HAND.on).toBe(true));
   it("the same seed and the same thumb: the same run", () => {
     for (let s = 1; s < 30; s++) expect(runBack(ask("ko", s), "good")).toEqual(runBack(ask("ko", s), "good"));
   });

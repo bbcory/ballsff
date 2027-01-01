@@ -47,6 +47,8 @@ import { PlayField, type FieldPhase } from "./play-field";
 import { easeFor, JumpSettings, moveOn, sidesMode, starsIn, startRole, useJumpPrefs } from "./prefs";
 import { KickMeter } from "./kick-meter";
 import { KickoffByHand } from "./kickoff-by-hand";
+import { ReturnByHand } from "./return-by-hand";
+import { RETURN_HAND } from "@/lib/rebuild/play/return-hand";
 import { kickPrefs, takes } from "@/lib/rebuild/play/kick-prefs";
 import { fieldGoal, KICK_HAND, KICKOFF_HAND, punt, XP_YARDS } from "@/lib/rebuild/play/kick-hand";
 import { fgWord, puntWord, xpWord } from "@/lib/career/nfl/engine/my-kick";
@@ -159,7 +161,7 @@ export function JumpInGame({
   useEffect(() => {
     update((s) => {
       // Which side you play is fixed when the game starts (it's saved with the game, so a reload asks on the same downs).
-      ref.current = startCall(s, sidesMode(prefs.sides), arcade && KICK_HAND.on, arcade && COACH_CLOCK.on, arcade && KICK_HAND.on && KICKOFF_HAND.on);
+      ref.current = startCall(s, sidesMode(prefs.sides), arcade && KICK_HAND.on, arcade && COACH_CLOCK.on, arcade && KICK_HAND.on && KICKOFF_HAND.on, arcade && RETURN_HAND.on);
       const sess = ref.current;
       if (sess?.game.over) {
         completeCall(s, sess);
@@ -261,7 +263,7 @@ export function JumpInGame({
   // (Behind and late, deep or onside stays his call, also where the kicker takes them.)
   const choice = w?.kind === "kick" && asks("jump", w, 0, false, true);
   // (Extra points left to the kicker, by his own setting: kicked without a word, and it goes on.)
-  const leaves = !after && !done && ((w?.kind === "xp" && !takes("xp", kickPrefs())) || (w?.kind === "fg" && !takes("fg", kickPrefs())) || (w?.kind === "kick" && !!save.call?.ko && (!!save.call.kr || !takes("kickoff", kickPrefs())) && !choice));
+  const leaves = !after && !done && ((w?.kind === "xp" && !takes("xp", kickPrefs())) || (w?.kind === "fg" && !takes("fg", kickPrefs())) || (w?.kind === "kick" && !!save.call?.ko && (!!save.call.kr || !takes("kickoff", kickPrefs())) && !choice) || (w?.kind === "ret" && (!arcade || !!save.call?.rr || kickPrefs().who === "kicker")));
   const leave0 = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (leaves) leave0.current?.();
@@ -422,6 +424,14 @@ export function JumpInGame({
       </GameScreen>
     );
   }
+  // ---- a kick coming to him: he runs it back
+  if (w?.kind === "ret" && w.back && !after && !leaves)
+    return (
+      <GameScreen team={save.teams[myTeam]} leaveNote={leaveNote} className="flex flex-col bg-background">
+        {halfCard}
+        <ReturnByHand key={snapNo} kit={kitFor(save.teams[foe], save.teams[myTeam], save.teams[g.h])} who={{ off: def0, def: off0 }} back={w.back} from={w.yl} onDone={(word) => answer(word, null)} onCatch={() => update((s) => void (s.call && (s.call.snapped = snapNo)))} onRest={() => (update((s) => void (s.call && (s.call.rr = 1))), answer(null, null))} />
+      </GameScreen>
+    );
   // ---- fourth down, or the sideline report with no field to show yet
   if (w?.kind === "kick" && !after && save.call?.ko && takes("kickoff", kickPrefs()) && (!save.call.kr || choice))
     return (
@@ -660,7 +670,7 @@ export function JumpInGame({
           after ? (
             <div className="flex flex-col">
               <button type="button" onClick={() => setAfter(null)} className="rb-cta">
-                {w?.kind === "fourth" ? "4th down" : w?.kind === "kick" ? "Kickoff" : `Next: ${w ? `${ord(w.down)} & ${w.togo} on ${spot(w.yl)}` : "continue"}`}
+                {w?.kind === "fourth" ? "4th down" : w?.kind === "kick" ? "Kickoff" : w?.kind === "ret" ? "Kick coming to you" : `Next: ${w ? `${ord(w.down)} & ${w.togo} on ${spot(w.yl)}` : "continue"}`}
               </button>
             </div>
           ) : !sim || settings ? null : calling ? (

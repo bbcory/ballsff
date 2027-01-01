@@ -107,7 +107,8 @@ export function isJumpDefense(q: Question): boolean {
 }
 
 /** Does the play-caller ask on this snap? */
-export function asks(mode: CallMode, q: Question, asked: number, newDrive: boolean, kicks = false, /** He kicks them himself (`save.call.xp`). */ hand = false, /** Every kickoff of his (`save.call.ko`). */ off = false): boolean {
+export function asks(mode: CallMode, q: Question, asked: number, newDrive: boolean, kicks = false, /** He kicks them himself (`save.call.xp`). */ hand = false, /** Every kickoff of his (`save.call.ko`). */ off = false, /** He runs kicks to him back by hand (`save.call.rt`). */ back = false): boolean {
+  if (q.kind === "ret") return back && (mode === "jump" || mode === "jumpoff");
   if (off && q.kind === "kick" && (mode === "jump" || mode === "jumpoff")) return true;
   // (An extra point, and a field goal as the half runs out: only where he plays the downs himself.)
   // (One point or two: only a game that has the choice asks at all.)
@@ -140,7 +141,7 @@ function setup(save: RebuildSave, g: ScheduledGame): { home: ReturnType<typeof l
   const mine: 0 | 1 = g.h === save.team ? 0 : 1;
   const from = g.drill ? { q: DRILL.q, clock: DRILL.clock, yl: DRILL.yl, off: mine, score: (mine === 0 ? [DRILL.me, DRILL.them] : [DRILL.them, DRILL.me]) as [number, number], timeouts: DRILL.timeouts } : undefined;
   const st = !!save.call?.st && save.call.g === g.id, d = (t: number, l: typeof home) => defStyle(l, save.staff?.[t]?.def, save.staff?.[t]?.book.def);
-  return { home, away, opts: { ...(save.call?.fd && save.call.g === g.id ? { fourths: true } : {}), ...(from ? { from } : {}), ...(st ? { styles: [d(g.h, home), d(g.a, away)] as [DefStyle, DefStyle] } : {}), keepPlays: true, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined, ...blocksIn(save, g), ...(save.call?.xp && save.call.g === g.id ? { hand: true } : {}), ...(save.call?.w && save.call.g === g.id ? { wise: true } : {}), ...(save.call?.tm && save.call.g === g.id ? { calls: g.h === save.team ? (0 as const) : (1 as const) } : {}), ...(save.call?.tt && save.call.g === g.id ? { card: true, ...(save.call.mode === "jump" || save.call.mode === "jumpoff" ? { tries: g.h === save.team ? (0 as const) : (1 as const) } : {}) } : {}) } };
+  return { home, away, opts: { ...(save.call?.fd && save.call.g === g.id ? { fourths: true } : {}), ...(save.call?.rt && save.call.g === g.id ? { returns: mixSeed(save.seed, `${g.id}:returns`) } : {}), ...(from ? { from } : {}), ...(st ? { styles: [d(g.h, home), d(g.a, away)] as [DefStyle, DefStyle] } : {}), keepPlays: true, playoff: !!g.po, neutral: g.po === 4, ctx: c0 && c1 ? [c0, c1] : undefined, ...blocksIn(save, g), ...(save.call?.xp && save.call.g === g.id ? { hand: true } : {}), ...(save.call?.w && save.call.g === g.id ? { wise: true } : {}), ...(save.call?.tm && save.call.g === g.id ? { calls: g.h === save.team ? (0 as const) : (1 as const) } : {}), ...(save.call?.tt && save.call.g === g.id ? { card: true, ...(save.call.mode === "jump" || save.call.mode === "jumpoff" ? { tries: g.h === save.team ? (0 as const) : (1 as const) } : {}) } : {}) } };
 }
 
 /** The user's game this week, if it hasn't been played. */
@@ -152,14 +153,14 @@ export function userGameNow(save: RebuildSave): ScheduledGame | undefined {
  * Start (or resume) calling the user's game. Replays calls already made, then
  * stops at the next question. `mode` is fixed once the game starts.
  */
-export function startCall(save: RebuildSave, mode: CallMode, /** He kicks extra points himself, in a game that begins now. */ hand = false, /** The coaches know the clock, in a game that begins now (coach-clock.ts). */ wise = false, /** And kicks off. */ off = false): CallSession | null {
+export function startCall(save: RebuildSave, mode: CallMode, /** He kicks extra points himself, in a game that begins now. */ hand = false, /** The coaches know the clock, in a game that begins now (coach-clock.ts). */ wise = false, /** And kicks off. */ off = false, /** And runs kicks back. */ back = false): CallSession | null {
   const g = userGameNow(save);
   if (!g) return null;
   beginWeek(save);
   // (The two-minute drill: his offense, the clock his to stop. drill.ts.)
   if (g.drill) [mode, wise] = ["jumpoff", true];
   const wet = wetOf(save.teams[g.h]?.nick ?? "", save.teams[g.a]?.nick ?? "");
-  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1, ...(hand ? { xp: 1 as const } : {}), ...(wise && TWO_TRIES.on ? { tt: 1 as const } : {}), ...(wise && STYLES.on ? { st: 1 as const } : {}), ...(wise && LANE.honest ? { ln: 1 as const } : {}), ...(wise && FOURTHS.on ? { fd: 1 as const } : {}), ...(wise && SHADOW.on ? { sh: 1 as const } : {}), ...(wise ? { w: 1 as const, ...(mode === "jump" || mode === "jumpoff" ? { tm: 1 as const, ...(wet ? { wet } : {}) } : {}) } : {}), ...(off ? { ko: 1 as const } : {}) };
+  if (!save.call || save.call.g !== g.id) save.call = { g: g.id, answers: [], mode, k: 1, ...(hand ? { xp: 1 as const } : {}), ...(wise && TWO_TRIES.on ? { tt: 1 as const } : {}), ...(wise && STYLES.on ? { st: 1 as const } : {}), ...(wise && LANE.honest ? { ln: 1 as const } : {}), ...(wise && FOURTHS.on ? { fd: 1 as const } : {}), ...(wise && SHADOW.on ? { sh: 1 as const } : {}), ...(wise ? { w: 1 as const, ...(mode === "jump" || mode === "jumpoff" ? { tm: 1 as const, ...(wet ? { wet } : {}) } : {}) } : {}), ...(off ? { ko: 1 as const } : {}), ...(back && (mode === "jump" || mode === "jumpoff") ? { rt: 1 as const } : {}) };
   const kicks = !!save.call.k;
   const m = (save.call.mode ?? mode) as CallMode;
   const side: 0 | 1 = g.h === save.team ? 0 : 1;
@@ -172,8 +173,8 @@ export function startCall(save: RebuildSave, mode: CallMode, /** He kicks extra 
     ask: (q) => {
       if (q.side !== side) return null;
       const newDrive = q.kind === "def" && lastOff !== q.off;
-      if (q.kind !== "fourth" && q.kind !== "kick") lastOff = q.off;
-      if (!asks(m, q, asked, newDrive, kicks, !!save.call?.xp, !!save.call?.ko)) return null;
+      if (q.kind !== "fourth" && q.kind !== "kick" && q.kind !== "ret") lastOff = q.off;
+      if (!asks(m, q, asked, newDrive, kicks, !!save.call?.xp, !!save.call?.ko, !!save.call?.rt)) return null;
       const i = asked++;
       if (i < answers.length) return heard(game, answers[i]);
       // Pause; the screen answers through answerCall (this question stays counted).
@@ -245,8 +246,8 @@ export function untouchedCall(save: RebuildSave): boolean {
     ask: (q) => {
       if (q.side !== side) return null;
       const newDrive = q.kind === "def" && lastOff !== q.off;
-      if (q.kind !== "fourth" && q.kind !== "kick") lastOff = q.off;
-      return asks(mode, q, 0, newDrive, !!c.k, !!c.xp, !!c.ko) ? undefined : null;
+      if (q.kind !== "fourth" && q.kind !== "kick" && q.kind !== "ret") lastOff = q.off;
+      return asks(mode, q, 0, newDrive, !!c.k, !!c.xp, !!c.ko, !!c.rt) ? undefined : null;
     },
   });
   game.advance();
@@ -272,8 +273,8 @@ export function finishCall(save: RebuildSave): GameResult | null {
     ask: (q) => {
       if (q.side !== side) return null;
       const newDrive = q.kind === "def" && lastOff !== q.off;
-      if (q.kind !== "fourth" && q.kind !== "kick") lastOff = q.off;
-      if (!asks(mode, q, asked, newDrive, !!c.k, !!c.xp, !!c.ko)) return null;
+      if (q.kind !== "fourth" && q.kind !== "kick" && q.kind !== "ret") lastOff = q.off;
+      if (!asks(mode, q, asked, newDrive, !!c.k, !!c.xp, !!c.ko, !!c.rt)) return null;
       const i = asked++;
       return i < c.answers.length ? heard(game, c.answers[i]) : null;
     },
