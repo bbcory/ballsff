@@ -81,3 +81,11 @@ Built from the app's own data with the checks in `src/lib/post-agent-videos/info
 | intel-report | Intel Report (3 things to know) | ~26 s |
 | start-sit | Start/Sit in 30 Seconds | ~30 s |
 | waiver-wire | Waiver Wire Rundown | ~29 s |
+
+### The bright look and the outro (Jan 1, 2027)
+
+Cory on the samples: "very AI made", "kinda boring", "the videos end randomly". Since then:
+
+- **Outro** (`lib/outro.py`, last step of `render.sh`): every video ends on its own last picture, dark and soft, with the BB coin and one line about the app. Which line: `lib/outro/words.json`. Our own games say "Coming soon to" until the app's switch `gameOpen` is on. The words are finished pictures; after changing `words.json` draw them again with `node social/templates/lib/outro/make.mjs`.
+- **Bright look** (`lib/bold.py`): blind-rank, random-week-bracket, perfect-lineup and perfect-season. The whole picture is one team's color, one big name at a time, short lines the way a person types them, a real ending. Their episode data is unchanged. Lengths now 18 to 27 s (they were 29 to 42). Words stay between x 80 and 920 and y 190 and 1450.
+- Nothing on a black card any more in those four, and no closing "comment" card: the outro follows the ending directly.
