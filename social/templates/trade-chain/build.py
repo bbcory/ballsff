@@ -7,7 +7,7 @@ from frame import E, load, need, write
 
 out, ep = load(__file__)
 S, start, ask = ep["steps"], ep["start"], ep["ask"]
-need(len(S) == 5, "five trades, the third is the one that goes wrong")
+need(len(S) == 3, "three trades, the second is the one that goes wrong")
 
 A = 'data-layout-allow-overlap data-layout-allow-occlusion data-layout-allow-overflow'
 AREA_TOP, AREA_H = 560, 880
@@ -34,6 +34,8 @@ css = """
 .typ { position:absolute; color:#0b0b0d; left:36px; top:10px; font:500 50px/74px "Inter", sans-serif; white-space:nowrap; display:none; }
 .typ i { display:inline-block; width:5px; height:54px; background:#0a84ff; vertical-align:-10px; margin-left:4px; }
 #send { position:absolute; left:932px; top:24px; width:100px; height:100px; border-radius:50%; background:#0a84ff; color:#fff; font:800 60px/96px "Inter", sans-serif; text-align:center; }
+#intro { position:absolute; left:0; top:0; width:1080px; height:1920px; background:#fff; z-index:9; }
+.full { position:absolute; left:0; top:0; width:1080px; height:1920px; z-index:8; display:none; }
 #kb { position:absolute; left:0; top:1590px; width:1080px; height:330px; background:#d3d5db; z-index:5; }
 .key { position:absolute; height:88px; border-radius:14px; background:#fff; box-shadow:0 4px 0 #9a9ca3; font:500 46px/88px "Inter", sans-serif; text-align:center; color:#0b0b0d; }
 .st { display:none; }
@@ -110,62 +112,41 @@ def typing(text, t, dur, erase=False):
             cues.append([t + j * each, "tick", 0.35])
     return t + dur
 
-# --- 0. cold open: the yes, before anyone knows what it cost
-bad = S[2]
-history = [them("a", S[1]["from"], ["...ok i'm panicking"]), card("a", S[1]["get"], S[0]["get"]), me("a", S[1]["say"]),
-           them("a", bad["from"], bad["offer"]), card("a", bad["get"], S[1]["get"])]
-for ident, _ in history:
-    js.append(f'tl.set("#{ident}", {{ opacity:1 }}, 0);')
-js.append(f'tl.set("#cola", {{ y:{AREA_H - 20 - history[-1][1]} }}, 0);')
-number(S[1]["get"]["name"], S[1]["get"]["ppg"], None, 0)
-yes_id, yes_bottom = me("a", bad["say"])
-pop(yes_id, yes_bottom, "a", 0.12, "popup", 1.0)
-sid, sbot = system("a", "trade accepted")
-pop(sid, sbot, "a", 0.75, "ding")
-number(bad["get"]["name"], bad["get"]["ppg"], S[1]["get"]["ppg"], 0.95, True)
-cues.append([0.95, "buzz", 1.0])
-
-# --- back to the start: the phone is flicked up through weeks of chat
-t = 1.5
-js.append(f'tl.to("#cola", {{ y:420, duration:0.3, ease:"power2.in" }}, {t:.3f});')
-cues.append([t, "whoosh", 1.0])
-t += 0.3
-gone("#cola", t)
-number(start["name"], start["ppg"], None, t)
-sid, sbot = system("b", "how it started", "#77777f")
-pop(sid, sbot, "b", t, None)
+# --- in order: where it started, then three trades
+first = ep["intro"]
+number(start["name"], start["ppg"], None, 0)
+t = 1.4
+gone("#intro", t)
+cues.extend([[0.05, "impact", 0.9], [t, "whoosh", 0.8]])
 
 have = start
 for n, s in enumerate(S):
     get = s["get"]
-    if "mine" in s:
-        end = typing(s["mine"], t, 0.32)
-        i, b = me("b", s["mine"]); pop(i, b, "b", end, "pop")
-        t = end + 0.25
-        i, b = them("b", s["from"], [s["no"]]); pop(i, b, "b", t)
-        t += 0.45
-        i, b = them("b", s["from"], [s["then"]]); pop(i, b, "b", t)
-        t += 0.35
-    else:
-        i, b = them("b", s["from"], s["offer"]); pop(i, b, "b", t)
-        t += 0.0 if n == 0 else (0.25 if n == 2 else 0.4)
+    i, b = them("b", s["from"], s["offer"]); pop(i, b, "b", t)
+    t += 0.6
     i, b = card("b", get, have); pop(i, b, "b", t, "pop", 0.7)
-    t += 0.2 if n == 2 else 0.35
+    t += 0.65
     if s.get("undo"):
-        t = typing(s["undo"], t, 0.4, True)
-    if n != 2:
-        t = typing(s["say"], t, 0.25)
+        t = typing(s["undo"], t, 0.5, True)
+    t = typing(s["say"], t, 0.35)
     i, b = me("b", s["say"]); pop(i, b, "b", t, "popup")
-    t += 0.2
-    number(get["name"], get["ppg"], have["ppg"], t, n in (2, 4))
+    t += 0.45
+    number(get["name"], get["ppg"], have["ppg"], t, n == len(S) - 1)
     cues.append([t, "buzz" if get["ppg"] < have["ppg"] else "ding", 0.9])
-    if s.get("after"):
-        t += 0.2
-        end = typing(s["after"], t, 0.4)
+    if get["ppg"] < have["ppg"]:
+        # the one that hurts takes the whole screen
+        on_ = f'tl.set("#hurt", {{ display:"block" }}, {t + 0.15:.3f});'
+        js.append(on_); gone("#hurt", t + 1.15)
+        fx("#hurtnum", "scale:0.6", "scale:1", t + 0.15, 0.2, "back.out(2.5)")
+        fx("#hurt", "x:-34", "x:0", t + 0.35, 0.5, "elastic.out(1,0.2)")
+        cues.extend([[t + 0.15, "impact", 1.0], [t + 0.2, "buzz", 0.8]])
+        hurt = (have, get)
+        t += 1.15
+        end = typing(s["after"], t, 0.5)
         i, b = me("b", s["after"]); pop(i, b, "b", end, "pop")
-        t = end + 0.45
+        t = end + 0.55
     else:
-        t += 0.28
+        t += 0.6
     have = get
 
 # --- the ask, the dots, the answer
@@ -178,16 +159,21 @@ quiet = [[t + 0.05, t + 0.75]]
 t += 0.8
 js.append(f'tl.set("#{dots}", {{ opacity:0 }}, {t:.3f});')
 cols["b"].pop()  # the answer takes the dots' place
-i, b = add("b", f'<div class="nm" {A}>{E(ask["who"])}</div><div class="av" style="top:226px;background:{AV.get(ask["who"], "#555")}">{E(ask["who"][0].upper())}</div>'
-                f'<div class="b them" style="top:44px;font-size:172px;font-weight:900;line-height:232px;padding:20px 56px;border-radius:80px" {A}>{E(ask["answer"])}</div>', 340)
-cols["b"][-1] = (cols["b"][-1][0].replace(f'id="{i}"', 'id="lol"'), 340)
-pop("lol", b, "b", t, None)
+js.append(f'tl.set("#lol", {{ display:"block" }}, {t:.3f});')
+fx("#loltext", "scale:0.55", "scale:1", t, 0.2, "back.out(2.6)")
+fx("#lol", "x:-40", "x:0", t + 0.2, 0.55, "elastic.out(1,0.2)")
 cues.extend([[t, "impact", 1.0], [t + 0.05, "popup", 1.0]])
-fx("#area", "x:-36", "x:0", t + 0.05, 0.5, "elastic.out(1,0.2)")
-t += 1.1
+t += 1.15
+gone("#lol", t)
+i, b = them("b", ask["who"], [ask["answer"].lower()]); pop(i, b, "b", t, None)
+t += 0.15
+end = typing(ask["reply"], t, 0.4)
+i, b = me("b", ask["reply"]); pop(i, b, "b", end, "pop", 1.0)
+t = end + 0.6
 # --- the league votes
 poll = (f'<div class="tc" style="top:0;left:90px;width:900px;height:420px">'
-        f'<div style="left:44px;top:30px;font-size:64px;font-weight:900;line-height:80px" {A}>{E(ep["poll"])}</div>'
+        f'<div style="left:44px;top:18px;font-size:44px;font-weight:800;line-height:56px" {A}>{E(ep["poll"][0])}</div>'
+        f'<div style="left:44px;top:74px;font-size:56px;font-weight:900;line-height:66px" {A}>{E(ep["poll"][1])}</div>'
         f'<div style="left:44px;top:144px;width:806px;height:104px;border:3px solid #0a84ff;border-radius:26px" ></div>'
         f'<div style="left:76px;top:164px;font-size:48px;font-weight:700;line-height:64px" {A}>veto</div>'
         f'<div style="left:44px;top:272px;width:806px;height:104px;border:3px solid #0a84ff;border-radius:26px"></div>'
@@ -199,14 +185,26 @@ states.append(f'<div class="st" id="fin"><div class="f" style="left:0;width:1080
               f'<div class="f" style="left:0;width:1080px;text-align:center;top:482px;font-size:36px;font-weight:600;color:#77777f" {A}>{E(ep["through"])}</div></div>')
 show("#fin", t)
 pop(i, b, "b", t, "pop", 1.0)
-TOTAL = t + 1.3
+TOTAL = t + 1.4
 
 keys = []
 for r, (row, x0) in enumerate((("qwertyuiop", 12), ("asdfghjkl", 64), ("zxcvbnm", 172))):
     for c, ch in enumerate(row):
         keys.append(f'<div class="key" style="left:{x0 + c * 106}px;top:{16 + r * 104}px;width:94px" {A}>{ch}</div>')
 
-body = (f'<div id="bar"><div class="f" style="left:56px;top:34px;font-size:38px;font-weight:700">9:41</div>'
+h0, h1 = hurt
+over = (f'<div id="intro"><div class="f" style="left:0;width:1080px;text-align:center;top:300px;font-size:56px;font-weight:700;line-height:76px" {A}>{E(first[0])}</div>'
+        f'<div class="f" style="left:0;width:1080px;text-align:center;top:384px;font-size:84px;font-weight:900;line-height:104px" {A}>{E(start["name"])}</div>'
+        f'<div class="f" style="left:0;width:1080px;text-align:center;top:540px;font-size:520px;font-weight:900;line-height:600px;letter-spacing:-.05em" {A}>{start["ppg"]:.1f}</div>'
+        f'<div class="f" style="left:0;width:1080px;text-align:center;top:1150px;font-size:52px;font-weight:600;color:#77777f;line-height:70px" {A}>points a game</div>'
+        f'<div class="f" style="left:340px;width:400px;text-align:center;top:1290px;font-size:84px;font-weight:900;line-height:150px;background:#0a84ff;color:#fff;border-radius:76px" {A}>{E(first[1])}</div></div>'
+        f'<div class="full" id="hurt" style="background:#c1001f"><div class="f" style="left:0;width:1080px;text-align:center;top:470px;font-size:130px;font-weight:900;line-height:160px;color:#fff;opacity:.75" {A}>{h0["ppg"]:.1f} →</div>'
+        f'<div class="f" id="hurtnum" style="left:0;width:1080px;text-align:center;top:660px;font-size:520px;font-weight:900;line-height:600px;letter-spacing:-.05em;color:#fff" {A}>{h1["ppg"]:.1f}</div>'
+        f'<div class="f" style="left:0;width:1080px;text-align:center;top:1300px;font-size:64px;font-weight:800;line-height:84px;color:#fff" {A}>{E(h1["name"])}. oh no.</div></div>'
+        f'<div class="full" id="lol" style="background:#fff"><div id="loltext" style="position:absolute;left:0;top:0;width:1080px;height:1920px">'
+        f'<div class="f" style="left:0;width:1080px;text-align:center;top:330px;font-size:470px;font-weight:900;line-height:520px;letter-spacing:-.05em" {A}>{E(ask["answer"].split()[0])}</div>'
+        f'<div class="f" style="left:0;width:1080px;text-align:center;top:830px;font-size:560px;font-weight:900;line-height:620px;letter-spacing:-.05em;color:#d70022" {A}>{E(ask["answer"].split()[1])}</div></div></div>')
+body = (f'{over}<div id="bar"><div class="f" style="left:56px;top:34px;font-size:38px;font-weight:700">9:41</div>'
         f'<div style="position:absolute;right:56px;top:40px;width:76px;height:34px;border:3px solid #0b0b0d;border-radius:10px"><div style="position:absolute;left:4px;top:4px;width:44px;height:20px;background:#0b0b0d;border-radius:4px"></div></div>'
         f'<div class="f" style="left:44px;top:104px;font-size:76px;color:#0a84ff;line-height:90px">‹</div>'
         f'<div class="f" style="left:0;width:1080px;text-align:center;top:100px;font-size:50px;font-weight:800;line-height:62px" {A}>{E(ep["chat"])}</div>'

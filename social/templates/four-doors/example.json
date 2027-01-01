@@ -1,17 +1,50 @@
 {
  "episode": 1,
  "through": "2026, weeks 1-16, PPR points",
- "title": ["pick a door.", "that's your", "running back."],
+ "title": [
+  "pick a door.",
+  "that's your",
+  "running back."
+ ],
  "mine": 3,
  "switch_to": 4,
  "offer": "switch to 4?",
  "no": "nah. trust me",
  "doors": [
-  {"name": "Jonathan Taylor", "team": "IND", "pts": 252.1, "react": "nice one"},
-  {"name": "James Cook", "team": "BUF", "pts": 272.9, "react": "oh, that's good"},
-  {"name": "De'Von Achane", "team": "MIA", "pts": 24.6, "games": 3, "react": "3 GAMES."},
-  {"name": "Christian McCaffrey", "team": "SF", "pts": 322.6, "react": "oh no."}
+  {
+   "name": "Jonathan Taylor",
+   "team": "IND",
+   "pts": 252.1,
+   "react": "nice one",
+   "city": "indianapolis"
+  },
+  {
+   "name": "James Cook",
+   "team": "BUF",
+   "pts": 272.9,
+   "react": "oh, that's good",
+   "city": "buffalo"
+  },
+  {
+   "name": "De'Von Achane",
+   "team": "MIA",
+   "pts": 24.6,
+   "games": 3,
+   "react": "3 GAMES.",
+   "city": "miami",
+   "bad": true,
+   "why": "hurt. injured reserve"
+  },
+  {
+   "name": "Christian McCaffrey",
+   "team": "SF",
+   "pts": 322.6,
+   "react": "oh no.",
+   "city": "san francisco"
+  }
  ],
- "end": ["i kept", "door 4 had"],
- "closer": ["which one", "did you say?"]
+ "closer": [
+  "which door",
+  "were you?"
+ ]
 }

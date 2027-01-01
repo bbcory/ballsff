@@ -1,25 +1,139 @@
 {
  "episode": 1,
  "through": "PPR points, weeks 1-16",
- "column": 5,
- "board": [
-  [["Gibbs","RB"],["McCaffrey","RB"],["Lamb","WR"],["Nacua","WR"],null,["Chase","WR"],["Robinson","RB"],["Jefferson","WR"],["St. Brown","WR"],["Taylor","RB"]],
-  [["Achane","RB"],["McBride","TE"],["Collins","WR"],["LaPorta","TE"],null,["Nabers","WR"],["Walker","RB"],["London","WR"],["Jeanty","RB"],["Cook","RB"]],
-  [["Jacobs","RB"],["Adams","WR"],["Williams","RB"],["Hubbard","RB"],null,["Higgins","WR"],["Allen","QB"],["Brown","RB"],["Hall","RB"],["Wilson","WR"]],
-  [["Flowers","WR"],["Mahomes","QB"],["Olave","WR"],["Bowers","TE"],null,["Pickens","WR"],["Burrow","QB"],["Evans","WR"],["Moore","WR"],["Andrews","TE"]]
- ],
  "rounds": [
-  {"choices": [["Bijan Robinson","RB","ATL"],["Saquon Barkley","RB","PHI"],["Ja'Marr Chase","WR","CIN"]], "pick": 1,
-   "pts": 110.4, "games": 12, "short": "Saquon", "best": {"short": "Chase", "pts": 289.7}, "react": "my guy..."},
-  {"choices": [["George Kittle","TE","SF"],["Sam LaPorta","TE","DET"],["Mark Andrews","TE","BAL"]], "pick": 0,
-   "pts": 203.9, "short": "Kittle", "best": {"short": "Kittle", "pts": 203.9}, "react": "ok one good one"},
-  {"choices": [["Tee Higgins","WR","CIN"],["Breece Hall","RB","NYJ"],["DJ Moore","WR","BUF"]], "pick": -1,
-   "auto": ["Lamar Jackson","QB","BAL"], "say": "no no no",
-   "pts": 79.1, "games": 5, "short": "Lamar", "best": {"short": "Higgins", "pts": 220.2}, "react": "5 games??"},
-  {"choices": [["George Pickens","WR","DAL"],["A.J. Brown","WR","NE"],["Terry McLaurin","WR","WAS"]], "pick": 1,
-   "pts": 23.8, "games": 4, "short": "A.J. Brown", "best": {"short": "Pickens", "pts": 233.9}, "react": "23.8??"}
+  {
+   "round": 1,
+   "pick_no": 5,
+   "choices": [
+    [
+     "Christian McCaffrey",
+     "RB",
+     "SF"
+    ],
+    [
+     "Saquon Barkley",
+     "RB",
+     "PHI"
+    ],
+    [
+     "Amon-Ra St. Brown",
+     "WR",
+     "DET"
+    ]
+   ],
+   "pick": 1,
+   "react_pick": "my guy",
+   "pts": 110.4,
+   "games": 12,
+   "short": "Saquon",
+   "best": {
+    "short": "McCaffrey",
+    "pts": 322.6
+   }
+  },
+  {
+   "round": 2,
+   "pick_no": 16,
+   "choices": [
+    [
+     "A.J. Brown",
+     "WR",
+     "NE"
+    ],
+    [
+     "Chris Olave",
+     "WR",
+     "NO"
+    ],
+    [
+     "George Pickens",
+     "WR",
+     "DAL"
+    ]
+   ],
+   "pick": 0,
+   "react_pick": "easy",
+   "pts": 23.8,
+   "games": 4,
+   "short": "A.J. Brown",
+   "best": {
+    "short": "Olave",
+    "pts": 252.3
+   },
+   "react": "23.8??"
+  },
+  {
+   "round": 6,
+   "pick_no": 56,
+   "choices": [
+    [
+     "Joe Burrow",
+     "QB",
+     "CIN"
+    ],
+    [
+     "Mike Evans",
+     "WR",
+     "SF"
+    ],
+    [
+     "Christian Watson",
+     "WR",
+     "GB"
+    ]
+   ],
+   "pick": -1,
+   "auto": [
+    "Lamar Jackson",
+    "QB",
+    "BAL"
+   ],
+   "say": "no no no",
+   "pts": 79.1,
+   "games": 5,
+   "short": "Lamar",
+   "best": {
+    "short": "Burrow",
+    "pts": 333.9
+   },
+   "react": "5 games??"
+  },
+  {
+   "round": 8,
+   "pick_no": 76,
+   "choices": [
+    [
+     "George Kittle",
+     "TE",
+     "SF"
+    ],
+    [
+     "Sam LaPorta",
+     "TE",
+     "DET"
+    ],
+    [
+     "Mark Andrews",
+     "TE",
+     "BAL"
+    ]
+   ],
+   "pick": 0,
+   "react_pick": "finally",
+   "pts": 203.9,
+   "short": "Kittle",
+   "best": {
+    "short": "Kittle",
+    "pts": 203.9
+   }
+  }
+ ],
+ "cards": [
+  2,
+  1
  ],
  "total": 417.2,
- "right": 947.7,
+ "right": 1112.7,
  "closer": "my dog drafts better"
 }

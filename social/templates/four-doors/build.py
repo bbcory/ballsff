@@ -42,6 +42,8 @@ css = """
 .lit { position:absolute; left:0; top:0; width:100%; height:100%; opacity:0; background:
   repeating-conic-gradient(from 150deg at 50% -8%, rgba(255,255,255,.55) 0 4deg, rgba(255,255,255,0) 4deg 11deg),
   radial-gradient(ellipse 80% 70% at 50% 12%, #ffffff 0, #fff0bd 45%, #e9b54a 100%); }
+.lit.bad { background:radial-gradient(ellipse 80% 70% at 50% 14%, #8a1016 0, #420609 55%, #140203 100%); }
+.in.bad { color:#ffd9d4; }
 .in { position:absolute; left:0; top:0; width:100%; height:100%; opacity:0; color:#15120f; }
 .scr { display:none; }
 """
@@ -58,29 +60,34 @@ def leaf(ident, i, w, h):
     parts = [f'<div class="door" id="{ident}">',
              f'<div style="position:absolute;left:{wx}px;top:{wy}px;width:{int(w * 0.48)}px;height:{int(h * 0.17)}px;border:{max(6, w // 45)}px solid #39434a;border-radius:10px;background:repeating-linear-gradient(45deg,rgba(0,0,0,0) 0 22px,#6d7a72 22px 24px),repeating-linear-gradient(-45deg,#1c2522 0 22px,#6d7a72 22px 24px)"></div>',
              f'<div class="s" style="left:0;width:{w - 12}px;top:{int(h * 0.27)}px;font-size:{int(w * 0.46)}px;color:#1e2529" {A}>{i + 1}</div>',
+             f'<div class="s" style="left:0;width:{w - 12}px;top:{int(h * 0.585)}px;font-size:{min(int(w * 0.13), int(w * 1.45 / len(D[i]["city"])))}px;color:#1e2529" {A}>{E(D[i]["city"])}</div>',
              f'<div class="plate" style="left:{int(w * 0.08)}px;top:{int(h * 0.70)}px;width:{int(w * 0.8)}px;height:{max(20, h // 30)}px"></div>',
              f'<div class="plate" style="left:{int(w * 0.07)}px;top:{int(h * 0.84)}px;width:{int(w * 0.82)}px;height:{int(h * 0.11)}px"></div>']
     for hy in (0.14, 0.5, 0.86):
         parts.append(f'<div class="plate" style="left:0;top:{int(h * hy)}px;width:{max(10, w // 30)}px;height:{h // 14}px"></div>')
     return "".join(parts) + '</div>'
 
+bad = lambda i: " bad" if D[i].get("bad") else ""
+
 def frame(x, y, w, h, ident, inner, i):
     return (f'<div style="position:absolute;left:{x - 12}px;top:{y - 12}px;width:{w + 24}px;height:{h + 12}px;background:#2b3136;border-radius:8px 8px 0 0;box-shadow:0 20px 30px rgba(0,0,0,.5)"></div>'
             f'<div style="position:absolute;left:{x}px;top:{y}px;width:{w}px;height:{h}px;perspective:1900px">'
-            f'<div class="hole" style="left:0;top:0;width:{w}px;height:{h}px"><div class="lit" id="{ident}L"></div><div class="in" id="{ident}T">{inner}</div></div>'
+            f'<div class="hole" style="left:0;top:0;width:{w}px;height:{h}px"><div class="lit{bad(i)}" id="{ident}L"></div><div class="in{bad(i)}" id="{ident}T">{inner}</div></div>'
             f'{leaf(ident + "D", i, w, h)}</div>')
 
 def inside(d, w, small):
     n = last(d["name"])
     extra = f'in {d["games"]} games' if d.get("games") else "points"
+    why = d.get("why", "")
     if small:
         return (f'<div class="g" style="left:0;width:{w}px;top:150px;font-size:{fit(n, 78, w - 16)}px" {A}>{E(n)}</div>'
                 f'<div class="g" style="left:0;width:{w}px;top:260px;font-size:112px" {A}>{f1(d["pts"])}</div>'
-                f'<div class="i" style="left:0;width:{w}px;top:410px;font-size:28px" {A}>{extra}</div>')
+                f'<div class="i" style="left:0;width:{w}px;top:410px;font-size:28px" {A}>{extra}</div>'
+                f'<div class="i" style="left:0;width:{w}px;top:456px;font-size:28px" {A}>{E(why)}</div>')
     return (f'<div class="g" style="left:0;width:{w}px;top:150px;font-size:{fit(n, 190, w - 60)}px" {A}>{E(n)}</div>'
             f'<div class="g" style="left:0;width:{w}px;top:390px;font-size:340px" {A}>{f1(d["pts"])}</div>'
             f'<div class="i" style="left:0;width:{w}px;top:800px;font-size:54px" {A}>{extra}</div>'
-            f'<div class="i" style="left:0;width:{w}px;top:890px;font-size:34px" {A}>{E(ep["through"])}</div>')
+            f'<div class="i" style="left:0;width:{w}px;top:884px;font-size:54px" {A}>{E(why)}</div>')
 
 # --- the tunnel wall with the four doors
 body = ['<div class="full" id="wide"><div class="brick"></div><div class="floor"></div><div class="dim"></div>']
@@ -103,28 +110,27 @@ for i, d in enumerate(D):
                 f'{frame(150, 270, 780, 1150, f"z{i}", inside(d, 780, False), i)}</div>'
                 f'<div class="s scr" id="re{i}" style="left:0;width:1080px;top:1480px;font-size:{min(110, fit(d["react"], 120, 900))}px" {A}>{E(d["react"])}</div></div>')
 
-# --- three, two, one; he takes a door
+# --- three, two, one, slow enough to choose; then he takes a door
 for k, n in enumerate((3, 2, 1)):
-    at = k * 0.4
+    at = k * 0.75
     on(f"#count{n}", at)
     if k:
         off(f"#count{4 - k}", at)
     cues.append([at, "tick", 1.0])
-off("#count1", 1.2)
-on("#pickring", 1.2); on("#pickword", 1.2)
-cues.append([1.2, "slap", 1.0])
-t = 1.5
+off("#count1", 2.25)
+on("#pickring", 2.25); on("#pickword", 2.25)
+cues.append([2.25, "slap", 1.0])
+t = 2.65
 
-def open_room(i, t, hold, wait=0.18):
+def open_room(i, t, hold, wait=0.18, dark=0.17):
     """cut to the door, it slams open on black, then the lights come on"""
     off("#wide", t); on(f"#room{i}", t)
-    fx(f"#cam{i}", "scale:1", "scale:1.03", t, wait + 0.05, "none")
     cues.append([t, "swish", 0.6])
     a = t + wait
     js.append(f'tl.to("#z{i}D", {{ rotationY:-104, duration:0.13, ease:"power4.in" }}, {a:.3f});')
     cues.append([a + 0.12, "impact", 1.0])
     fx(f"#room{i}", "x:-30", "x:0", a + 0.13, 0.3, "elastic.out(1,0.2)")
-    b = a + 0.13 + 0.17
+    b = a + 0.13 + dark
     js.append(f'tl.to("#z{i}L", {{ opacity:1, duration:0.06 }}, {b:.3f});')
     op(f"#z{i}T", 1, b + 0.04)
     cues.append([b, "ding" if D[i]["pts"] > 100 else "buzz", 1.0])
@@ -139,7 +145,7 @@ def open_room(i, t, hold, wait=0.18):
 
 others = [i for i in range(4) if i not in (mine, sw)]
 for i in others:
-    t = open_room(i, t, 0.55)
+    t = open_room(i, t, 0.42, 0.08, 0.08)
 on("#offer", t); cues.append([t, "popup", 1.0])
 on("#no", t + 0.5); cues.append([t + 0.5, "pop", 1.0])
 t += 1.15
@@ -147,24 +153,13 @@ off("#offer", t); off("#no", t)
 t = open_room(sw, t, 0.9)
 quiet = [[t + 0.05, t + 0.55]]
 off("#pickword", t)
-t = open_room(mine, t, 1.15, 0.6)
+t = open_room(mine, t, 1.2, 0.6)
 
-# --- the two doors side by side
-body.append('<div class="full scr" id="end"><div class="brick"></div><div class="floor"></div><div class="dim"></div>')
-for k, (d, x) in enumerate(((D[mine], 50), (D[sw], 560))):
-    body.append(f'<div id="half{k}" style="position:absolute;left:{x}px;top:360px;width:470px;height:860px;background:radial-gradient(ellipse 90% 70% at 50% 10%,#fff 0,#fff0bd 50%,#e9b54a 100%);border:16px solid #2b3136;box-sizing:border-box">'
-                f'<div class="i" style="left:0;width:438px;top:40px;font-size:48px;color:#15120f" {A}>{E(ep["end"][k])}</div>'
-                f'<div class="g" style="left:0;width:438px;top:180px;font-size:{fit(last(d["name"]), 130, 410)}px;color:#15120f" {A}>{E(last(d["name"]))}</div>'
-                f'<div class="g" style="left:0;width:438px;top:390px;font-size:190px;color:{"#c4122f" if k == 0 else "#15803d"}" {A}>{f1(d["pts"])}</div>'
-                f'<div class="i" style="left:0;width:438px;top:680px;font-size:40px;color:#15120f" {A}>{f"in {d[chr(103) + chr(97) + chr(109) + chr(101) + chr(115)]} games" if d.get("games") else "points"}</div></div>')
-body.append(f'<div class="i" style="left:0;width:1080px;top:1240px;font-size:36px;color:#d9ccae" {A}>{E(ep["through"])}</div>')
+# --- back on the four doors, all open
 for k, line in enumerate(ep["closer"]):
-    body.append(f'<div class="s scr" id="cl{k}" style="left:0;width:1080px;top:{1320 + k * 110}px;font-size:90px;color:#ffcc33" {A}>{E(line)}</div>')
-body.append('</div>')
-on("#end", t); off("#wide", t)
-cues.append([t, "impact", 0.8])
-on("#cl0", t + 0.45); on("#cl1", t + 0.45)
-cues.append([t + 0.45, "pop", 1.0])
-TOTAL = t + 1.8
+    body.append(f'<div class="s scr" id="cl{k}" style="left:0;width:1080px;top:{1390 + k * 112}px;font-size:96px;color:#ffcc33" {A}>{E(line)}</div>')
+on("#cl0", t + 0.15); on("#cl1", t + 0.15)
+cues.append([t + 0.15, "pop", 1.0])
+TOTAL = t + 1.4
 
 write(out, "four_doors", css, "\n".join(body), "\n".join(js), TOTAL, {"events": cues, "quiet": quiet})

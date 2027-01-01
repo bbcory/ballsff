@@ -1,11 +1,20 @@
 {
   "id": "draft-clock",
   "title": "Draft against the clock",
-  "what": "Four or five picks, three names each, a few seconds a pick, one autopick; then what those five really scored this season and what was there to be had.",
-  "formats": ["story"],
+  "what": "Opens on the autopick, then three names and three seconds a pick, the two worst picks and the two totals.",
+  "formats": [
+    "story"
+  ],
   "size": "1080x1920",
   "fps": 30,
   "offseason": false,
-  "fields": {"through": "which weeks and scoring the points are", "rounds": "4 or 5 of {say, clock 1-3, act take|auto, take 0-2, auto, after, react, options 3 of {name, pos, team, pts, games?}}"},
+  "fields": {
+    "through": "scoring and weeks",
+    "rounds": "4 of {round, pick_no, choices 3 of [name, POS, TEAM], pick (-1 = timed out), auto?, say?, pts, games?, short, best {short, pts}, react?, react_pick?}",
+    "cards": "which picks get a result card, worst last",
+    "total": "the four added",
+    "right": "the four best added",
+    "closer": "one line"
+  },
   "example": "example.json"
 }
