@@ -38,15 +38,18 @@ try {
   console.log(`SUMMARY tee: inside shop ${inside}; tee tapped ${tapped}; Buy for 120 shown ${offered}; coins after ${kept.coins}; owned ${JSON.stringify(kept.owned).slice(0, 80)}; ${errs.length ? "ERR " + errs[0] : "no errors"}`);
   await b.close();
 } catch (e: any) { console.log(`SUMMARY tee FAILED: ${String(e.message).slice(0, 200)}`); }
-for (const held of [true, false]) try {
-  const tag = held ? "barrier-held" : "barrier-open";
-  const { b, p, errs, shot, hold } = await open(tag, A + "&place=street", held ? async (p) => { await p.route(/\/corner\.ts(\?|$)/, () => {}); } : undefined);
+try {
+  const { b, p, errs, shot } = await open("barrier", A + "&place=street");
   await put(p, "WALK_HOOPS", { x: 0, z: 22, yaw: Math.PI, eye: Math.PI, heading: Math.PI });
-  await p.keyboard.down("ArrowDown"); await p.waitForTimeout(3000);
-  await shot("1-walking");
-  await p.waitForTimeout(3000); await shot("2-there"); await p.keyboard.up("ArrowDown");
-  const st = await p.evaluate(() => ({ z: +(window as any).WALK_HOOPS?.z?.toFixed(1), at: (window as any).TOWN?.town?.at, words: /one moment/i.test(document.body.innerText) }));
-  console.log(`SUMMARY ${tag}: ended at z ${st.z} on ${st.at}; "one moment" on screen ${st.words}; ${errs.length ? "ERR " + errs[0] : "no errors"}`);
+  const st = () => p.evaluate(() => ({ z: +(window as any).WALK_HOOPS?.z?.toFixed(1), words: /one moment/i.test(document.body.innerText) }));
+  let words = false, stop = 0, lifted = false;
+  await p.keyboard.down("ArrowDown");
+  for (let i = 0; i < 12; i++) { await p.waitForTimeout(500); const s = await st(); words ||= s.words; stop = s.z; }
+  await shot("1-stopped");
+  // (The key stays down: the pole lifts when Coral stands and he walks on.)
+  for (let i = 0; i < 180 && !lifted; i++) { await p.waitForTimeout(1000); const s = await st(); words ||= s.words; lifted = s.z > stop + 3; }
+  await shot("2-after"); await p.keyboard.up("ArrowDown");
+  console.log(`SUMMARY barrier: held him at z ${stop}; lifted and walked on ${lifted} (z ${(await st()).z}); "one moment" seen ${words}; ${errs.length ? "ERR " + errs[0] : "no errors"}`);
   await b.close();
-} catch (e: any) { console.log(`SUMMARY barrier ${held ? "held" : "open"} FAILED: ${String(e.message).slice(0, 200)}`); }
+} catch (e: any) { console.log(`SUMMARY barrier FAILED: ${String(e.message).slice(0, 200)}`); }
 process.exit(0);
