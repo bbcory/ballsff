@@ -692,7 +692,7 @@ jobs:
             : > "$RUNNER_TEMP/big-load.log"
             for one in coral: hoops:place=street gym:place=gym field:place=field; do
               st=${one%%:*}; q=${one#*:}
-              SIDES="live|$A|$q;new|$B|$q" OUT="$RUNNER_TEMP/shots/load/$st" START=coral TIMES=8 bun tool/scripts/crash-rounds/load-town.ts 2>&1 | sed "s/^SUMMARY /SUMMARY $st /" | tee -a "$RUNNER_TEMP/big-load.log"
+              SIDES="live|$A|$q;new|$B|$q" OUT="$RUNNER_TEMP/shots/load/$st" START=coral TIMES=8 STILL=10000 bun tool/scripts/crash-rounds/load-town.ts 2>&1 | sed "s/^SUMMARY /SUMMARY $st /" | tee -a "$RUNNER_TEMP/big-load.log"
             done
             exit 0
           fi
