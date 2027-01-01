@@ -25,7 +25,7 @@ css = """
 .abs { position:absolute; }
 #ttl { position:absolute; left:50px; top:224px; width:980px; text-align:center; font-size:84px; line-height:1.15; color:#fff; text-shadow:0 5px 0 rgba(0,0,0,.25); }
 .wk { position:absolute; left:50px; top:440px; width:980px; text-align:center; font-size:76px; line-height:1.2; color:#131418; opacity:0; }
-.bar { position:absolute; width:440px; top:640px; height:660px; border-radius:30px 30px 0 0; border:10px solid #fff; border-bottom:0; box-sizing:border-box; transform-origin:50% 100%; }
+.bar { position:absolute; width:440px; top:700px; height:600px; border-radius:30px 30px 0 0; border:10px solid #fff; border-bottom:0; box-sizing:border-box; transform-origin:50% 100%; }
 .ride { position:absolute; width:440px; top:0; height:170px; }
 .tot { position:absolute; left:0; top:0; width:440px; text-align:center; font-size:150px; line-height:170px; color:#fff; text-shadow:0 7px 0 rgba(0,0,0,.25); opacity:0; }
 .plus { position:absolute; width:440px; top:1316px; height:150px; border-radius:26px; background:#fff; text-align:center; font-size:116px; line-height:154px; color:#131418; opacity:0; }
