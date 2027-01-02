@@ -122,6 +122,9 @@ POOLS = {
     "start-sit": ["newsdesk", "boombap", "house"],
     "waiver-wire": ["newsdesk", "house", "boombap"],
     "app-spotlight": ["house", "trap", "synthwave"],
+    "draft-clock": ["halftime", "drumline", "trap"],
+    "trade-chain": ["boombap", "house", "drill"],
+    "four-doors": ["halftime", "synthwave", "boombap"],
 }
 ALL = list(STYLES)
 # Loudness the bed is mixed in at (top half of 0.4 s windows, above 120 Hz, before mastering). This is what the
