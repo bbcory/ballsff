@@ -46,26 +46,29 @@ for (const s of sides) {
     const town = async () => { for (let i = 0; i < 900; i++) { const f = p.frames().find((x: any) => x.url().includes("park-town.html")); if (f && (await f.evaluate(() => document.title === "done" && !!(window as any).WALK).catch(() => false))) return f; await p.waitForTimeout(100); } return null; };
     const at = () => `${(window as any).TOWN.town.at} x ${(window as any).WALK.x.toFixed(1)} z ${(window as any).WALK.z.toFixed(1)} h ${(window as any).WALK.heading.toFixed(2)}`;
     const click = async (re: RegExp) => p.getByRole("button", { name: re }).first().click({ timeout: 4000 }).then(() => true, () => false);
-    for (const hour of ["day", "night"]) {
-      const q = await c.newPage();
-      await q.addInitScript((h: string) => { if (location.pathname.includes("park-town")) { const u = new URLSearchParams(location.search); u.set("place", "gym"); u.set("hour", h); history.replaceState(null, "", `${location.pathname}?${u}`); } }, hour);
-      await q.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=nba`, { timeout: 200000 });
-      await q.waitForTimeout(3000);
-      const prev = q.getByRole("dialog", { name: "Previously" });
-      if (await prev.isVisible()) await prev.click().catch(() => undefined);
-      await q.getByRole("button", { name: /^(Go to the City|Back to the City|City|Back to City)$/ }).first().click({ timeout: 60000 });
-      let f: any = null;
-      for (let i = 0; i < 900; i++) { f = q.frames().find((x: any) => x.url().includes("park-town.html")); if (f && (await f.evaluate(() => document.title === "done" && !!(window as any).WALK).catch(() => false))) break; f = null; await q.waitForTimeout(100); }
-      if (!f) { console.log(`SUMMARY ${tag} ${hour}: no City`); continue; }
-      await q.waitForTimeout(6000);
-      for (const [name, x, z, h] of [["walking", -4, -12, Math.PI], ["near", -8, -30, 3.75], ["facing", -6, -45, -Math.PI / 2]] as const) {
-        await f.evaluate(([x, z, h]: number[]) => { const w = (window as any).WALK; w.x = x; w.z = z; w.heading = h; if ("yaw" in w) w.yaw = h; }, [x, z, h]);
-        await q.waitForTimeout(2500);
+    // (He is put there by the City's own way of putting him back: the camera looks the way he faces.)
+    for (const hour of ["day", "night"])
+      for (const [name, x, z, h] of [["facing", -4, -45, -Math.PI / 2], ["slant", -6, -26, 3.75]] as const) {
+        const q = await c.newPage();
+        await q.addInitScript(([h, x, z, face]: [string, number, number, number]) => {
+          if (!location.pathname.includes("park-town")) return;
+          const u = new URLSearchParams(location.search); u.set("place", "gym"); u.set("hour", h); history.replaceState(null, "", `${location.pathname}?${u}`);
+          const t = (window.parent as any).BB_TOWN;
+          if (t?.ask) t.ask.back = { place: "gym", x, z, heading: face };
+        }, [hour, x, z, h] as [string, number, number, number]);
+        await q.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=nba`, { timeout: 200000 });
+        await q.waitForTimeout(3000);
+        const prev = q.getByRole("dialog", { name: "Previously" });
+        if (await prev.isVisible()) await prev.click().catch(() => undefined);
+        await q.getByRole("button", { name: /^(Go to the City|Back to the City|City|Back to City)$/ }).first().click({ timeout: 60000 });
+        let f: any = null;
+        for (let i = 0; i < 900; i++) { f = q.frames().find((y: any) => y.url().includes("park-town.html")); if (f && (await f.evaluate(() => document.title === "done" && !!(window as any).WALK).catch(() => false))) break; f = null; await q.waitForTimeout(100); }
+        if (!f) { console.log(`SUMMARY ${tag} ${hour} ${name}: no City`); await q.close(); continue; }
+        await q.waitForTimeout(6000);
         await q.screenshot({ path: `${process.env["RUNNER_TEMP"]}/shot-${s.name}-${hour}-${name}.png` });
         console.log(`SUMMARY ${tag} ${hour} ${name}: shot`);
+        await q.close();
       }
-      await q.close();
-    }
   } catch (e: any) { console.log(`SUMMARY ${tag}: FAILED ${String(e.message).slice(0, 300)}`); }
   finally { await b.close().catch(() => undefined); srv.stop(true); }
 }

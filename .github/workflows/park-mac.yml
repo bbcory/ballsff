@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [cards-nfl, cards-nba, door]
+        what: [door]
     env:
       LIVE: 0e6d7a2d173682809699710df0d877f62661423d
       NEW: 44365c88d74568c08a113da73a9437769884b059
