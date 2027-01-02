@@ -15,7 +15,9 @@ const report = watchScreen("The City", () => ({ level: (window as unknown as { S
 window.addEventListener("pagehide", () => report.close());
 // (And its graphics go with it, now. Left to be collected, a City that was closed stayed on the chip: a second one beside a game's or another City's took
 // the phone past what a page may hold, and it was thrown out.)
-window.addEventListener("pagehide", () => {
+window.addEventListener("pagehide", (e) => {
+  // (Put away whole, to be brought back by the browser's own Back: it must still have its graphics then.)
+  if (e.persisted) return;
   town.r?.forceContextLoss();
   town.r?.dispose();
 });

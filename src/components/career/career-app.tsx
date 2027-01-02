@@ -345,7 +345,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
     setTodo(null);
     // His last team's colors: by now he has no team.
     const vote = out.facts.find((f) => f.k === "hof");
-    if (vote) return setBye({ vote, colors });
+    if (vote) return (owed.current = null), setBye({ vote, colors });
     setSeveral([]);
     // A scene that must be read now comes first: what the step said waits behind it.
     const was = new Set(save.story.queue.map((q) => `${q.id}${q.at}`));
@@ -822,7 +822,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
         </GameShell>
       )}
       {drill && <GameShell what="drill" onLeave={() => setDrill(null)}><drill.Screen id={drill.todo.id} player={p} colors={colors} onQuit={() => gameBack(() => setDrill(null))} onDone={(score) => (gameBack(() => setDrill(null)), drill.todo.kind === "drill" && !arcade && toast(`Practice: ${score} of 100. It goes into your ratings${score >= 60 ? ", and coach saw it" : ""}.`), practised(drill.todo, score))} /></GameShell>}
-      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} colors={colors} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity || (arcade && townOn(true)) ? { onCity: () => (setAfter(null), setReading(false), openCity()), fromCity } : {})} {...(arcade && nextGame ? { onNextGame: () => (setAfter(null), start(nextGame)) } : {})} />}
+      {after && <AfterGame kit={kit} sport={sport} ask={after.ask} result={after.result} out={after.out} fansWas={after.fans} attrName={tableOf(kit, p)?.attrName ?? {}} colors={colors} onDone={() => (setAfter(null), setReading(waiting.some((q) => !putOff(q))))} {...(fromCity || (arcade && townOn(true)) ? { onCity: () => { const spot = owed.current?.spot ?? null; setAfter(null); setReading(false); openCity(); setCityBack(spot); }, fromCity } : {})} {...(arcade && nextGame ? { onNextGame: () => (setAfter(null), start(nextGame)) } : {})} />}
       {cut && !game && arcade && was !== null && longAgo(was, STALE_GAME) && (
         <div className="rx-note fixed inset-x-3 top-[calc(4.5rem+var(--safe-top,0px))] z-40 flex items-center gap-2">
           <p className="min-w-0 flex-1">{back ? "A game is still waiting." : "A game was cut off a while ago."}</p>
