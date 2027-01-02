@@ -23,6 +23,8 @@ css = f"""
 .me {{ position:absolute; right:50px; background:{BLUE}; border-radius:60px; padding:34px 52px; max-width:860px; font:800 84px/1.2 "Inter", sans-serif; color:#fff; white-space:nowrap; }}
 """
 cues, js, body = [], [], []
+def tfit(s, size, w=1000): return min(size, int(w / max(1, len(s)) / 0.58))
+def mine(s): return tfit(s, 84, 780)   # my own bubbles stay on one line
 def on(sel, t): js.append(f'tl.set("{sel}", {{ display:"block" }}, {t:.3f});')
 def off(sel, t): js.append(f'tl.set("{sel}", {{ display:"none" }}, {t:.3f});')
 def pop(sel, t, s=0.82, d=0.22):
@@ -40,12 +42,11 @@ def head(player, before):
         up = player["ppg"] > before
         col, arrow = (GREEN if up else RED), ("▲ " if up else "▼ ")
     return (f'<div style="position:absolute;left:0;top:0;width:1080px;height:860px;background:#f4f4f6" ></div>'
-            + text("my guy", 190, 72, GREY) + text(player["name"], 286, 96)
+            + text("my guy", 190, 72, GREY) + text(player["name"], 286, tfit(player["name"], 96))
             + text(f'{player["ppg"]:.1f}', 390, 300, col, "letter-spacing:-.05em")
             + text(f'{arrow}points a game', 750, 72, col if arrow else GREY))
 
 # --- the question
-def tfit(s, size): return min(size, int(1000 / max(1, len(s)) / 0.58))
 screen("q", text(start["short"], 250, tfit(start["short"], 140)) + text(f'{start["ppg"]:.1f}', 400, 380, INK, "letter-spacing:-.05em")
        + text("↓", 850, 160, GREY) + text(goal["short"] + "?", 1040, tfit(goal["short"] + "?", 140))
        + text(f'{goal["ppg"]:.1f}', 1190, 380, BLUE, "letter-spacing:-.05em") + text(ep["through"], 1650, 44, GREY), show=True)
@@ -62,8 +63,8 @@ for n, s in enumerate(S):
            f'<div id="{ident}a">{head(have, before)}</div><div id="{ident}b" style="display:none">{head(get, have["ppg"])}</div>'
            + text(s["from"], 900, 72, GREY, "left:90px", "")
            + f'<div class="in" id="{ident}i" style="top:1000px">{E(s["offer"])}</div>'
-           + f'<div class="me" id="{ident}m" style="top:1320px;display:none">{E(s["say"])}</div>'
-           + (f'<div class="me" id="{ident}m2" style="top:1320px;display:none">{E(s["after"])}</div>' if s.get("after") else ""))
+           + f'<div class="me" id="{ident}m" style="font-size:{mine(s["say"])}px;top:1320px;display:none">{E(s["say"])}</div>'
+           + (f'<div class="me" id="{ident}m2" style="font-size:{mine(s.get("after", ""))}px;top:1320px;display:none">{E(s["after"])}</div>' if s.get("after") else ""))
     on(f"#{ident}", t)
     if n:
         off(f"#x{n - 1}", t)
@@ -75,7 +76,7 @@ for n, s in enumerate(S):
     cues.append([u, "buzz" if down else "ding", 0.9])
     if down:
         screen("hurt", text(f'{have["ppg"]:.1f} →', 420, 150, "#ffd6da") + text(f'{get["ppg"]:.1f}', 650, 500, "#fff", "letter-spacing:-.05em")
-               + text(get["short"] + ". oh no.", 1290, 110, "#fff"), bg=RED)
+               + text(get["short"] + ". oh no.", 1290, tfit(get["short"] + ". oh no.", 110), "#fff"), bg=RED)
         on("#hurt", u + 0.5); off("#hurt", u + 2.5)
         js.append(f'tl.fromTo("#hurt", {{ x:-34 }}, {{ x:0, duration:0.5, ease:"elastic.out(1,0.2)", immediateRender:false }}, {u + 0.5:.3f});')
         cues.extend([[u + 0.5, "impact", 1.0], [u + 0.55, "buzz", 0.8]])

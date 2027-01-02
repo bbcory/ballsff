@@ -29,7 +29,7 @@ css = """
 .card { position:absolute; left:60px; width:960px; border-radius:28px; border:8px solid #fff; box-sizing:border-box; box-shadow:0 22px 34px rgba(0,0,0,.55); }
 .pill { left:90px; width:900px; background:#fff; color:#111; border-radius:80px; line-height:160px; }
 .scr { display:none; }
-.tap { position:absolute; width:220px; height:220px; border-radius:110px; border:16px solid #fff; background:rgba(255,255,255,.55); box-sizing:border-box; display:none; }
+.tap { position:absolute; width:130px; height:130px; border-radius:65px; border:16px solid #fff; background:rgba(255,255,255,.55); box-sizing:border-box; display:none; }
 """
 cues, js = [], []
 def on(sel, t): js.append(f'tl.set("{sel}", {{ display:"block" }}, {t:.3f});')
@@ -37,7 +37,10 @@ def off(sel, t): js.append(f'tl.set("{sel}", {{ display:"none" }}, {t:.3f});')
 def fx(sel, frm, to, t, dur, ease="power3.out"):
     js.append(f'tl.fromTo("{sel}", {{ {frm} }}, {{ {to}, duration:{dur}, ease:"{ease}", immediateRender:false }}, {t:.3f});')
 def T(s, top, size, extra=""): return f'<div class="t" style="top:{top}px;font-size:{size}px;{extra}" {A}>{E(s)}</div>'
-def I(s, top, size, extra="", cls=""): return f'<div class="i {cls}" style="top:{top}px;font-size:{size}px;{extra}" {A}>{E(s)}</div>'
+def I(s, top, size, extra="", cls=""):
+    if cls == "pill":
+        size = min(size, int(820 / max(1, len(s)) / 0.58))
+    return f'<div class="i {cls}" style="top:{top}px;font-size:{size}px;{extra}" {A}>{E(s)}</div>'
 
 cells = "".join(f'<div style="position:absolute;left:{20 + c * 106}px;top:{200 + r * 128}px;width:96px;height:114px;background:{("#7ed957", "#5ec8ff", "#ffd84d", "#ffa94d")[(r * 3 + c * 7) % 4 if (r + c) % 3 else 1]}"></div>'
                 for r in range(11) for c in range(10))
@@ -56,7 +59,7 @@ for r, rd in enumerate(R):
                     f'<div class="t" style="width:944px;top:8px;font-size:{fit(name, 150, 880)}px" {A}>{E(name)}</div>'
                     f'<div class="i" style="width:944px;top:162px;font-size:72px" {A}>{pos} · {team}</div></div>')
     if not auto:
-        html.append(f'<div class="tap" id="tap{r}" style="left:700px;top:{640 + rd["pick"] * 282}px"></div>')
+        html.append(f'<div class="tap" id="tap{r}" style="left:130px;top:{745 + rd["pick"] * 282}px"></div>')
     body.append("".join(html) + '</div>')
     on(f"#p{r}", t)
     for k, n in enumerate((3, 2, 1)):
