@@ -8,6 +8,8 @@ import * as THREE from "three";
 import { EDGE } from "@/components/rebuild/athlete/edge";
 import { colorsOf, finish, letters, softDot, type ArcadeKit, type Colors, type Keep } from "./kit";
 import { parkCourt } from "@/lib/park/court";
+import { arcadeOn } from "@/lib/rebuild/arcade";
+import { heatOf } from "./heat-light";
 import type { FloorShine } from "./ground";
 import type { Hoops } from "./hoop";
 import type { Lights, Made, Mood, PlaceCtx, Spot } from "./spot";
@@ -63,8 +65,12 @@ export async function ready(): Promise<void> {
 
 const EMBER = new THREE.Color("#ffb070");
 const FLAME = new THREE.Color("#ff5a22");
+/** The thin edge behind the men while it burns (added light: dark enough not to haze a white shirt). */
+const WARM = new THREE.Color(0.5, 0.2, 0.05);
 
 export class ParkSet {
+  private readonly hot = heatOf(arcadeOn());
+  private readonly edge = new THREE.Color();
   readonly arena: Spot;
   readonly hoops: Hoops;
   readonly k: Colors;
@@ -135,7 +141,8 @@ export class ParkSet {
     scene.fog = L.fog
       ? new THREE.Fog(L.fog.c, L.fog.near, L.fog.far)
       : new THREE.Fog(0x000000, 1e9, 2e9);
-    EDGE.uEdge.value.setRGB(...(L.edge ?? [0, 0, 0])).multiplyScalar(0.5); // (half: at full it hazed white shirts over)
+    this.edge.setRGB(...(L.edge ?? [0, 0, 0])).multiplyScalar(0.5); // (half: at full it hazed white shirts over)
+    EDGE.uEdge.value.copy(this.edge);
     o.shadow.map = softDot(this.keep);
     o.shadow.color.set(L.blob.c);
     o.shadow.opacity = L.blob.a;
@@ -164,8 +171,10 @@ export class ParkSet {
     const on = 1 - s.mood.show * 0.74;
     // A squad on fire: the light on the players goes to embers with the ground.
     const heat = this.arena.heat;
-    this.key.color.set(L.key.c).lerp(EMBER, heat * 0.5);
-    this.back.forEach((l, i) => l.color.set(L.back[i]!.c).lerp(FLAME, heat * 0.8));
+    const glow = this.hot;
+    this.key.color.set(L.key.c).lerp(EMBER, heat * glow.key);
+    this.back.forEach((l, i) => l.color.set(L.back[i]!.c).lerp(FLAME, heat * glow.back));
+    if (glow.edge) EDGE.uEdge.value.copy(this.edge).lerp(WARM, heat * glow.edge);
     this.key.intensity = this.keyI * on;
     this.sky.intensity = L.sky.i * (0.25 + 0.75 * on);
     this.hoops.tick(clock, s.end, s.netT);
