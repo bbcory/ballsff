@@ -24,7 +24,7 @@ css = f"""
 """
 cues, js, body = [], [], []
 def tfit(s, size, w=1000): return min(size, int(w / max(1, len(s)) / 0.58))
-def mine(s): return tfit(s, 84, 780)   # my own bubbles stay on one line
+def mine(s): return tfit(s, 84, 700)   # my own bubbles stay on one line
 def on(sel, t): js.append(f'tl.set("{sel}", {{ display:"block" }}, {t:.3f});')
 def off(sel, t): js.append(f'tl.set("{sel}", {{ display:"none" }}, {t:.3f});')
 def pop(sel, t, s=0.82, d=0.22):
