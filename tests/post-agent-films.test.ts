@@ -135,3 +135,21 @@ describe("a film already written when the game opens", () => {
     expect(store.sent[0]!.text).toBe("available now");
   });
 });
+
+describe("a Fleece or Fair written before it became three trades", () => {
+  const now = Date.parse("2027-01-03T12:00:00Z");
+  const old = (data: Record<string, unknown>) => ({ id: "abcdef123456", day: "2027-01-03", platform: "tiktok", slot: 11, template: "fleece-or-fair", status: "ready", format: "video", attempts: 0, checks: {}, facts: {}, data, post_at: new Date(now + 3_600_000).toISOString() });
+  it("isn't handed to the render job: its slot is written again with another video", async () => {
+    store.gameOpen = false;
+    store.rows = [old({ get: [], give: [], verdict: "FAIR" })];
+    expect((await claimRenders(4, [], now)).jobs).toHaveLength(0);
+    expect(store.rows[0]!.status).toBe("planned");
+    expect(store.rows[0]!.checks.failed).toEqual(["fleece-or-fair"]);
+  });
+  it("is handed over when it has its three trades", async () => {
+    store.gameOpen = false;
+    store.rows = [old({ trades: [] })];
+    expect((await claimRenders(4, [], now)).jobs).toHaveLength(1);
+  });
+});
+

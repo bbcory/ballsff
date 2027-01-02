@@ -1018,6 +1018,11 @@ export async function claimRenders(limit = 4, skip: readonly string[] = [], now 
   const jobs = [];
   for (const row of ((data ?? []) as QueueRow[]).filter((r) => worthMaking(r, now) && !skip.includes(r.id)).slice(0, limit)) {
     const film = row.template === "promo-film";
+    // Fleece or Fair became three trades (Jan 2 2027). One written before that can't be drawn: its slot gets another video.
+    if (row.template === "fleece-or-fair" && !row.data?.["trades"]) {
+      await conn.from("post_queue").update({ status: "planned", attempts: 0, checks: { ...row.checks, failed: [...failedOf(row), row.template] }, error: "Written for the old Fleece or Fair video. Another video is being made.", updated_at: nowIso() }).eq("id", row.id).eq("status", "ready");
+      continue;
+    }
     if (film && gameOpen && !row.data?.["fileOpen"]) { await holdFilm(row.id, "ready"); continue; }
     const { data: claimed } = await conn.from("post_queue").update({ status: "rendering", claimed_at: nowIso(), attempts: row.attempts + 1, updated_at: nowIso(),
       // (Which cut of a film is being fetched, so one fetched before the game opened is never sent after it.)
