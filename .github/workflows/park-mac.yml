@@ -14,10 +14,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [ways-nfl, ways-nba]
+        what: [calm]
     env:
       LIVE: d439bfff2bb37665f861e53dcc4d272709d6a140
-      NEW: 23d43385c51f09c3aef07a8e7d3330bb314a842f
+      NEW: 52e10626cb2297f96f258de791b799e80781fd50
+      NEW2: efe06f76a87e3339a3eae8ac5470d126a05f34c0
       PROBE: ""
       TIMES: "8"
       VITE_CAREER_OPEN: "1"
@@ -35,12 +36,16 @@ jobs:
         with:
           ref: ${{ env.NEW }}
           path: app2
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.NEW2 }}
+          path: app3
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
       - name: Build
         run: |
-          for v in app app2; do
+          for v in app app2 app3; do
             (cd $v && bun install --frozen-lockfile >/dev/null && bun --bun node_modules/vite/bin/vite.js build --config scripts/park/vite.build-career.config.ts --outDir "$RUNNER_TEMP/built/$v" ${PROBE:+--minify false} > "$RUNNER_TEMP/build-$v.log" 2>&1) || { tail -40 "$RUNNER_TEMP/build-$v.log"; exit 1; }
           done
       - name: Browser
@@ -48,9 +53,8 @@ jobs:
       - name: City and back
         run: |
           export PW="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
-          A="$RUNNER_TEMP/built/app|$GITHUB_WORKSPACE/app/public"; B="$RUNNER_TEMP/built/app2|$GITHUB_WORKSPACE/app2/public"
-          case "${{ matrix.what }}" in
-            freeze) SIDES="live|$A;new|$B" bun tool/scripts/park-mac/city-back.ts ;;
-            ways-nfl) SIDES="new|$B" bun tool/scripts/park-mac/city-ways.ts ;;
-            ways-nba) SPORT=nba SIDES="new|$B" bun tool/scripts/park-mac/city-ways.ts ;;
-          esac
+          SIDES="live|$RUNNER_TEMP/built/app|$GITHUB_WORKSPACE/app/public;still|$RUNNER_TEMP/built/app2|$GITHUB_WORKSPACE/app2/public;calm|$RUNNER_TEMP/built/app3|$GITHUB_WORKSPACE/app3/public" bun tool/scripts/park-mac/city-calm.ts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: walk
+          path: ${{ runner.temp }}/walk-*.png
