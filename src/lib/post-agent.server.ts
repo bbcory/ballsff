@@ -90,8 +90,10 @@ const failedOf = (r: { checks?: Record<string, unknown> | null }) => (Array.isAr
 const MAX_STAND_INS = 2;
 /** A slot stops trying other templates after this many that were built and then couldn't be written. */
 const MAX_MISSES = 3;
-/** How far back results count (the 5-or-7 trial needs its four weeks and the days its last videos take to be read). */
-const TASTE_DAYS = 35;
+/** How far back results count for what gets picked, and when. */
+const TASTE_DAYS = 28;
+/** The 5-or-7 trial reads further back: its four weeks and the days its last videos take to be read. */
+const TRIAL_READ_DAYS = 35;
 
 interface Learned { scored: Scored[]; taste: Taste; hours: Record<string, number>; trial: Trial }
 
@@ -102,12 +104,12 @@ async function learned(now: number, settings?: PostAgentSettings): Promise<Learn
   try {
     const conn = await db();
     const s = settings ?? await readSettings();
-    const { data } = await conn.from("post_queue").select("day, post_at, template, caption, checks, data").eq("platform", "tiktok").eq("status", "posted")
-      .gte("posted_at", new Date(now - TASTE_DAYS * 86_400_000).toISOString()).limit(500);
-    const posted = (data ?? []) as Array<Pick<QueueRow, "day" | "post_at" | "template" | "caption" | "checks" | "data">>;
+    const { data } = await conn.from("post_queue").select("day, post_at, posted_at, template, caption, checks, data").eq("platform", "tiktok").eq("status", "posted")
+      .gte("posted_at", new Date(now - TRIAL_READ_DAYS * 86_400_000).toISOString()).limit(500);
+    const posted = (data ?? []) as Array<Pick<QueueRow, "day" | "post_at" | "posted_at" | "template" | "caption" | "checks" | "data">>;
     const readings = (r: Pick<QueueRow, "checks">) => (r.checks?.["result"] ?? {}) as Readings;
     const sunday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay() === 0;
-    const scored = scorePosts(posted.map((r) => ({ template: r.template, text: `${r.caption} ${String(r.data?.["hook"] ?? "")}`, readings: readings(r), ...(sunday(r.day) ? {} : { time: easternTime(r.post_at) }) })));
+    const scored = scorePosts(posted.filter((r) => Date.parse(r.posted_at ?? "") >= now - TASTE_DAYS * 86_400_000).map((r) => ({ template: r.template, text: `${r.caption} ${String(r.data?.["hook"] ?? "")}`, readings: readings(r), ...(sunday(r.day) ? {} : { time: easternTime(r.post_at) }) })));
     const trial = trialVerdict(posted.map((r): TrialPost => ({ day: r.day, readings: readings(r) })), s.trialFrom, easternDay(now));
     const recent = await conn.from("post_queue").select("checks").eq("platform", "tiktok").gte("day", addDays(easternDay(now), -3)).limit(100);
     const broken = new Set(((recent.data ?? []) as Array<Pick<QueueRow, "checks">>).flatMap(failedOf));
