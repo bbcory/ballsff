@@ -29,6 +29,14 @@ describe("a kick run back by hand, the rule", { timeout: 120_000 }, () => {
   });
 });
 
+describe("a punt all the way", { timeout: 120_000 }, () => {
+  it("stays rare with the very best thumb", () => {
+    let td = 0;
+    for (let i = 0; i < 6000; i++) td += runBack({ kind: "punt", seed: i + 1, toGoal: 80, spd: 91, agi: 88 }, "best").td ? 1 : 0;
+    expect(td / 6000).toBeLessThan(0.022);
+  });
+});
+
 describe("running out of bounds", () => {
   it("ends it where he went out, with no hand on him", () => {
     let out = 0;

@@ -31,7 +31,7 @@ export interface Thumb { x: number; y: number; juke?: -1 | 1 | undefined }
 export const RUN = {
   /** Yards a second at 88, and what a point of speed is worth. */
   top: 8.9, perSpd: 0.035, accel: 15,
-  cover: { ko: 8.86, punt: 9 }, last: 8.05,
+  cover: { ko: 8.86, punt: 9.08 }, last: 8.05,
   /** How far off the first wave is, and how far behind it the one who stays back. */
   wall: { ko: 22, punt: 8.1 }, behind: 18.2,
   /** Kickoffs: how far behind the first wave the second one stands (three men, staggered), and how much nearer the ones in front of the wrong side have come. */
@@ -45,7 +45,7 @@ export const RUN = {
   /** In the open behind everybody, he is run down from an angle: what those still on their feet gain on him, yards a second. Kickoffs only. */
   chase: 0.15,
   /** A swipe works on a man this far off. It costs him some of his pace, and the next one is this long away. */
-  juke: { near: 1.2, far: 3.8, keeps: 0.92, rest: 0.6, fools: 0.56, out: 1.66 },
+  juke: { near: 1.2, far: 3.8, keeps: 0.92, rest: 0.6, fools: 0.56, out: 1.66, /** On a punt. (At the kickoff's share a very good thumb went all the way 1 time in 31; now 1 in 52, an ordinary one 1 in 167.) */ onPunt: 0.42 },
 } as const;
 
 const W = 40, DT = 1 / 60, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -92,7 +92,7 @@ export class ReturnRun {
       const near = this.cover.filter((c) => c.out <= 0 && c.held <= 0).map((c) => ({ c, d: Math.hypot(c.x - man.x, c.y - man.y) })).sort((a, b) => a.d - b.d)[0];
       if (near && near.d > rule.juke.near && near.d < rule.juke.far && !near.c.tried) {
         near.c.tried = true;
-        if (dice.next() < rule.juke.fools + (this.ask.agi - 85) * 0.008) near.c.out = rule.juke.out;
+        if (dice.next() < (this.ask.kind === "ko" ? rule.juke.fools : rule.juke.onPunt) + (this.ask.agi - 85) * 0.008) near.c.out = rule.juke.out;
       }
       (man.vx = man.vx * rule.juke.keeps + thumb.juke * 3.2), (man.vy *= rule.juke.keeps);
     }
