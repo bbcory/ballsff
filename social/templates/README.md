@@ -84,7 +84,7 @@ Built from the app's own data with the checks in `src/lib/post-agent-videos/info
 
 ### Random Week Bracket, second version (Jan 2, 2027)
 
-Cory's best TikTok so far, and "it keeps throwing people on bye". The draw (`playBracket`, `drawBracket` in `src/lib/post-agent.ts`): a week both really played, no week twice, and in about one bracket of three a single matchup (never the final) in which one of them didn't; the video then says ON BYE, WAS OUT or NO STATS, whichever is true. Nothing in the draw looks at who would win.
+Cory's best TikTok so far, and "it keeps throwing people on bye". The draw (`playBracket`, `drawBracket` in `src/lib/post-agent.ts`): a week both really played, no week twice, and in one bracket of five a single matchup of the first round in which one of them didn't; the video then says ON BYE, WAS OUT or NO STATS, whichever is true. Nothing in the draw looks at who would win.
 
 The look: a gold reel that is already spinning in the first picture and stops hard, two team panels that fill with the points, the bracket filling below down to TikTok's bar. A close matchup runs slowly, a blowout is short, and before the final there is one pause to call it. The ending is `lib/outro.py` ("All this and more in").
 
