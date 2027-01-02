@@ -100,6 +100,13 @@ describe.skipIf(!python)("labels follow the episode", () => {
     expect(year).toMatch(/(?:'|&#x27;)07 RANDY MOSS[\s\S]*BEAT (?:'|&#x27;)02 MARVIN HARRISON/);
   });
 
+  it("a Stat Shock written for the old video, one stat by itself, can still be drawn", () => {
+    const { shocks, ...rest } = example("stat-shock") as { shocks: Array<Record<string, unknown>> };
+    const html = build("stat-shock", { ...rest, ...shocks[0], punch: "Still not close." });
+    expect(html).toContain("WHO SCORED MORE?");
+    expect(html).toContain("EXPLAIN THIS ONE.");
+  });
+
   it("a number only climbs, and never past its result", () => {
     const html = build("random-week-bracket", example("random-week-bracket"));
     const src = html.slice(html.indexOf("const rush ="), html.indexOf("\n};", html.indexOf("const rush =")) + 3);

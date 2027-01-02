@@ -6,7 +6,7 @@ from frame import E, load, need
 from bold import (FREE, GO, GOTHIC, app_strip, caps, empty, enter, full, head, hit, last, navy, panel, panel_css, run_up, say, table, write)
 
 OUT, S = load(__file__)
-K = S["shocks"]
+K = S.get("shocks") or [S]   # (a post written before Jan 2 2027 is one stat by itself)
 need(1 <= len(K) <= 2, "stat-shock needs one or two stats")
 for s in K:
     need(2 <= len(s["bars"]) <= 3 and sum(1 for b in s["bars"] if b.get("hero")) == 1, "two or three bars, one of them the man")
