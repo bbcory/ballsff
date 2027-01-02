@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [freeze, ways-nfl, ways-nba]
+        what: [ways-nfl, ways-nba]
     env:
       LIVE: d439bfff2bb37665f861e53dcc4d272709d6a140
       NEW: 23d43385c51f09c3aef07a8e7d3330bb314a842f

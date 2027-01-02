@@ -66,7 +66,10 @@ for (const s of sides) {
         await dismiss();
         if (finish && ((await click(/^Skip practice/)) || (await click(/^Sim it/)) || (await click(/^Done$/)))) { await p.waitForTimeout(3000); continue; }
         if (finish && (await p.locator(".rx-choice").first().click({ timeout: 2000 }).then(() => true, () => false))) { await p.waitForTimeout(1500); await click(/^(Pick|Sign|Confirm|Go)/); await p.waitForTimeout(1500); continue; }
-        if (!(await click(/^(Back|Quit|Leave|Close|Done|Continue|OK|Resume)\b|^(✕|×|←)$/))) await p.waitForTimeout(1500); else await p.waitForTimeout(2500);
+        // A game or a practice on the screen: paused, and left.
+        if (await click(/^Pause$/)) { await p.waitForTimeout(1500); console.log(`SUMMARY ${tag} turn ${n}: paused: ${await screen()}`); if (!(await click(/^(Quit|Leave|Exit|End|Forfeit|Stop)/))) console.log(`SUMMARY ${tag} turn ${n}: no way out of the pause menu`); await p.waitForTimeout(2000); await click(/^(Quit|Leave|Yes|Exit)/); await p.waitForTimeout(3000); continue; }
+        // A page of the career's: its own arrow back (never "Back to City", which lies under it).
+        if (!(await click(/^(Back|Close|Done|Continue|OK)$|^(✕|×|←)$/))) await p.waitForTimeout(1500); else await p.waitForTimeout(2500);
       }
       f = await town();
       console.log(`SUMMARY ${tag} turn ${n}: ${finish ? "finished" : "backed out"} -> ${f ? "IN THE CITY at " + (await f.evaluate(at)) : "NOT in the City: " + (await screen())}`);
