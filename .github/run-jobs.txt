@@ -1,0 +1,2 @@
+bash scripts/videos/series-job.sh draft-pick part1-test draft-pick-1-test
+bash scripts/videos/series-job.sh draft-pick part1-stills draft-pick-1-stills stills
