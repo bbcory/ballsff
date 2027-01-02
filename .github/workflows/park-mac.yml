@@ -17,7 +17,7 @@ jobs:
         what: [door]
     env:
       LIVE: 0e6d7a2d173682809699710df0d877f62661423d
-      NEW: 44365c88d74568c08a113da73a9437769884b059
+      NEW: b3cabb64f8f2fe7a92c9f5b0ecdbbde41dcd820b
       NEW2: efe06f76a87e3339a3eae8ac5470d126a05f34c0
       PROBE: ""
       TIMES: "8"
