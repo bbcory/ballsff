@@ -33,8 +33,12 @@ export type FunTemplate = keyof typeof FUN_TEMPLATES;
 const ALL = Object.keys(FUN_TEMPLATES) as FunTemplate[];
 export const isFun = (t: string): t is FunTemplate => t in FUN_TEMPLATES;
 
-/** The slots these fill: late morning, afternoon, evening. */
+/** The slots these fill (post-agent-schedule.ts picks their times). */
 export const FUN_SLOTS = [11, 12, 13] as const;
+/** The same on a seven-a-day day. */
+export const FUN_SLOTS_SEVEN = [11, 12, 13, 16, 17] as const;
+/** On a Sunday these go out at night, while the games are still being counted. */
+const SUNDAY_NIGHT_SLOTS = [13, 17];
 
 /** A video already made, or planned. */
 export interface Use { day: string; slot: number; template: string }
@@ -56,7 +60,7 @@ export function gapTo(template: string, day: string, uses: readonly Use[]): numb
 
 const fits = (t: FunTemplate, day: string, slot: number) => {
   const f: Fit = FUN_TEMPLATES[t], d = dow(day);
-  return (!f.days || f.days.includes(d)) && (d !== 0 || slot !== 13 || f.sundayNight === true);
+  return (!f.days || f.days.includes(d)) && (d !== 0 || !SUNDAY_NIGHT_SLOTS.includes(slot) || f.sundayNight === true);
 };
 
 /**
@@ -85,22 +89,23 @@ export function rankFun(day: string, slot: number, uses: readonly Use[], taste?:
 }
 
 /** The day's three, in slot order. Slots already in `uses` keep what they have. */
-export function planFun(day: string, uses: readonly Use[] = [], taste?: Taste): FunTemplate[] {
+export function planFun(day: string, uses: readonly Use[] = [], taste?: Taste, slots: readonly number[] = FUN_SLOTS): FunTemplate[] {
   const seen = [...uses];
   const out = new Map<number, FunTemplate>();
-  for (const s of FUN_SLOTS) {
+  for (const s of slots) {
     const has = uses.find((u) => u.day === day && u.slot === s);
     if (has && isFun(has.template)) out.set(s, has.template);
   }
   // Sunday night has the shortest list, so it picks first.
-  const order = dow(day) === 0 ? [13, 11, 12] : [...FUN_SLOTS];
+  const night = (s: number) => (dow(day) === 0 && SUNDAY_NIGHT_SLOTS.includes(s) ? 0 : 1);
+  const order = [...slots].sort((a, b) => night(a) - night(b));
   for (const s of order) {
     if (out.has(s)) continue;
     const t = rankFun(day, s, seen, taste)[0]!;
     out.set(s, t);
     seen.push({ day, slot: s, template: t });
   }
-  return FUN_SLOTS.map((s) => out.get(s)!);
+  return slots.map((s) => out.get(s)!);
 }
 
 /**

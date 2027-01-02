@@ -10,7 +10,8 @@
  * I/O lives in post-agent.server.ts; Buffer calls in buffer.server.ts.
  */
 
-import { planFun, type Use } from "./post-agent-rotation";
+import { FUN_SLOTS, FUN_SLOTS_SEVEN, planFun, type Use } from "./post-agent-rotation";
+import { dayTimes } from "./post-agent-schedule";
 import type { Taste } from "./post-agent-learn";
 
 export type PostPlatform = "x" | "tiktok";
@@ -20,7 +21,9 @@ export type PostFormat = "image" | "video";
 export type StillTemplate = "take" | "list" | "trade" | "moment";
 export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "guess-the-player" | "perfect-season"
   | "birthday-picks" | "stat-shock" | "sim-10000" | "perfect-lineup" | "stat-by-stat" | "points-replay" | "would-you-rather" | "power-12" | "go-nuclear" | "odd-one-out"
-  | "app-spotlight" | InfoTemplate;
+  | "app-spotlight" | "promo-film" | InfoTemplate;
+/** The promo templates, one of which goes out every day, in turn. Films (post-agent-films.ts) take a second promo slot. */
+export const PROMO_TEMPLATES: readonly VideoTemplate[] = ["app-spotlight"];
 /** The informative TikToks (Dec 18, 2026): one a day since Dec 23, 2026 (two before; they got half the views of the games). */
 export type InfoTemplate = "game-day" | "intel-report" | "start-sit" | "waiver-wire";
 export const INFO_TEMPLATES: readonly InfoTemplate[] = ["game-day", "intel-report", "start-sit", "waiver-wire"];
@@ -91,11 +94,13 @@ const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)
  * made or planned, so nothing repeats too soon. Sunday's
  * afternoon TikTok moves to just before the games (games own 1–7 PM).
  */
-export function planDay(day: string, kickoffs: readonly string[] = [], uses: readonly Use[] = [], taste?: Taste): PlannedPost[] {
+export function planDay(day: string, kickoffs: readonly string[] = [], uses: readonly Use[] = [], taste?: Taste, opts?: DayOptions): PlannedPost[] {
   const dow = new Date(`${day}T12:00:00Z`).getUTCDay();
   const list = LIST_TOPIC[dow]!;
   const sunday = dow === 0;
-  const [a, b, c] = planFun(day, uses, taste) as [VideoTemplate, VideoTemplate, VideoTemplate];
+  const slots: readonly number[] = opts?.videos === 7 ? FUN_SLOTS_SEVEN : FUN_SLOTS;
+  const fun = planFun(day, uses, taste, slots) as VideoTemplate[];
+  const [a, b, c] = fun as [VideoTemplate, VideoTemplate, VideoTemplate];
   // Sunday's informative one goes out before the 1 PM games. A Game Day Breakdown goes out at the game's own time.
   const [first, fallback] = INFO_WEEK[dow]!;
   const game = first === "game" ? gameDayTime(day, kickoffs) : null;
@@ -104,7 +109,7 @@ export function planDay(day: string, kickoffs: readonly string[] = [], uses: rea
   // The app spotlight takes the evening, or lunch when the breakdown is within an hour of it. Sunday
   // afternoons belong to the games, so it goes out after the late TikTok.
   const spotTime = sunday ? "22:24" : Math.abs(minutes(infoTime) - minutes("18:48")) < 60 ? "13:24" : "18:48";
-  return [
+  const posts: PlannedPost[] = [
     { slot: 1, platform: "x", format: "image", template: "list", kind: list.kind, time: sunday ? "09:46" : "09:12" },
     { slot: 2, platform: "x", format: "image", template: "take", kind: "take", time: sunday ? "11:38" : "12:24" },
     { slot: 3, platform: "x", format: "image", template: "trade", kind: "trade", time: sunday ? "16:44" : "16:38" },
@@ -117,7 +122,28 @@ export function planDay(day: string, kickoffs: readonly string[] = [], uses: rea
     { slot: 14, platform: "tiktok", format: "video", template: info, kind: info, time: infoTime },
     { slot: 15, platform: "tiktok", format: "video", template: "app-spotlight", kind: "app-spotlight", time: spotTime },
   ];
+  if (!opts) return posts;
+  // Without options the times above are the fixed ones from before Jan 1, 2027.
+  const video = (slot: number, template: VideoTemplate, time: string): PlannedPost => ({ slot, platform: "tiktok", format: "video", template, kind: template, time });
+  fun.slice(3).forEach((t, i) => posts.push(video(slots[3 + i]!, t, sunday ? ["11:32", "19:52"][i]! : "")));
+  const dayNo = Math.round(Date.parse(`${day}T12:00:00Z`) / 86_400_000);
+  const promo = posts.find((p) => p.slot === 15)!;
+  promo.template = PROMO_TEMPLATES[dayNo % PROMO_TEMPLATES.length]!;
+  promo.kind = promo.template;
+  // The film's slot: a normal video's, given up while there is a fresh film.
+  const filmSlot = sunday ? 11 : 12;
+  if (opts.film) Object.assign(posts.find((p) => p.slot === filmSlot)!, { template: "promo-film", kind: "promo-film" });
+  // Sunday keeps its times: the afternoon belongs to the games.
+  if (!sunday) {
+    const flexible = [filmSlot, 15, ...slots.filter((s) => s !== filmSlot)];
+    const times = dayTimes(day, infoTime, flexible.length, opts.hours);
+    flexible.forEach((slot, i) => { posts.find((p) => p.slot === slot)!.time = times[i]!; });
+  }
+  return posts;
 }
+
+/** What the settings, the films and the numbers ask of a day's plan. */
+export interface DayOptions { videos: 5 | 7; /** From hourValues(). */ hours?: Record<string, number>; /** A fresh film is waiting. */ film?: boolean }
 
 /* ---------------------------------------------------------------- time */
 
@@ -153,7 +179,7 @@ export function lateWindowMs(platform: PostPlatform) {
 /** The window for one post: informative ones are about games about to start (20 minutes); the app spotlight never goes stale (4 hours). */
 export function lateWindowFor(platform: PostPlatform, template: string) {
   if ((INFO_TEMPLATES as readonly string[]).includes(template)) return 20 * 60_000;
-  return template === "app-spotlight" ? 4 * 3_600_000 : lateWindowMs(platform);
+  return template === "app-spotlight" || template === "promo-film" ? 4 * 3_600_000 : lateWindowMs(platform);
 }
 
 /**
@@ -189,9 +215,15 @@ export interface PostAgentSettings {
   tiktokChannel: string;
   /** Platforms the agent may post to. */
   platforms: PostPlatform[];
+  /** The game is open to everybody: captions and outros say "available now" instead of "coming soon". */
+  gameOpen: boolean;
+  /** TikToks a day. Seven only after its trial (docs/videos-5-or-7.md). */
+  perDay: 5 | 7;
+  /** First day of the 5-or-7 trial (YYYY-MM-DD); empty = none. */
+  trialFrom: string;
 }
 
-export const DEFAULT_SETTINGS: PostAgentSettings = { enabled: false, xChannel: "", tiktokChannel: "", platforms: ["x", "tiktok"] };
+export const DEFAULT_SETTINGS: PostAgentSettings = { enabled: false, xChannel: "", tiktokChannel: "", platforms: ["x", "tiktok"], gameOpen: false, perDay: 5, trialFrom: "" };
 
 export function normalizeSettings(raw: unknown): PostAgentSettings {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Record<keyof PostAgentSettings, unknown>>;
@@ -201,6 +233,9 @@ export function normalizeSettings(raw: unknown): PostAgentSettings {
     xChannel: typeof r.xChannel === "string" ? r.xChannel.trim() : "",
     tiktokChannel: typeof r.tiktokChannel === "string" ? r.tiktokChannel.trim() : "",
     platforms: [...new Set(platforms)],
+    gameOpen: r.gameOpen === true,
+    perDay: r.perDay === 7 ? 7 : 5,
+    trialFrom: typeof r.trialFrom === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.trialFrom) ? r.trialFrom : "",
   };
 }
 
@@ -248,6 +283,7 @@ export const LIMITS: Record<PostTemplate, TextLimits> = {
   list: { hook: 60, lines: 70, caption: 270 },
   trade: { call: 70, why: 110, caption: 270 },
   moment: { hook: 60, caption: 270 },
+  "promo-film": { caption: 270 },
   "fleece-or-fair": { call: 44, why: 60, caption: 300 },
   "blind-rank": { reactions: 28, caption: 300 },
   "random-week-bracket": { caption: 300 },
