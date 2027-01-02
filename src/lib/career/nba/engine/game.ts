@@ -72,6 +72,8 @@ export interface GameTune {
   sharp?: boolean;
   /** Set with a new game since gold free throws by hand always go in (rebuild/nba/play/ft-line.ts). A kept game without it finishes by the old ones. */
   gold?: boolean;
+  /** Set with a new game since results carry the grade (grade.ts `rule`). A kept game without it ends by the rule it began with. */
+  marks?: 2;
   /** Steps added to his timing windows (difficulty), and make chance given to the other team. */
   ease?: number;
   cpu?: number;
@@ -288,7 +290,7 @@ export class CareerGame {
       // (The stretch in progress is opened again from here, not passed by.)
       if (this.now && !this.coach) this.trips ? (mine["tripAt"] = this.tripAt - 1) : (mine["next"] = this.next - 1);
     }
-    return { eng, mine, grade: plain({ total: this.grader.total, plays: this.grader.plays, notes: this.grader.notes }), coach: this.coach ? plain(this.coach, ["e"]) : null };
+    return { eng, mine, grade: plain({ total: this.grader.total, plays: this.grader.plays, notes: this.grader.notes, ...(this.grader.rule ? { recent: (this.grader as unknown as { recent: number[] }).recent } : {}) }), coach: this.coach ? plain(this.coach, ["e"]) : null };
   }
 
   /** Go on from a saved stand instead of from the start: `carry` then opens a stretch with that score, clock and box. */
@@ -424,6 +426,8 @@ export class CareerGame {
     const tight = ask.level === "college" || ask.player.pos === "C";
     this.par = Math.round(clamp(((9 + (overall(ask.player) - 60) * 0.55 + star * 0.12) / 32) * (tight ? 0.35 : 0.6), tight ? 0.08 : 0.15, 0.95) * 1000) / 1000;
     this.grader.wide = tune.arcade && ask.player.open ? ORDINARY[ask.level] : 0;
+    this.grader.rule = tune.marks ?? 0;
+    this.grader.star = ask.role.starter;
     this.usual = ask.level === "pro" ? usualPro(overall(ask.player)) : { pts: ask.level === "hs" ? 0.6 : 0.56, shot: ask.level === "hs" ? 1.25 : 1.1, grip: 1 };
     this.ball = new Ball(ask.level === "pro" ? overall(ask.player) : clamp(68 + gap * 1.4, 60, 92), tight);
     if (shifts) {

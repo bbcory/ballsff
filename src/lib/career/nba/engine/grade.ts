@@ -62,6 +62,9 @@ export const WORTH = {
   drewFoul: { v: 0.8, t: "Drew the foul", grow: { fin: 0.3, phy: 0.1 } },
   ftMake: { v: 0.25, t: "", grow: { ft: 0.35 } },
   ftMiss: { v: -0.3, t: "" },
+  // (Results carry the grade, `rule` 2: a tough one that drops is no fault, and what a miss costs depends on whose shot it was to take.)
+  toughMake: { v: 0.2, t: "Took a tough one. Made it." },
+  miss: { v: -0.35, t: "" },
   reach: { v: -0.25, t: "" },
 } satisfies Record<string, Worth>;
 
@@ -92,8 +95,17 @@ export class Grader {
   private sim: HoopSim | null = null;
   /** A shot in the air that he answers for on defense: his man's (contested or not) or one he helped on. */
   private guard: { shooter: number; kind: "man" | "help"; contested: boolean } | null = null;
+  /**
+   * Which rule marks his shots. 0 = as games begun before were: a poor look costs when it leaves his hand, made or not. 2 = the shot is marked by what came of it
+   * (`night` below then lets the line speak for the whole game).
+   */
+  rule = 0;
+  /** He starts: the shot at the end of a bad trip is his to take. */
+  star = false;
+  /** His last shots, 1 = it fell: the hot hand. */
+  private recent: number[] = [];
   /** His own shot in the air. */
-  private mine: { three: boolean; kind: string; post: boolean; chance: number; tags: string[] } | null = null;
+  private mine: { three: boolean; kind: string; post: boolean; chance: number; tags: string[]; forced?: boolean } | null = null;
   private breakUntil = -1;
   private orbAt = -999;
   private madeAt = -999;
@@ -119,6 +131,17 @@ export class Grader {
   }
   private count(k: string, by = 1) {
     this.did[k] = (this.did[k] ?? 0) + by;
+  }
+
+  private shot(made: boolean) {
+    this.recent.push(made ? 1 : 0);
+    if (this.recent.length > 5) this.recent.shift();
+  }
+  /** How much of a forced miss is his fault: little for a starter with a hot hand, more for a bench man who hogs while cold. */
+  private blame(): number {
+    const made = this.recent.reduce((a, v) => a + v, 0), n = this.recent.length;
+    const heat = n >= 3 && made / n >= 0.6 ? 0.4 : n >= 3 && made / n <= 0.25 ? 1.35 : 1;
+    return (this.star ? 0.5 : 0.9) * heat;
   }
 
   /** Call after every game step while a person is playing him. */
@@ -220,7 +243,8 @@ export class Grader {
             this.did1(worth >= 1.04 ? 1 : worth < 0.72 && sim.clock > 5 * HZ ? 0 : 0.6, 2);
             if (worth >= 1.04) this.add(WORTH.goodShot, n);
             else if (worth < 0.72 && sim.clock > 5 * HZ) {
-              this.add(WORTH.forced, n);
+              if (this.rule === 2) this.mine.forced = true;
+              else this.add(WORTH.forced, n);
               this.count("forced");
             }
             if (touch === "perfect" && ev.grade !== "early" && ev.grade !== "late" && ev.kind === "jumper") {
@@ -253,6 +277,10 @@ export class Grader {
       case "make": {
         if (ev.e === i) {
           const m = this.mine;
+          if (this.rule === 2) {
+            if (m?.forced) this.add(WORTH.toughMake, n);
+            this.shot(true);
+          }
           this.add(ev.kind === "dunk" ? WORTH.dunk : m?.post ? WORTH.postMake : ev.pts === 3 ? WORTH.threeMake : ev.kind === "jumper" ? WORTH.midMake : WORTH.rimMake, n);
           this.count(ev.kind === "dunk" ? "dunk" : m?.post ? "post" : ev.pts === 3 ? "three" : ev.kind === "jumper" ? "mid" : "layup");
           if (ev.over !== undefined) this.count("poster");
@@ -283,6 +311,11 @@ export class Grader {
         break;
       }
       case "miss": {
+        if (this.rule === 2 && ev.e === i && this.mine) {
+          if (this.mine.forced) this.add(WORTH.forced, n, this.blame());
+          else this.add(WORTH.miss, n);
+          this.shot(false);
+        }
         if (ev.e !== i && me && sim.ents[ev.e]!.side === me.side && this.pass && this.pass.to === ev.e && n - this.pass.n < 260 && (this.did["look"] ?? 0) > (this.did["lookPaid"] ?? 0)) {
           // He made the right pass; the miss is the shooter's.
           this.add(WORTH.created, n);
@@ -418,3 +451,23 @@ export function gradeOf(total: number, plays: number, graded = plays): number {
   const mean = (total + 5 * 0.35) / (graded + 5);
   return Math.round(Math.max(0, Math.min(100, 62 + 38 * Math.tanh((mean - 0.35) * 1.25))));
 }
+
+/**
+ * `rule` 2, the whole game: the line he put up speaks. `over` is the points he scored above what his shots ought to have brought (1.05 a shot, free
+ * throws at their usual weight): 42 on 22 shots is about +17, 15 points on 25 is about -12. An ordinary night (within `dead` of par) is left to the
+ * play marks, where passing, defense and boards are. Beyond that a big night goes up (more for one with a lot of points), a poor one down a little.
+ * A night well over par is never under a B, a huge one never under an A, and a poor one from many shots is never better than a C.
+ * Fitted to ten nights and to 200 games by scripted thumbs, whose average stays where it was (`shift`).
+ */
+export const NIGHT = { par: 1.05, dead: 5, per: 1.8, most: 30, neg: 0.6, least: -8, volFrom: 18, vol: 0.7, win: 1, shift: -1, floorOver: 8, floor: 69, hugeOver: 14, hugePts: 28, huge: 87, capOver: -9, capShots: 14, cap: 56 };
+export function night(mark: number, line: { pts: number; fga: number; fta: number }, won: boolean): number {
+  const over = line.pts - NIGHT.par * (line.fga + 0.44 * line.fta);
+  const up = Math.min(NIGHT.most, NIGHT.per * Math.max(0, over - NIGHT.dead)) + (over >= 0 ? NIGHT.vol * Math.max(0, line.pts - NIGHT.volFrom) : 0);
+  const down = Math.max(NIGHT.least, NIGHT.neg * Math.min(0, over + NIGHT.dead));
+  let g = mark + up + down + (won ? NIGHT.win : -NIGHT.win) + NIGHT.shift;
+  if (over >= NIGHT.floorOver) g = Math.max(g, NIGHT.floor);
+  if (over >= NIGHT.hugeOver && line.pts >= NIGHT.hugePts) g = Math.max(g, NIGHT.huge);
+  if (over <= NIGHT.capOver && line.fga >= NIGHT.capShots) g = Math.min(g, NIGHT.cap);
+  return Math.round(clamp01(g));
+}
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));

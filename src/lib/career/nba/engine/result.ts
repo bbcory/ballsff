@@ -14,6 +14,7 @@ import { BX, clamp } from "@/lib/rebuild/nba/types";
 import { gradeOf as simGrade, GROWTH, growthOf, lineOf, momentsOf, type Line as SimLine } from "../world/sim";
 import { atLevel, badgeXp } from "./badges";
 import type { CareerGame } from "./game";
+import { night } from "./grade";
 import { LEVEL_MINUTES } from "./game";
 
 /**
@@ -55,7 +56,9 @@ const scaled = (by: Record<string, number>, k: number) => (k === 1 ? by : Object
  * many minutes as it had. (It used to be left out: 45 points, most of them after he handed it over, and a C+ for the three plays before.)
  */
 export function graded(game: CareerGame, stats: SimLine, won: boolean): number {
-  const g = game.grader, own = g.plays > 0 ? g.grade() : 60, was = game.handed;
+  const g = game.grader, was = game.handed;
+  // (`rule` 2: his own line by hand has its say. Nothing by hand: nothing to add.)
+  const own = g.plays <= 0 ? 60 : g.rule === 2 ? night(g.grade(), game.byHand, won) : g.grade();
   if (!was) return own;
   const row = game.eng.sides[game.side].st[game.idx]!;
   const after = lineOf(row.map((v, i) => (i === BX.min ? (v - was[i]!) / 60 : v - was[i]!)));
