@@ -92,7 +92,14 @@ export function makeFixture(seed = 7) {
   }
   const pool: LabPool = { season: 2026, week: 15, weeksLeft: 3, playoffWeeks: [15, 16, 17], scoring: "ppr" as unknown as LabPool["scoring"], players, builtAt: "2026-12-16T12:00:00Z" };
   const intel = { season: 2026, week: 15, lastWeek: PLAYED, usage, allowed, games, odds: [], weather: [], rostered: {}, rosPrev: {}, profile, projByWeek } as unknown as LabIntel;
-  const extra: VideoExtra = { jerseys, bios, plays, dynasty };
+  // Average draft position: about the order of talent, with some noise, and a few low scorers who went early (the busts).
+  const total = (p: LabPlayer) => usage[p.id]!.reduce((a, x) => a + x.ppr, 0);
+  const noise = seeded(seed + 1);
+  const adp: Record<string, number> = {};
+  [...players].filter((p) => p.pos !== "QB").sort((a, b) => b.value - a.value || total(b) - total(a)).forEach((p, i) => { adp[p.id] = Math.max(1, Math.round((i + 1 + (noise() - 0.5) * 8) * 10) / 10); });
+  players.filter((p) => p.pos === "QB").sort((a, b) => b.value - a.value).forEach((p, i) => { adp[p.id] = 40 + i * 6; });
+  for (const pos of ["RB", "WR", "QB", "TE"]) players.filter((p) => p.pos === pos).sort((a, b) => total(a) - total(b)).slice(4, 14).forEach((p, i) => { adp[p.id] = 3 + i * 5; });
+  const extra: VideoExtra = { jerseys, bios, plays, dynasty, adp };
   return { pool, intel, extra };
 }
 

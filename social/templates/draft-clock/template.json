@@ -1,0 +1,20 @@
+{
+ "id": "draft-clock",
+ "title": "Draft against the clock",
+ "what": "One question, three picks against a clock (one is autopicked), the result after each, then the two totals.",
+ "formats": [
+  "story"
+ ],
+ "size": "1080x1920",
+ "fps": 30,
+ "offseason": false,
+ "fields": {
+  "through": "scoring and weeks",
+  "headline": "over the first pick",
+  "rounds": "3 of {round, pick_no, choices 3 of [name, POS, TEAM], pick (-1 = timed out), auto?, say?, pts, games, short, best {short, pts}}",
+  "total": "the three added",
+  "right": "the three best added",
+  "closer": "one line"
+ },
+ "example": "example.json"
+}

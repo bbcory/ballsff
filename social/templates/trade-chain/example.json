@@ -1,0 +1,57 @@
+{
+ "episode": 1,
+ "through": "points a game, weeks 1-16, PPR",
+ "start": {
+  "name": "Courtland Sutton",
+  "short": "Sutton",
+  "ppg": 5.4
+ },
+ "goal": {
+  "name": "Ja'Marr Chase",
+  "short": "Chase",
+  "ppg": 19.3
+ },
+ "steps": [
+  {
+   "from": "marcus",
+   "get": {
+    "name": "Aaron Jones",
+    "short": "Jones",
+    "ppg": 11.3
+   },
+   "offer": "Jones for Sutton?",
+   "say": "deal"
+  },
+  {
+   "from": "jay",
+   "get": {
+    "name": "Saquon Barkley",
+    "short": "Saquon",
+    "ppg": 9.2
+   },
+   "offer": "Saquon for Jones?",
+   "say": "ITS SAQUON. yes",
+   "after": "i should've looked"
+  },
+  {
+   "from": "my cousin",
+   "get": {
+    "name": "Justin Jefferson",
+    "short": "Jefferson",
+    "ppg": 16.3
+   },
+   "offer": "Jefferson for Saquon?",
+   "say": "DONE"
+  }
+ ],
+ "ask": {
+  "who": "marcus",
+  "text": "Jefferson for your Chase?",
+  "answer": "LOL NO",
+  "reply": "you're cooked"
+ },
+ "poll": [
+  "Saquon for Jefferson:",
+  "veto or legit?"
+ ]
+}

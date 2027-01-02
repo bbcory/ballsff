@@ -1,100 +1,98 @@
-"""Birthday Picks: "your birthday picks your RB1". Every day (or month, or last phone digit) maps to the
-real player at that position who wears that number, then the best and worst draws get called out."""
+"""Birthday Picks: your day (or month, or your phone's last digit) is a jersey number, and whoever wears it is your man. The days run by
+one large panel at a time, each waiting to be yours, and fill the calendar below; then the best and the worst draw face each other.
+The calendar stays to the end: people stop the video to find theirs."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
-from frame import E, L, W, GOLD, RED, GREEN, load, write, header, art, last_name, need
+from frame import E, load, need
+from bold import (FREE, GO, GOTHIC, STOP, app_strip, enter, first, full, gothic, head, hit, last, navy, num, panel_css, shade, shirt, write)
 
 OUT, S = load(__file__)
-cells = S["cells"]
-mode = S.get("mode", "birthday")
-need(len(cells) in (31, 12, 10), "cells must be 31 (birthday), 12 (month) or 10 (phone digit)")
-COLS = {31: 4, 12: 3, 10: 2}[len(cells)]
-ROWS = -(-len(cells) // COLS)
-GY0, GY1 = 592, 1236
-CW = W // COLS
-CH = (GY1 - GY0) // ROWS
-big = len(cells) <= 12
-tight = len(cells) == 10   # five rows: number, name and stat have to share a shorter box
+C, mode = S["cells"], S.get("mode", "birthday")
+need(len(C) in (31, 12, 10), "cells must be 31 (birthday), 12 (month) or 10 (phone digit)")
+need(sum(1 for c in C if c.get("free")) <= 1 and not any(c.get("none") for c in C), "every day needs a player, one may be a free pick")
+best, worst = S["best"], S["worst"]
+need(0 <= best < len(C) and 0 <= worst < len(C), "best/worst must index cells")
+navy()
+ACC = "#ff5fa8"
+MONTHS = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split()
+key = lambda c: MONTHS[int(c["key"]) - 1] if mode == "month" else str(c["key"])
+ORD = lambda n: f"{n}{'TH' if 10 <= n % 100 <= 20 else {1: 'ST', 2: 'ND', 3: 'RD'}.get(n % 10, 'TH')}"
+long = lambda c: {"month": key(c), "digit": f"ENDS IN {key(c)}"}.get(mode, ORD(int(c["key"])))
+val = lambda c: f'{float(c["stat"].split()[0]):.1f}'
+N = len(C)
+STEP = {31: 0.44, 12: 0.95, 10: 1.05}[N]
+T0, DUEL, END = 1.5, 3.4, 3.0
+T_DUEL = T0 + N * STEP + 0.3
+T_END = T_DUEL + DUEL
+TOTAL = T_END + END
+PY, PH = 296, 700
+GY, GH = 1016, 544
+COLS = {31: 7, 12: 4, 10: 5}[N]
+ROWS = -(-N // COLS)
+CW, CH = 980 / COLS, GH / ROWS
 
-T_HOOK = 2.0
-STEP = 0.2 if len(cells) == 31 else 0.42
-rev = [T_HOOK + i * STEP for i in range(len(cells))]
-T_DONE = rev[-1] + 0.6
-best, worst = S["best"], S["worst"]       # indexes into cells (the builder picks them)
-need(0 <= best < len(cells) and 0 <= worst < len(cells), "best/worst must index cells")
-T_BEST = T_DONE + 0.8
-T_WORST = T_BEST + 3.4
-T_CTA = T_WORST + 3.4
-TOTAL = T_CTA + 4.6
-
-
-def name_px(n, box):
-    return max(20, min(29 if tight else 34 if big else 26, int(box / max(4, len(n)) * 1.7)))
-
-
-def cell(i, c):
-    x = L + (i % COLS) * CW
-    y = GY0 + (i // COLS) * CH
-    nm = c["name"] if c.get("none") else last_name(c["name"])
-    img = "" if c.get("none") else f'<img class="jz" src="{art(c)}" alt="">'
-    stat = f'<div class="cs">{E(c.get("stat", ""))}</div>' if big and c.get("stat") else ""
-    # A 31-day grid is a lookup table people pause on; its small type is marked as such for the checker.
-    ig = "" if big else " data-layout-ignore"
-    return (f'<div class="cell {"none" if c.get("none") else ""}" id="c{i}" style="left:{x + 4}px; top:{y + 4}px; width:{CW - 8}px; height:{CH - 8}px">'
-            f'<div class="ck lg"{ig}>{E(str(c["key"]))}</div>{img}'
-            f'<div class="cn"{ig} style="font-size:{name_px(nm, CW - 24)}px">{E(nm)}</div>{stat}</div>')
+what = {"birthday": "BIRTHDAY", "month": "BIRTH MONTH", "digit": "PHONE'S LAST DIGIT"}[mode]
+slot = S["title_gold"].replace("= ", "").replace("YOUR ", "")
+ask = {"birthday": "WAIT FOR YOUR DAY", "month": "WAIT FOR YOUR MONTH", "digit": "WAIT FOR YOUR DIGIT"}[mode]
 
 
-grid = "".join(cell(i, c) for i, c in enumerate(cells))
-jz = 34 if tight else 52 if big else 33   # small enough to sit above the name, never under it
-callout = lambda id_, c, line, col: (
-    f'<div class="call clip" id="{id_}" data-start="{T_BEST if id_ == "best" else T_WORST:.3f}" data-duration="3.4" data-layout-allow-occlusion>'
-    f'<img class="cimg" src="{art(c)}" alt=""><div><div class="cl1" style="color:{col}">{E(line[0])}</div>'
-    f'<div class="cl2">{E(line[1])}</div><div class="cl3">{E(line[2])}</div></div></div>')
+def man(i, c, dur):
+    if c.get("free"):
+        return (f'<div class="pn mn clip" id="m{i}" data-start="{T0 + i * STEP:.3f}" data-duration="{dur:.3f}" style="background:linear-gradient(160deg, {ACC}, {shade(ACC, .55)})" {FREE}><div class="ky" style="font-size:400px">{key(c)}</div>'
+                f'<div class="f1" style="font-size:84px">NOBODY WEARS IT</div><div class="l1" style="font-size:{gothic("PICK ANYBODY", 920, 210)}px">PICK ANYBODY</div></div>')
+    co, nm, fn = full(c["team"]), last(c["name"]).upper(), first(c["name"]).upper()
+    k = key(c)
+    big = gothic(nm, 920, 190)
+    return (f'<div class="pn mn clip" id="m{i}" data-start="{T0 + i * STEP:.3f}" data-duration="{dur:.3f}" style="background:linear-gradient(160deg, {shade(co, 1.18)}, {shade(co, .62)})" {FREE}>'
+            f'<div style="right:20px; top:-6px">{shirt(c["team"], c["name"], num(c), 380)}</div><div class="ky" style="font-size:{gothic(k, 500, 400)}px">{k}</div>'
+            f'<div class="f1" style="font-size:{gothic(fn, 480, 84)}px">{E(fn)}</div><div class="l1" style="font-size:{big}px">{E(nm)}</div><div class="s1">{val(c)}<i>PPR A GAME</i></div></div>')
 
-css = f"""
-.cell {{ position:absolute; border-radius:14px; background:#131317; border:2px solid rgba(255,255,255,.08); overflow:hidden; opacity:0; }}
-.cell.none {{ background:#0f0f12; border-style:dashed; }}
-.ck {{ position:absolute; left:10px; top:2px; font-size:{38 if tight else 50 if big else 34}px; line-height:1; color:{GOLD}; }}
-.jz {{ position:absolute; right:8px; top:{8 if big and not tight else 3}px; width:{jz}px; height:{jz}px; object-fit:contain; }}
-.cn {{ position:absolute; left:10px; right:6px; bottom:{39 if tight else 44 if big else 6}px; line-height:1.2; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:clip; }}
-.none .cn {{ color:rgba(255,255,255,.55); }}
-.cs {{ position:absolute; left:12px; bottom:{5 if tight else 10}px; font-size:28px; font-weight:800; color:rgba(255,255,255,.7); }}
-#sub {{ position:absolute; left:{L}px; top:508px; width:{W}px; font-size:28px; font-weight:800; color:rgba(255,255,255,.75); }}
-#grid {{ position:absolute; inset:0; }}
-.call {{ position:absolute; left:{L}px; top:700px; width:{W}px; height:300px; border-radius:24px; background:#121216; border:3px solid {GOLD}; display:flex; align-items:center; gap:26px; padding:0 30px; }}
-#worst {{ border-color:{RED}; }}
-.cimg {{ width:170px; height:170px; object-fit:contain; flex:none; }}
-.cl1 {{ font-size:30px; font-weight:900; letter-spacing:.06em; }}
-.cl2 {{ font-family:"League Gothic", sans-serif; font-size:74px; line-height:1; margin-top:4px; }}
-.cl3 {{ font-size:30px; font-weight:800; color:rgba(255,255,255,.75); margin-top:6px; }}
-#cta {{ position:absolute; left:{L}px; top:506px; width:{W}px; height:76px; border-radius:14px; border:2px solid {GOLD}; background:#16140c; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }}
-#cta1 {{ font-size:30px; line-height:1.05; font-weight:900; color:{GOLD}; white-space:nowrap; }}
-#cta2 {{ font-size:28px; line-height:1.1; font-weight:800; color:rgba(255,255,255,.8); white-space:nowrap; }}
+
+body, js, ev = head(f"YOUR {what}", f"= YOUR {slot}"), "", []
+spin = [C[(i * 7 + 3) % N] for i in range(7)]
+body += (f'<div class="sub clip" data-start="0" data-duration="{T_DUEL:.3f}"><span>{ask}</span><b>{E(S.get("league", ""))} NUMBERS</b></div>'
+         f'<div class="pn mn clip" id="ro" data-start="0" data-duration="{T0:.3f}" style="background:#26242c" {FREE}><div class="gr" style="right:20px; top:-6px">{shirt("XX", slot, "?", 380)}</div><div class="roll"><div id="rl">' +
+         "".join(f'<div style="font-size:{gothic(key(c), 500, 400)}px">{key(c)}</div>' for c in spin) + '</div></div><div class="l1" style="font-size:190px">WHO IS IT?</div></div>')
+js += f'tl.fromTo("#rl", {{ y: -150 }}, {{ y: {-6 * 400}, duration: {T0 - 0.1:.2f}, ease: "power2.out" }}, 0);\n'
+ev += [[0.1 + (T0 - 0.2) * (i / 6) ** 1.5, "tick", 1.0] for i in range(7)]
+cells = ""
+for i, c in enumerate(C):
+    t = T0 + i * STEP
+    dur = STEP if i < N - 1 else T_DUEL - t
+    body += man(i, c, dur)
+    x, y = 50 + (i % COLS) * CW, GY + (i // COLS) * CH
+    nm = last(c["name"]).upper()
+    shade_ = shade(ACC if c.get("free") else full(c["team"]), .85)
+    ks = min(CH * .46, 120)
+    cells += (f'<div class="ce" style="left:{x + 3:.1f}px; top:{y + 3:.1f}px; width:{CW - 6:.1f}px; height:{CH - 6:.1f}px"><u id="u{i}" style="background:{shade_}"></u><b style="font-size:{min(ks, gothic(key(c), CW - 20, 200)):.0f}px; line-height:{ks:.0f}px">{key(c)}</b>'
+              f'<span id="k{i}" style="font-size:{gothic(nm, CW - 18, CH * .36)}px" {"data-layout-ignore" if N == 31 else ""}>{E(nm)}</span></div>')
+    js += f'tl.fromTo("#m{i}", {{ scale: 1.05 }}, {{ scale: 1, duration: {min(.2, STEP * .45):.2f}, ease: "power2.out" }}, {t:.3f});\ntl.set("#u{i}, #k{i}", {{ opacity: 1 }}, {t:.3f});\n'
+    ev.append([t, "pop" if N < 20 else "tick", 0.9])
+body += f'<div id="cal" {FREE}>{cells}</div>'
+
+
+def half(id_, i, left, word, col):
+    c = C[i]
+    co, nm = full(c["team"]), last(c["name"]).upper()
+    return (f'<div class="pn hv" id="{id_}" style="left:{left}px; background:linear-gradient(170deg, {shade(co, 1.15)}, {shade(co, .55)})"><div style="right:14px; top:206px">{shirt(c["team"], c["name"], num(c), 236)}</div>'
+            f'<div class="wd" style="background:{col}">{word}</div><div class="d1" style="font-size:{gothic(long(c), 430, 132)}px">{long(c)}</div><div class="l2" style="font-size:{gothic(nm, 436, 124)}px">{E(nm)}</div><div class="s2">{val(c)}</div></div>')
+
+
+body += (f'<div class="clip ful" id="du" data-start="{T_DUEL:.3f}" data-duration="{TOTAL - T_DUEL:.3f}" {FREE}><div class="sub clip" data-start="{T_DUEL:.3f}" data-duration="{TOTAL - T_DUEL:.3f}"><span>WHO DID YOU GET?</span></div>'
+         f'{half("hb", best, 50, "BEST DRAW", GO)}{half("hw", worst, 550, "WORST DRAW", STOP)}</div>')
+js += enter("#hb", T_DUEL, x=-540, dur=0.28) + enter("#hw", T_DUEL + 0.9, x=540, dur=0.28) + f'tl.set("#hw", {{ opacity: 0 }}, 0);\ntl.set("#hw", {{ opacity: 1 }}, {T_DUEL + 0.9:.3f});\n'
+for i, col, t in ((best, GO, T_DUEL + 0.2), (worst, STOP, T_DUEL + 1.1)):
+    js += f'tl.set("#u{i}", {{ boxShadow: "inset 0 0 0 8px {col}" }}, {t:.3f});\n'
+ev += [[T_DUEL, "whoosh", 0.8], [T_DUEL + 0.26, "ding", 1.1], [T_DUEL + 0.28, "crowd:1.2", 1.0], [T_DUEL + 0.9, "whoosh", 0.8], [T_DUEL + 1.16, "buzz", 1.1], [T_DUEL + 1.18, "impact", 0.9]]
+# The strip takes the title's place, so that the calendar can be read to the last picture.
+html, css2, js2, ev2 = app_strip(OUT, "birthday-picks", TOTAL, 82)
+css = panel_css(ACC) + css2 + f"""
+.ful {{ position:absolute; left:0; top:0; width:1080px; height:1920px; }}
+.mn {{ left:50px; top:{PY}px; width:980px; height:{PH}px; }} .gr svg path {{ fill:#6b6a66; }}
+.pn .ky {{ left:34px; top:14px; line-height:400px; height:400px; color:#fff; text-shadow:0 10px 0 rgba(0,0,0,.3); }} .roll {{ left:34px; top:14px; width:560px; height:400px; overflow:hidden; }} #rl div {{ height:400px; line-height:400px; color:{ACC}; }}
+.f1 {{ left:36px; top:418px; }} .l1 {{ left:34px; bottom:14px; height:176px; line-height:182px !important; text-shadow:0 8px 0 rgba(0,0,0,.3); }} .s1 {{ font-size:120px; text-align:right; }} .s1 i {{ font-style:normal; font-size:52px; margin-left:14px; }} .mn .s1 {{ right:24px; top:388px; background:rgba(8,7,10,.62); border-radius:18px; padding:2px 22px 0; }}
+#cal {{ position:absolute; left:0; top:0; width:1080px; height:1920px; }} .ce {{ position:absolute; border-radius:10px; overflow:hidden; background:#26242c; {GOTHIC} color:#fff; white-space:nowrap; }} .ce u {{ position:absolute; inset:0; opacity:0; border-radius:10px; }} .ce b {{ position:absolute; left:10px; top:4px; font-weight:400; }} .ce span {{ position:absolute; left:9px; bottom:5px; line-height:1; opacity:0; }}
+.hv {{ top:{PY}px; width:480px; height:{PH}px; }} .hv .wd {{ left:0; right:0; top:0; height:112px; line-height:114px; font-size:96px; text-align:center; }} .hv .d1 {{ left:26px; top:128px; text-shadow:0 5px 0 rgba(0,0,0,.35); }} .hv .l2 {{ left:24px; bottom:166px; text-shadow:0 5px 0 rgba(0,0,0,.35); }} .hv .s2 {{ left:24px; bottom:8px; font-size:170px; text-shadow:0 6px 0 rgba(0,0,0,.35); }}
 """
-body = f"""
-  {header(S.get("eyebrow", ""), f'{E(S["title_top"])} <b>{E(S["title_gold"])}</b>')}
-  <div id="sub">{E(S.get("note", ""))}</div>
-  <div id="grid">{grid}</div>
-  {callout("best", cells[best], S["best_line"], GREEN)}
-  {callout("worst", cells[worst], S["worst_line"], RED)}
-  <div id="cta" class="clip" data-start="{T_CTA:.3f}" data-duration="{TOTAL - T_CTA:.3f}"><div id="cta1">{E(S["cta"])}</div><div id="cta2">{E(S.get("cta_sub", ""))}</div></div>
-"""
-script = f"""
-const REV = {rev};
-tl.fromTo("#title", {{ scale: 1.1, transformOrigin: "0% 50%" }}, {{ scale: 1, duration: 0.4, ease: "back.out(2)" }}, 0);
-tl.fromTo("#sub", {{ opacity: 0, y: 12 }}, {{ opacity: 1, y: 0, duration: 0.3 }}, 0.5);
-REV.forEach((t, i) => tl.fromTo("#c" + i, {{ opacity: 0, scale: 0.6 }}, {{ opacity: 1, scale: 1, duration: 0.22, ease: "back.out(2.4)" }}, t));
-tl.to("#c{best}", {{ borderColor: "{GREEN}", duration: 0.2 }}, {T_DONE:.3f});
-tl.to("#c{worst}", {{ borderColor: "{RED}", duration: 0.2 }}, {T_DONE + 0.3:.3f});
-tl.set("#grid", {{ visibility: "hidden" }}, {T_BEST:.3f});
-tl.fromTo("#best", {{ scale: 1.12 }}, {{ scale: 1, duration: 0.25, ease: "power3.out" }}, {T_BEST:.3f});
-tl.fromTo("#worst", {{ scale: 1.12 }}, {{ scale: 1, duration: 0.25, ease: "power3.out" }}, {T_WORST:.3f});
-tl.fromTo("#redflash", {{ opacity: 0 }}, {{ opacity: 0.2, duration: 0.05, immediateRender: false }}, {T_WORST + 0.3:.3f});
-tl.to("#redflash", {{ opacity: 0, duration: 0.35 }}, {T_WORST + 0.35:.3f});
-tl.set("#grid", {{ visibility: "visible" }}, {T_CTA:.3f});
-tl.to("#sub", {{ opacity: 0, duration: 0.2 }}, {T_CTA - 0.2:.3f});
-tl.fromTo("#cta", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.35, ease: "back.out(2)" }}, {T_CTA:.3f});
-"""
-ev = [[t, "tick", 0.7] for t in rev] + [[T_BEST, "ding"], [T_WORST, "buzz"], [T_WORST + 0.3, "stamp"], [T_CTA, "pop"]]
-write(OUT, "bp", css, body, script, TOTAL, {"events": ev})
+js += f'tl.to("#hd", {{ opacity: 0, duration: 0.15 }}, {TOTAL - 1.55:.3f});\ntl.to("#du .sub", {{ opacity: 0, duration: 0.15 }}, {TOTAL - 1.55:.3f});\n' if html else ""
+write(OUT, "bp", css, f'<div id="gold"></div>{body}{html}', js + js2, TOTAL, sorted(ev + ev2, key=lambda e: e[0]))

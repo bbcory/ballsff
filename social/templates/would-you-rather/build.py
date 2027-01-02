@@ -1,96 +1,79 @@
-"""Would You Rather, fantasy edition: red option on top, blue on the bottom, a 3-second clock, then what the
-numbers say (with the winning side lit up). Every round is labeled redraft or dynasty and never mixes them."""
+"""Would You Rather: two panels across the whole width, A above and B below, three seconds to choose, then the numbers climb and the
+better one pushes the other away. Every round is redraft or dynasty and never mixes them; the end asks for the answers in order."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
-from frame import E, L, W, GOLD, RED, GREEN, load, write, header, art, fmt, need, swap_script
+from frame import E, load, need
+from bold import (caps, FREE, GOTHIC, app_strip, empty, enter, full, gothic, head, last, navy, panel, panel_css, run_up, shade, write)
 
 OUT, S = load(__file__)
 R = S["rounds"]
-need(3 <= len(R) <= 4, "would-you-rather needs 3 or 4 rounds (keeps it under 40 seconds)")
+need(3 <= len(R) <= 4, "would-you-rather needs 3 or 4 rounds (keeps it under 30 seconds)")
 for r in R:
     need(r["answer"] in ("a", "b", "even"), "answer must be a, b or even")
-TOP_C, BOT_C = "#c8323a", "#1f6fd1"
-
-T_HOOK = 0.35
-INTRO, CLOCK, REVEAL = 0.9, 3.0, 3.4
-RD = INTRO + CLOCK + REVEAL
-rt = [T_HOOK + i * RD for i in range(len(R))]
-T_CTA = rt[-1] + RD
-TOTAL = T_CTA + 4.2
-PY0, PH = 470, 334     # option panels: top at PY0, bottom at PY0 + PH + 30
-
-
-def side(i, k, o, top):
-    y = PY0 if top else PY0 + PH + 30
-    imgs = "".join(f'<img src="{art(p)}" alt="">' for p in o.get("players", [])[:3])
-    return (f'<div class="opt {"top" if top else "bot"}" id="o{i}{k}" style="top:{y}px; height:{PH}px">'
-            f'<div class="imgs">{imgs}</div><div class="ot lg" style="font-size:{72 if len(o["text"]) <= 18 else 58 if len(o["text"]) <= 28 else 46}px">{E(o["text"])}</div>'
-            f'<div class="os">{E(o.get("sub", ""))}</div>'
-            f'<div class="val" id="v{i}{k}"><span class="vn lg">{fmt(o["value"])}</span> <span class="vl">{E(R[i]["value_label"])}</span></div>'
-            f'<div class="chk lg" id="k{i}{k}">&#10003;</div></div>')
+navy()
+ACC = "#7fb2ff"
+ASK, RACE, HOLD, END = 2.7, 0.95, 1.75, 4.0
+PH = 556
+Y1, Y2 = 296, 1560 - PH   # the gap between them is for OR, and then for the last word
+at, t = [], 0.0
+for k in range(len(R)):
+    ask = t + 0.25
+    race = ask + ASK
+    at.append(dict(t=t, ask=ask, race=race, done=race + RACE))
+    t = race + RACE + HOLD
+T_END = t
+TOTAL = T_END + END
 
 
-rounds = "".join(
-    f'<div class="rd" id="r{i}" data-layout-allow-occlusion>'
-    f'<div class="tag">{E(r["tag"])}</div>{side(i, "a", r["a"], True)}{side(i, "b", r["b"], False)}'
-    f'<div class="or lg">OR</div><div class="clock"><div class="cf" id="cf{i}"></div></div><div class="why" id="w{i}">{E(r.get("why", ""))}</div></div>'
-    for i, r in enumerate(R))
-body = f"""
-  {header(S.get("eyebrow", ""), f'WOULD YOU <b>RATHER</b>')}
-  <div id="n" class="lg">1/{len(R)}</div>
-  <div id="deck" class="clip" data-start="{rt[0]:.3f}" data-duration="{rt[-1] + RD - rt[0]:.3f}" data-layout-allow-occlusion>{rounds}</div>
-  <div id="cta" class="clip" data-start="{T_CTA:.3f}" data-duration="{TOTAL - T_CTA:.3f}"><div id="c1">{E(S["cta"])}</div><div id="c2">{E(S.get("cta_sub", ""))}</div></div>
+def side(id_, o, y, letter, unit):
+    men = o.get("players") or []
+    name = o["text"] if len(men) != 1 else None
+    return panel(id_, (50, y, 980, PH), men[0] if men else {"name": o["text"]}, letter, caps(o.get("sub", "")), unit, shirts=men or None, name=name)
+
+
+body, js, ev = head("WOULD YOU", "RATHER"), "", []
+for k, r in enumerate(R):
+    q, nxt = at[k], at[k + 1]["t"] if k < len(R) - 1 else T_END
+    body += (f'<div class="clip rd" id="r{k}" data-start="{q["t"]:.3f}" data-duration="{nxt - q["t"]:.3f}" {FREE}><div class="sub"><span>{E(r["tag"])}</span><b>{k + 1} OF {len(R)}</b></div>'
+             f'{side(f"a{k}", r["a"], Y1, "A", r["value_label"])}{side(f"b{k}", r["b"], Y2, "B", r["value_label"])}'
+             f'<div class="or" id="o{k}"><i id="oi{k}">OR</i>' + "".join(f'<i id="n{k}{n}" style="opacity:0">{n}</i>' for n in (3, 2, 1)) + f'</div><div class="why" id="y{k}"><span style="font-size:{gothic(caps(r.get("why", "")), 1000, 116)}px">{E(caps(r.get("why", "")))}</span></div></div>')
+    js += enter(f"#a{k}", q["t"], x=-40 if k == 0 else -640, dur=0.26) + enter(f"#b{k}", q["t"], x=40 if k == 0 else 640, dur=0.26) + empty(f"a{k}") + empty(f"b{k}")
+    ev += [[q["t"] + 0.02, "whoosh", 0.8], [q["t"] + 0.26, "impact", 0.9]]
+    step = ASK / 3
+    js += f'tl.set("#oi{k}", {{ opacity: 0 }}, {q["ask"] + 0.35:.3f});\n'
+    for i, n in enumerate((3, 2, 1)):
+        u = q["ask"] + i * step + (0.35 if i == 0 else 0)
+        js += f'tl.set("#n{k}{n}", {{ opacity: 1 }}, {u:.3f});\ntl.fromTo("#o{k}", {{ scale: 1.25 }}, {{ scale: 1, duration: 0.2, ease: "power3.out", immediateRender: false }}, {u:.3f});\ntl.set("#n{k}{n}", {{ opacity: 0 }}, {q["ask"] + (i + 1) * step:.3f});\n'
+        ev.append([u, "thump", 1.1])
+    for s, x in (("a", 0), ("b", 1.35)):   # while you think, one and then the other leans in
+        js += f'tl.fromTo("#{s}{k}", {{ scale: 1 }}, {{ scale: 1.015, duration: 0.3, yoyo: true, repeat: 1, ease: "sine.inOut", immediateRender: false }}, {q["ask"] + 0.1 + x:.3f});\n'
+    js += f'tl.set("#o{k}", {{ opacity: 0 }}, {q["race"]:.3f});\n'
+    va, vb = float(r["a"]["value"]), float(r["b"]["value"])
+    dec = 0 if va == int(va) and vb == int(vb) else 1
+    js += run_up(f"a{k}", va, max(va, vb), q["race"], RACE, dec) + run_up(f"b{k}", vb, max(va, vb), q["race"], RACE, dec)
+    ev.append([q["race"], f"riser:{RACE:.2f}", 0.6])
+    d = q["done"]
+    if r["answer"] != "even":
+        w, l = (r["answer"], "b" if r["answer"] == "a" else "a")
+        js += f'tl.to("#{l}{k}z", {{ opacity: 0.6, duration: 0.15 }}, {d:.3f});\ntl.to("#{l}{k}", {{ scale: 0.94, duration: 0.2, ease: "power3.out" }}, {d:.3f});\ntl.set("#{w}{k}", {{ boxShadow: "inset 0 0 0 14px #ffffff" }}, {d:.3f});\ntl.to("#{w}{k}", {{ scale: 1.02, duration: 0.2, ease: "back.out(3)" }}, {d:.3f});\n'
+        ev += [[d, "stamp", 1.1], [d + 0.03, "ding", 0.9]]
+    else:
+        ev += [[d, "pop", 1.0]]
+    js += f'tl.fromTo("#y{k}", {{ opacity: 0, scale: 1.3 }}, {{ opacity: 1, scale: 1, duration: 0.18, ease: "power4.in" }}, {d + 0.2:.3f});\n'
+
+h = 700 // len(R) - 16
+name_of = lambda o: " + ".join(last(p["name"]) for p in o["players"]).upper() if o.get("players") else o["text"].upper()
+color_of = lambda o: full(o["players"][0]["team"]) if o.get("players") else "#44424b"
+rows = "".join(f'<div class="rw3" id="e{k}" style="top:{300 + k * (h + 16)}px; height:{h}px; line-height:{h}px"><p style="background:{shade(color_of(r["a"]), .85)}"><i>A</i><span style="font-size:{gothic(name_of(r["a"]), 370, h * .6)}px">{E(name_of(r["a"]))}</span></p><p style="background:{shade(color_of(r["b"]), .85)}"><i>B</i><span style="font-size:{gothic(name_of(r["b"]), 370, h * .6)}px">{E(name_of(r["b"]))}</span></p></div>' for k, r in enumerate(R))
+body += f'<div class="clip rd" id="end" data-start="{T_END:.3f}" data-duration="{END:.3f}" {FREE}><div class="sub"><span>YOUR {len(R)} LETTERS?</span><b>COMMENT THEM</b></div>{rows}</div>'
+for k in range(len(R)):
+    js += enter(f"#e{k}", T_END + k * 0.08, x=640 if k % 2 else -640, dur=0.25)
+    ev.append([T_END + k * 0.08 + 0.18, "stamp", 0.7])
+html, css2, js2, ev2 = app_strip(OUT, "would-you-rather", TOTAL, 1060)
+css = panel_css(ACC) + css2 + f"""
+.rd {{ position:absolute; left:0; top:0; width:1080px; height:1920px; }}
+.or {{ position:absolute; left:430px; top:{(Y1 + PH + Y2) // 2 - 110}px; width:220px; height:220px; border-radius:110px; background:#fff; border:14px solid #0c0b10; box-sizing:border-box; }} .or i {{ position:absolute; inset:0; font-style:normal; text-align:center; {GOTHIC} font-size:150px; line-height:196px; color:#0c0b10; }}
+.why {{ position:absolute; left:50px; top:{(Y1 + PH + Y2) // 2 - 74}px; width:980px; text-align:center; opacity:0; }} .why span {{ display:inline-block; {GOTHIC} line-height:140px; height:136px; background:#fff; color:#0c0b10; border-radius:22px; padding:0 34px; white-space:nowrap; }}
+.rw3 {{ position:absolute; left:50px; width:980px; display:flex; gap:16px; {GOTHIC} color:#fff; }} .rw3 p {{ margin:0; flex:1; border-radius:22px; overflow:hidden; display:flex; align-items:center; white-space:nowrap; }} .rw3 i {{ font-style:normal; width:96px; text-align:center; font-size:{h * .7:.0f}px; color:{ACC}; }}
 """
-css = f"""
-#title {{ font-size:84px; }}
-#n {{ position:absolute; left:{L}px; top:330px; width:{W}px; text-align:right; font-size:64px; color:rgba(255,255,255,.55); }}
-#deck {{ position:absolute; inset:0; }}
-.rd {{ position:absolute; left:0; top:0; width:1080px; height:1920px; visibility:hidden; opacity:0; }}
-.tag {{ position:absolute; left:{L}px; top:426px; width:{W}px; font-size:28px; font-weight:900; letter-spacing:.12em; color:{GOLD}; }}
-.opt {{ position:absolute; left:{L}px; width:{W}px; border-radius:24px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:0 26px; }}
-.opt.top {{ background:linear-gradient(180deg, {TOP_C}, #7d1a20); }}
-.opt.bot {{ background:linear-gradient(180deg, {BOT_C}, #123f7a); }}
-.imgs {{ display:flex; gap:10px; }}
-.imgs img {{ width:96px; height:96px; object-fit:contain; }}
-.ot {{ line-height:1; margin-top:8px; }}
-.os {{ font-size:28px; font-weight:800; color:rgba(255,255,255,.85); margin-top:6px; }}
-.val {{ margin-top:12px; opacity:0; }}
-.vn {{ font-size:56px; }}
-.vl {{ font-size:28px; font-weight:900; letter-spacing:.06em; color:rgba(255,255,255,.85); }}
-.chk {{ position:absolute; right:24px; top:18px; width:76px; height:76px; border-radius:50%; background:{GREEN}; color:#0b2a12; font-size:60px; display:flex; align-items:center; justify-content:center; opacity:0; }}
-.or {{ position:absolute; left:{540 - 50}px; top:{PY0 + PH - 35}px; width:100px; height:100px; border-radius:50%; background:#08080a; border:4px solid #fff; display:flex; align-items:center; justify-content:center; font-size:52px; }}
-.clock {{ position:absolute; left:{L}px; top:{PY0 + PH + 4}px; width:{W}px; height:12px; border-radius:6px; background:rgba(255,255,255,.12); overflow:hidden; }}
-.cf {{ width:100%; height:100%; background:{GOLD}; transform-origin:0 50%; }}
-.why {{ position:absolute; left:{L}px; top:{PY0 + 2 * PH + 30 + 12}px; white-space:nowrap; overflow:hidden; width:{W}px; text-align:center; font-size:28px; font-weight:900; color:{GOLD}; opacity:0; }}
-#cta {{ position:absolute; left:{L}px; top:600px; width:{W}px; height:300px; border-radius:26px; border:3px solid {GOLD}; background:#16140c; display:flex; flex-direction:column; justify-content:center; text-align:center; padding:0 30px; }}
-#c1 {{ font-family:"League Gothic", sans-serif; font-size:76px; line-height:1; }}
-#c2 {{ font-size:30px; font-weight:800; color:rgba(255,255,255,.75); margin-top:14px; }}
-"""
-ans = [r["answer"] for r in R]
-script = f"""
-const RT = {rt}, ANS = {ans}, N = {len(R)};
-tl.fromTo("#title", {{ scale: 1.1, transformOrigin: "0% 50%" }}, {{ scale: 1, duration: 0.4, ease: "back.out(2)" }}, 0);
-{swap_script("#r", rt)}
-RT.forEach((t, i) => {{
-  tl.fromTo({{ v: 0 }}, {{ v: 0 }}, {{ v: 1, duration: 0.01, immediateRender: false, onUpdate: () => document.getElementById("n").textContent = (i + 1) + "/" + N }}, t);
-  tl.fromTo("#o" + i + "a", {{ x: -44 }}, {{ x: 0, duration: 0.3, ease: "back.out(2)" }}, t);
-  tl.fromTo("#o" + i + "b", {{ x: 44 }}, {{ x: 0, duration: 0.3, ease: "back.out(2)" }}, t);
-  tl.fromTo("#cf" + i, {{ scaleX: 1 }}, {{ scaleX: 0, duration: {CLOCK}, ease: "none" }}, t + {INTRO});
-  const r = t + {INTRO + CLOCK};
-  tl.to("#cf" + i, {{ backgroundColor: "{RED}", duration: 0.2 }}, t + {INTRO + CLOCK * 0.66:.2f});
-  tl.fromTo("#v" + i + "a", {{ opacity: 0, y: 10 }}, {{ opacity: 1, y: 0, duration: 0.25 }}, r);
-  tl.fromTo("#v" + i + "b", {{ opacity: 0, y: 10 }}, {{ opacity: 1, y: 0, duration: 0.25 }}, r);
-  tl.fromTo("#w" + i, {{ opacity: 0 }}, {{ opacity: 1, duration: 0.25 }}, r + 0.3);
-  if (ANS[i] !== "even") {{
-    const win = ANS[i], lose = win === "a" ? "b" : "a";
-    tl.fromTo("#k" + i + win, {{ opacity: 0, scale: 2 }}, {{ opacity: 1, scale: 1, duration: 0.25, ease: "power4.in" }}, r + 0.2);
-    tl.to("#o" + i + lose, {{ filter: "saturate(0.15) brightness(0.6)", duration: 0.25 }}, r + 0.2);
-  }}
-}});
-tl.fromTo("#cta", {{ scale: 1.1 }}, {{ scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});
-"""
-ev = []
-for t in rt:
-    ev += [[t, "whoosh"], [t + INTRO, "roll:%.2f" % CLOCK], [t + INTRO + CLOCK, "ding"], [t + INTRO + CLOCK + 0.2, "stamp", 0.8]]
-ev += [[T_CTA, "impact"]]
-write(OUT, "wy", css, body, script, TOTAL, {"events": ev, "quiet": [[t + INTRO, t + INTRO + CLOCK] for t in rt]})
+write(OUT, "wy", css, f'<div id="gold"></div>{body}{html}', js + js2, TOTAL, sorted(ev + ev2, key=lambda e: e[0]), [(q["ask"], q["race"]) for q in at])

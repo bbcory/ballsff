@@ -1,0 +1,20 @@
+{
+ "id": "trade-chain",
+ "title": "Trade chain",
+ "what": "One question (can I turn him into a star?), three trades one at a time, the second one hurts, the last ask is turned down, and the end answers.",
+ "formats": [
+  "story"
+ ],
+ "size": "1080x1920",
+ "fps": 30,
+ "offseason": false,
+ "fields": {
+  "through": "weeks and scoring",
+  "start": "{name, short, ppg}",
+  "goal": "{name, short, ppg}",
+  "steps": "exactly 3 of {from, offer, say, get {name, short, ppg}, after?}; the second is the one that goes wrong",
+  "ask": "{who, text, answer (two words), reply}",
+  "poll": "two lines"
+ },
+ "example": "example.json"
+}

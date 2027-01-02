@@ -64,14 +64,23 @@ export function build(input: BuildInput): BuildResult {
   if (beaters.every((x) => input.recent.has(x.p.id))) return { fail: `Week ${W}'s perfect lineup already went out.` };
   const beatTot = round1(sum(beaters.map((x) => x.pts)));
   const num = (p: LabPlayer) => { const n = (extra?.jerseys?.[p.id] ?? "").replace(/\D/g, ""); return n ? { number: Number(n) } : {}; };
+  // What the one man did that week, from his recorded line: two short lines for under his points. No passers (their yards aren't in it).
+  const did = (p: LabPlayer): { stats?: string[] } => {
+    const u = (intel.usage?.[p.id] ?? []).find((x) => x.w === W);
+    if (!u || typeof u.rec !== "number" || typeof u.recYd !== "number" || typeof u.tds !== "number" || !["RB", "WR", "TE"].includes(p.pos)) return {};
+    const many = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
+    const tds = u.tds ? [many(u.tds, "TD", "TDs")] : [], catches = many(u.rec, "catch", "catches");
+    if (p.pos !== "RB") return { stats: [catches, [`${u.recYd} yards`, ...tds].join(", ")] };
+    return typeof u.rushYd === "number" ? { stats: [`${u.rushYd + u.recYd} yards`, [catches, ...tds].join(", ")] } : {};
+  };
   const row = (r: Row, note?: string) => ({ slot: r.slot, name: r.p.name, team: r.p.team, pos: r.p.pos, ...num(r.p), pts: r.pts, ...(note ? { note } : {}) });
   const bestRows = best.map((r) => row(r, r.pts >= posHigh(r.p.pos) && ["QB", "RB", "WR", "TE"].includes(r.p.pos) ? `MOST BY A ${r.p.pos} THIS SEASON` : undefined));
   const line = beaters.length === 1 ? `${beaters[0]!.p.name.toUpperCase()} ALONE OUTSCORED IT` : `${beaters.length} PLAYERS OUTSCORED IT`;
   const data = {
-    episode: input.episode, week: W, eyebrow: eyebrow(`WEEK ${W}`, "PPR"), title_best: "PERFECT LINEUP", title_worst: "WORST LINEUP",
+    episode: input.episode, season: pool.season, week: W, eyebrow: eyebrow(`WEEK ${W}`, "PPR"), title_best: "PERFECT LINEUP", title_worst: "WORST LINEUP",
     best: { label: `Best possible Week ${W} lineup`, slots: bestRows, total: bTot },
     worst: { label: useProj ? "All projected starters at their spot" : "All starter-level by PPG coming in", slots: worst.map((r) => row(r)), total: wTot },
-    beater: { line, players: beaters.map((x) => ({ name: x.p.name, team: x.p.team, pos: x.p.pos, ...num(x.p), pts: x.pts })), total: beatTot },
+    beater: { line, players: beaters.map((x) => ({ name: x.p.name, team: x.p.team, pos: x.p.pos, ...num(x.p), ...(beaters!.length === 1 ? did(x.p) : {}), pts: x.pts })), total: beatTot },
     cta: "What did your lineup score?", cta_sub: "Comment it. No lying.",
   };
   const facts = {

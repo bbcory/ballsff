@@ -47,8 +47,9 @@ export function build(input: BuildInput): BuildResult {
     });
     const real = cells.map((c, i) => ({ c, i })).filter((x) => !("none" in x.c));
     // Every day (month, digit) gets a real player. Dec 19, 2026: a grid that was 60% full posted with
-    // nine days reading "Waiver wire".
-    if (real.length < cells.length) continue;
+    // nine days reading "Waiver wire". The one exception (Jan 2 2027, nobody healthy wore 31 and there was no
+    // birthday video at all): a single day without a player is a free pick, and that is its own little prize.
+    if (real.length < cells.length - (mode === "birthday" ? 1 : 0)) continue;
     const r = finish(input, mode, pos, cells, real);
     if (!("fail" in r)) return r;
   }
@@ -80,7 +81,7 @@ function finish(input: BuildInput, mode: Mode, pos: string, cells: Cell[], real:
     eyebrow: eyebrow(`EP ${input.episode}`, useNba ? "NBA" : `${input.pool.season} PPR`),
     title_top: title[0], title_gold: title[1],
     note: noteText,
-    cells: cells.map((c) => ("none" in c ? { key: c.key, name: c.name, none: true } : { key: c.key, name: c.name, team: c.team, number: c.number, stat: c.stat })),
+    cells: cells.map((c) => ("none" in c ? { key: c.key, name: "Anybody", free: true } : { key: c.key, name: c.name, team: c.team, number: c.number, stat: c.stat })),
     best: best.i, worst: worst.i,
     best_line: [lead(bc.key), bc.name.toUpperCase(), `${bc.stat}. You eat.`],
     worst_line: [lead(wc.key), wc.name.toUpperCase(), `${wc.stat}. Rough.`],

@@ -29,7 +29,7 @@ import {
 import { spareSpot } from "./post-agent-spare";
 import { fillCaption, FILMS, freshFilms, type FilmUse } from "./post-agent-films";
 import { hourValues, trialVerdict, videosOn, type Trial, type TrialPost } from "./post-agent-schedule";
-import { gapTo, isFun, LOOK_BACK_DAYS, tryOrder, type Use } from "./post-agent-rotation";
+import { gapTo, isFun, isOff, LOOK_BACK_DAYS, tryOrder, type Use } from "./post-agent-rotation";
 import { addReading, chooseWording, MAIN_DAYS, mainIds, scorePosts, tasteFrom, unknownIds, type Readings, type Scored, type Taste } from "./post-agent-learn";
 import type { VideoExtra } from "./post-agent-videos/shared";
 import { finishedWeek, fullRecapWeek, gameState, recapWeek, seasonCohort, settledAt, upcomingAt, type Timing } from "./post-agent-timing";
@@ -408,36 +408,6 @@ caption: the X post, max 270 characters, says what he did with the real numbers,
 
 const POS_ROTATION = ["WR", "RB", "QB", "TE"] as const;
 
-function buildFleece(row: QueueRow, snap: Snapshot, forecasts: Forecast[], recent: Set<string>, timing: Timing, picks: typeof import("./content-picks"), episode: number): Built | BuildFail {
-  // A few starting points, not one: the picker returns a single trade per seed, and a two-for-one is no use here.
-  for (const n of [0, 1, 2, 3, 4, 5]) for (const kind of ["trade_trap", "trade_fair", "trade_idea"] as const) {
-    const seed = daySeed(row.day, 41) + n * 7;
-    const t = picks.pickTrade(kind, snap.pool.players.filter((p) => !recent.has(p.id) && isRelevantNow(p, snap)), snap.intel, { now: timing.postAt, recent, week: snap.pool.week }, seed, forecasts);
-    if (!t || t.a.length !== 1 || t.b.length !== 1) continue;
-    const byId = new Map(snap.pool.players.map((p) => [p.id, p]));
-    const give = byId.get(t.a[0]!), get = byId.get(t.b[0]!);
-    if (!give || !get) continue;
-    const verdict = tradeStamp(get.value, give.value);
-    const meta = (p: LabPlayer) => `${p.pos} · ${p.team} · ${round1(p.ppg)} PPG`;
-    const facts = { ids: [give.id, get.id], youGet: playerFacts(get, snap.intel, gameState(get, timing) === "done"), youGive: playerFacts(give, snap.intel, gameState(give, timing) === "done"), getValue: get.value, giveValue: give.value, verdict, episode };
-    return {
-      template: "fleece-or-fair",
-      facts,
-      data: {
-        case: episode,
-        get: [get.name, meta(get), badge(get), teamAccent(get.team), get.value],
-        give: [give.name, meta(give), badge(give), teamAccent(give.team), give.value],
-        verdict, call: "", why: "", math_label: "BB Sports Trade Calculator value", plus: false,
-      },
-      ask: `This is "Fleece or Fair" episode ${episode}, a TikTok. Someone is offered ${get.name} (you get) for ${give.name} (you give). Trade Calculator values: get ${get.value}, give ${give.value}. Verdict: ${verdict} (FLEECE = decline, STEAL = smash accept, FAIR = coin flip).
-call: the decision line shown big, max 44 characters, starts with ACCEPT, DECLINE or YOUR CALL then a short punch (like "DECLINE. Gibbs is worth way more.").
-why: one line, max 60 characters, the math reason with a number from the facts.
-caption: the TikTok caption, max 300 characters, asks viewers if they'd take it, up to three hashtags at the end.`,
-    };
-  }
-  return { fail: "No clean one-for-one trade cleared the bar today." };
-}
-
 function buildBlindRank(row: QueueRow, snap: Snapshot, recent: Set<string>, episode: number, through: number): Built | BuildFail {
   // The position moves on with each episode; if everyone good at it was just in a post, the next position goes.
   let why = "";
@@ -449,18 +419,27 @@ function buildBlindRank(row: QueueRow, snap: Snapshot, recent: Set<string>, epis
   return { fail: why };
 }
 
+/** The jersey numbers by name, where they are known: the video draws every player's jersey. */
+async function numbered(built: Built | BuildFail, snap: Snapshot): Promise<Built | BuildFail> {
+  const bios = "fail" in built ? null : await playerBios().catch(() => null);
+  if ("fail" in built || !bios) return built;
+  const ids = new Set(built.facts["ids"] as string[]), mine = snap.pool.players.filter((x) => ids.has(x.id));
+  for (const [name, p] of Object.entries((built.data as { players: Record<string, { number?: string }> }).players)) {
+    const espn = mine.find((x) => x.name === name)?.espnId, jersey = espn ? bios[espn]?.jersey : "";
+    if (jersey) p.number = jersey;
+  }
+  return built;
+}
+
 function blindRankAt(pos: string, row: QueueRow, snap: Snapshot, recent: Set<string>, episode: number, through: number): Built | BuildFail {
   const pool = snap.pool.players.filter((p) => p.pos === pos && p.games >= 5 && p.ppg > 0).sort((a, b) => b.ppg - a.ppg).slice(0, pos === "QB" || pos === "TE" ? 18 : 36);
   if (pool.length < 10) return { fail: `Not enough ${pos}s with 5+ games for Blind Rank.` };
   const rand = seeded(daySeed(row.day, 77));
-  // One from each fifth of the top group, so the five are spread out and the order isn't obvious.
-  const bands = 5, size = Math.floor(pool.length / bands);
-  const chosen: LabPlayer[] = [];
-  for (let b = 0; b < bands; b++) {
-    const band = pool.slice(b * size, (b + 1) * size).filter((p) => !recent.has(p.id));
-    const p = band[Math.floor(rand() * band.length)];
-    if (p) chosen.push(p);
-  }
+  // Five who score about the same, so people fight over the order (spread out, it sorted itself: graders, Jan 1 2027).
+  const fresh = pool.slice(0, pos === "QB" || pos === "TE" ? 14 : 24).filter((p) => !recent.has(p.id));
+  const from = Math.floor(rand() * Math.max(1, fresh.length - 7));
+  const near = fresh.slice(from, from + 8), chosen: LabPlayer[] = [];
+  while (chosen.length < 5 && near.length) chosen.push(near.splice(Math.floor(rand() * near.length), 1)[0]!);
   if (chosen.length < 5) return { fail: "Couldn't find five fresh players for Blind Rank." };
   for (let i = chosen.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [chosen[i], chosen[j]] = [chosen[j]!, chosen[i]!]; }
   const slots = blindSlots(chosen.map((p) => p.value), pool.map((p) => p.value));
@@ -640,6 +619,9 @@ async function videoExtra(snap: Snapshot, needPlays: Timing | null): Promise<Vid
       extra.bios[p.id] = { college: b.college, year: b.year, round: b.round, pick: b.pick };
     }
   }
+  // Where each player was drafted, on average (the league's own player table).
+  const { data: drafted } = await (await db()).from("nfl_players").select("id, adp_ppr").eq("is_fantasy", true).lt("adp_ppr", 250).order("adp_ppr").limit(400);
+  extra.adp = Object.fromEntries(((drafted ?? []) as Array<{ id: string; adp_ppr: number }>).map((r) => [r.id, Number(r.adp_ppr)]));
   if (needPlays) {
     const plays = await replayPlays(snap, needPlays).catch(() => null);
     if (plays) extra.plays = plays;
@@ -706,6 +688,8 @@ const TIME_CLASS: Partial<Record<PostTemplate, "upcoming" | "settled" | "cohort"
   "go-nuclear": "upcoming", "sim-10000": "upcoming", "would-you-rather": "upcoming",
   take: "settled", trade: "settled", "fleece-or-fair": "settled", "birthday-picks": "settled", "guess-the-player": "settled",
   "blind-rank": "cohort", "stat-shock": "cohort",
+  // (Season numbers under a "weeks 1-N" label; whole weeks only.)
+  "draft-clock": "cohort", "trade-chain": "cohort", "four-doors": "cohort",
 };
 
 /** The snapshot a format may pick from at this post's time, and the week its season numbers run through. */
@@ -838,7 +822,6 @@ function merge(template: PostTemplate, data: Record<string, unknown>, w: Record<
   }
   if (template === "trade") Object.assign(d, { call: w["call"], why: w["why"] });
   if (template === "moment") Object.assign(d, { hook: w["hook"] });
-  if (template === "fleece-or-fair") Object.assign(d, { call: w["call"], why: w["why"] });
   if (template === "stat-shock") Object.assign(d, { punch: w["punch"] });
   if (template === "blind-rank") {
     const reactions = (w["reactions"] as string[]) ?? [];
@@ -914,8 +897,7 @@ export async function writeDue(now = Date.now(), max = 4) {
           : template === "take" ? buildTake(row, v, fc, recent, sense, timing)
           : template === "list" ? await buildList(row, v, fc, recent, timing, sense)
           : template === "trade" ? buildTrade(row, v, fc, recent, timing, picks, packageValue)
-          : template === "fleece-or-fair" ? buildFleece(row, v, fc, recent, timing, picks, await episode(template))
-          : template === "blind-rank" ? buildBlindRank(row, v, recent, await episode(template), through)
+          : template === "blind-rank" ? await numbered(buildBlindRank(row, v, recent, await episode(template), through), v)
           : template === "random-week-bracket" ? await bracketNumbers(buildBracket(row, v, await episode(template), through), v)
           : template === "random-year-bracket" ? await buildYears(row, await episode(template))
           : template === "guess-the-player" ? await buildGuess(row, v, recent, await episode(template))
@@ -929,7 +911,7 @@ export async function writeDue(now = Date.now(), max = 4) {
       const order: PostTemplate[] = (row.platform !== "tiktok" ? [row.template]
         // A film slot with no film to give gets a normal video.
         : row.template === "promo-film" ? ["promo-film" as const, ...tryOrder(row.template, row.day, row.slot, others.filter((u) => u.made), others.filter((u) => !u.made), taste)]
-        : isFun(row.template) ? tryOrder(row.template, row.day, row.slot, others.filter((u) => u.made), others.filter((u) => !u.made), taste)
+        : isFun(row.template) || isOff(row.template) ? tryOrder(row.template, row.day, row.slot, others.filter((u) => u.made), others.filter((u) => !u.made), taste)
         : (INFO_TEMPLATES as readonly string[]).includes(row.template) ? [row.template, ...INFO_BACKUPS.filter((t) => t !== row.template).sort((a, b) => Math.min(99, gapTo(b, row.day, others)) - Math.min(99, gapTo(a, row.day, others)))]
         : [row.template]).filter((t) => !failed.includes(t));
       // The first reason is kept for the admin page.
@@ -1356,4 +1338,4 @@ export async function dropPost(id: string) {
 }
 
 /** The pure builders, for tests/post-agent-timing-builders.test.ts (nothing here touches the database). */
-export const __builders = { buildTake, buildList, buildTrade, buildFleece, buildBlindRank, buildBracket, viewFor, playerFacts };
+export const __builders = { buildTake, buildList, buildTrade, buildBlindRank, buildBracket, viewFor, playerFacts };

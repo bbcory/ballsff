@@ -18,6 +18,7 @@ def put(sig, t, gain=1.0, pan=0.0):
     global L, R
     i = int(t * SR)
     if i >= N or i + len(sig) <= 0: return
+    if i < 0: sig, i = sig[-i:], 0   # it began before the video does: its rest (this stopped two renders, Jan 2 2027)
     s = sig[: N - i] * gain
     L[i:i + len(s)] += s * (1 - max(0, pan))
     R[i:i + len(s)] += s * (1 + min(0, pan))

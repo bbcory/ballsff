@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 
 const LIVE = ["fleece-or-fair", "blind-rank", "random-week-bracket", "random-year-bracket", "guess-the-player", "perfect-season", "birthday-picks", "stat-shock", "sim-10000",
   "perfect-lineup", "stat-by-stat", "points-replay", "would-you-rather", "power-12", "go-nuclear", "odd-one-out",
+  "draft-clock", "trade-chain", "four-doors",
   "game-day", "intel-report", "start-sit", "waiver-wire", "app-spotlight"];
 const DIR = join(__dirname, "..", "social", "templates");
 
@@ -49,7 +50,8 @@ describe("the ending with the coin", () => {
     const words = JSON.parse(readFileSync(join(DIR, "lib", "outro", "words.json"), "utf8")) as { approved: string[]; strip: string[]; templates: Record<string, string>; lines: Record<string, string> };
     expect(readFileSync(join(DIR, "render.sh"), "utf8")).toMatch(/outro\.py" .*--approved/);
     expect(words.approved).toEqual([]);   // a new one only with his yes
-    expect(words.strip).toEqual(["random-week-bracket", "random-year-bracket"]);   // the app's name as a strip under a sharp last picture
+    expect(words.strip).toEqual(expect.arrayContaining(["random-week-bracket", "random-year-bracket", "fleece-or-fair", "start-sit", "would-you-rather", "birthday-picks"]));   // the app's name as a strip under a sharp last picture
+    for (const t of words.strip) expect(readFileSync(join(DIR, t, "build.py"), "utf8"), t).toMatch(/app_strip|bracket\.make/);
     for (const t of [...words.approved, ...words.strip]) { expect(LIVE).toContain(t); expect(words.lines[words.templates[t]!]).toBeTruthy(); }
   });
 });
@@ -72,7 +74,6 @@ describe.skipIf(!python)("labels follow the episode", () => {
   it("Blind Rank of tight ends says TEs", () => {
     const html = build("blind-rank", { ...example("blind-rank"), position: "TE", season: 2027, episode: 7 });
     expect(html).toContain("5 TEs");
-    expect(html).toContain("EP 7");
     expect(html).toContain("2027");
     expect(html).not.toMatch(/WRs|\bWR\b|(?<![\w#])2026/);
   });

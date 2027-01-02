@@ -22,11 +22,11 @@ describe("a day's plan", () => {
       if (!sunday(day)) for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]!, `${day} ${videos}`).toBeGreaterThanOrEqual(60);
     }
   });
-  it("gives a fresh film one promo slot beside the spotlight, and a normal video without one", () => {
+  it("gives a fresh film one promo slot, and a normal video without one; the spotlight is off", () => {
     for (const day of week) {
       expect(tiktoks(day, 5, true).filter((p) => p.template === "promo-film")).toHaveLength(1);
       expect(tiktoks(day, 5).filter((p) => p.template === "promo-film")).toHaveLength(0);
-      expect(tiktoks(day, 5, true).filter((p) => p.template === "app-spotlight")).toHaveLength(1);
+      expect(tiktoks(day, 5, true).filter((p) => p.template === "app-spotlight")).toHaveLength(0);
     }
   });
   it("puts the two promo videos at the two best hours, except on the days every hour takes a turn", () => {

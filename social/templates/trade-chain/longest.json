@@ -1,0 +1,57 @@
+{
+ "episode": 1,
+ "through": "points a game, weeks 1-16, PPR",
+ "start": {
+  "name": "Michael Pittman Jr.",
+  "short": "Pittman",
+  "ppg": 5.4
+ },
+ "goal": {
+  "name": "Jaxon Smith-Njigba",
+  "short": "Smith-Njigba",
+  "ppg": 19.3
+ },
+ "steps": [
+  {
+   "from": "marcus",
+   "get": {
+    "name": "Christian McCaffrey",
+    "short": "McCaffrey",
+    "ppg": 11.3
+   },
+   "offer": "McCaffrey for Pittman?",
+   "say": "deal"
+  },
+  {
+   "from": "jay",
+   "get": {
+    "name": "Marvin Harrison Jr.",
+    "short": "Harrison",
+    "ppg": 9.2
+   },
+   "offer": "Harrison for McCaffrey?",
+   "say": "ITS HARRISON. yes",
+   "after": "i should've looked"
+  },
+  {
+   "from": "my cousin",
+   "get": {
+    "name": "Amon-Ra St. Brown",
+    "short": "St. Brown",
+    "ppg": 16.3
+   },
+   "offer": "St. Brown for Harrison?",
+   "say": "DONE"
+  }
+ ],
+ "ask": {
+  "who": "marcus",
+  "text": "St. Brown for your Smith-Njigba?",
+  "answer": "LOL NO",
+  "reply": "you're cooked"
+ },
+ "poll": [
+  "Harrison for St. Brown:",
+  "veto or legit?"
+ ]
+}

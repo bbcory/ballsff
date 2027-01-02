@@ -82,7 +82,7 @@ export function build(input: BuildInput): BuildResult {
     }
   } else {
     if (!inSeason) return { fail: "Redraft rounds need the season; no dynasty values were passed." };
-    const tag = "REDRAFT · REST OF SEASON", label = `PTS (${pool.weeksLeft} WKS)`;
+    const tag = pool.weeksLeft === 1 ? "REDRAFT · THIS WEEK" : "REDRAFT · REST OF SEASON", label = pool.weeksLeft === 1 ? "PTS THIS WEEK" : `PTS, ${pool.weeksLeft} WEEKS`;
     const r = (p: LabPlayer) => round1(p.ros);
     const ranked = fresh.filter((p) => p.ros > 0 && p.games >= 4).sort((a, b) => b.ros - a.ros);
     // 1. Stud vs two lesser starters at his position.
@@ -121,7 +121,7 @@ export function build(input: BuildInput): BuildResult {
     for (const s of steady) {
       if (rounds.length >= 3) break;
       // Never a quarterback against a runner or receiver here: different lineup spots, not a real choice.
-      const boom = ranked.find((p) => free(p) && p.id !== s.id && (p.pos === "QB") === (s.pos === "QB") && p.boom >= 35 && Math.abs(p.ros - s.ros) / s.ros < 0.15);
+      const boom = ranked.find((p) => free(p) && p.id !== s.id && (p.pos === "QB") === (s.pos === "QB") && p.boom >= 35 && p.ppg >= 12 && Math.abs(p.ros - s.ros) / s.ros < 0.15);
       if (boom) {
         const ans = cmp(s.ros, boom.ros);
         take({ tag, value_label: label, answer: ans, ids: [s.id, boom.id],

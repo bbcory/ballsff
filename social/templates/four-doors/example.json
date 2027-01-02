@@ -1,0 +1,53 @@
+{
+ "episode": 1,
+ "through": "2026, weeks 1-16, PPR points",
+ "title": [
+  "three studs.",
+  "one bust.",
+  "pick."
+ ],
+ "mine": 3,
+ "switch_to": 4,
+ "offer": "switch to 4?",
+ "no": "nah. trust me",
+ "doors": [
+  {
+   "name": "Taylor",
+   "team": "IND",
+   "pts": 252.1,
+   "react": "nice one",
+   "city": "indy",
+   "why": "points"
+  },
+  {
+   "name": "Cook",
+   "team": "BUF",
+   "pts": 272.9,
+   "react": "oh, that's good",
+   "city": "buffalo",
+   "why": "points"
+  },
+  {
+   "name": "Achane",
+   "team": "MIA",
+   "pts": 24.6,
+   "games": 3,
+   "react": "he got hurt.",
+   "city": "miami",
+   "bad": true,
+   "why": "3 games"
+  },
+  {
+   "name": "McCaffrey",
+   "team": "SF",
+   "pts": 322.6,
+   "react": "oh no.",
+   "city": "san fran",
+   "why": "points"
+  }
+ ],
+ "closer": [
+  "it was door 4.",
+  "which were you?"
+ ]
+}

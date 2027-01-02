@@ -49,7 +49,7 @@ const run = (n: number, taste?: Parameters<typeof planFun>[2]) => {
   }
   return uses;
 };
-const TASTE = { value: { "blind-rank": { score: 0.6, n: 6 }, "perfect-season": { score: 0.4, n: 6 }, "guess-the-player": { score: -0.6, n: 6 }, "fleece-or-fair": { score: -0.5, n: 6 } }, broken: new Set<string>() };
+const TASTE = { value: { "blind-rank": { score: 0.6, n: 6 }, "perfect-season": { score: 0.4, n: 6 }, "stat-by-stat": { score: -0.6, n: 6 }, "fleece-or-fair": { score: -0.5, n: 6 } }, broken: new Set<string>() };
 
 describe("picking by score", () => {
   it("is the old rotation when there are no numbers", () => {
@@ -59,12 +59,12 @@ describe("picking by score", () => {
     const uses = run(42, TASTE);
     uses.forEach((u, i) => expect(gapTo(u.template, u.day, uses.filter((_, j) => j !== i)), `${u.day} ${u.template}`).toBeGreaterThanOrEqual(3));
     const count = (t: string) => uses.filter((u) => u.template === t).length;
-    expect(count("blind-rank")).toBeGreaterThan(count("guess-the-player"));
+    expect(count("blind-rank")).toBeGreaterThan(count("stat-by-stat"));
     expect(count("perfect-season")).toBeGreaterThan(count("fleece-or-fair"));
     expect(count("stat-shock")).toBeGreaterThan(0);
   });
   it("leaves one that failed its check for last", () => {
-    expect(rankFun("2027-01-05", 11, [], { value: {}, broken: new Set(["power-12"]) }).at(-1)).toBe("power-12");
+    expect(rankFun("2027-01-05", 11, [], { value: {}, broken: new Set(["points-replay"]) }).at(-1)).toBe("points-replay");
   });
 });
 
