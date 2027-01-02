@@ -119,8 +119,8 @@ function room(k: Tools, x0: number, x1: number, y0: number, y1: number, z0: numb
   }
 }
 /** A basket on a wall that faces `dir` along x, bright enough for an inside. */
-function basket(k: Tools, x: number, y: number, z: number, dir: number): void {
-  k.slab(x, x + dir * 0.2, y - 0.4, y + 3.1, z - 3, z + 3, CREAM, { dayGlow: c3(1.1, 1.08, 1), glow: c3(1.5, 1.45, 1.3) });
+function basket(k: Tools, x: number, y: number, z: number, dir: number, /** Seen from the street through a doorway: lit as a board, not as a lamp, or it is a flat white box. */ soft = false): void {
+  k.slab(x, x + dir * 0.2, y - 0.4, y + 3.1, z - 3, z + 3, CREAM, soft ? { dayGlow: c3(0.62, 0.66, 0.68), glow: c3(0.5, 0.52, 0.54) } : { dayGlow: c3(1.1, 1.08, 1), glow: c3(1.5, 1.45, 1.3) });
   for (const [y0, y1, z0, z1] of [[y + 0.1, y + 0.3, -1, 1], [y + 1.5, y + 1.7, -1, 1], [y + 0.1, y + 1.7, -1.1, -0.9], [y + 0.1, y + 1.7, 0.9, 1.1]] as const) k.slab(x + dir * 0.2, x + dir * 0.28, y0, y1, z + z0, z + z1, CORAL, { dayGlow: CORAL, glow: CORAL });
   k.T.add(new THREE.TorusGeometry(0.78, 0.08, 4, 14).rotateX(Math.PI / 2), CORAL, new THREE.Matrix4().makeTranslation(x + dir * 1.2, y, z), { dayGlow: CORAL.clone().multiplyScalar(1.1), glow: c3(1.3, 0.4, 0.16) });
   for (let i = 0; i < 8; i++) {
@@ -170,7 +170,7 @@ export function shootRoom(k: Tools): void {
   const [z0, z1] = [-57.6, -32.4];
   room(k, -48, -24.6, 1.08, 12.6, z0, z1, "#dca468", "#e4e0d2", "#2a8f96", 0.85);
   k.slab(-47, -30, 1.09, 1.13, -48.4, -41.6, CORAL, { dayGlow: CORAL.clone().multiplyScalar(0.95), glow: CORAL.clone().multiplyScalar(1.1) });
-  basket(k, -47.7, 8.4, -45, 1);
+  basket(k, -47.7, 8.4, -45, 1, true);
   // Two racks of balls, one along each side.
   for (const [z, s] of [[-34, 1], [-56, -1]] as const) for (const y of [2, 3.5, 5]) {
     k.bar([-42, y - 0.5, z], [-32, y - 0.5, z], 0.08, IRON);

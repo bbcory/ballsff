@@ -204,7 +204,8 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
 
   // One short line goes by on its own. Anything longer waits to be read.
   const tellNotes = (ns: string[], when: string) => {
-    if (ns.length === 1 && ns[0]!.length < 90) toast(ns[0]);
+    // (On the way back to the City a passing line would be covered by it at once: it is a card then too.)
+    if (ns.length === 1 && ns[0]!.length < 90 && !owed.current) toast(ns[0]);
     else if (ns.length) (setNotes(ns), setNotesWhen(when));
   };
   // What a step said waits until the scene it brought has been read, or until he goes on without reading it. (Up here with the others: every
@@ -227,7 +228,9 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   });
 
   /** Something he started out in the City is on the screen. */
-  const away = !!(todo || drill || game || ride || after || draft || busy || bye || (reading && open?.save.story.queue.length));
+  // (A card that says how it went is part of it: he is taken back only once he has tapped it away.)
+  const card = !!(owed.current && did);
+  const away = !!(todo || drill || game || ride || after || draft || busy || bye || card || held || notes.length || (reading && open?.save.story.queue.length));
   useEffect(() => {
     const o = owed.current;
     if (!o) return;
@@ -681,6 +684,7 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
               if (!t) return;
               setFromCity(true);
               owed.current = { spot: back ?? null, seen: false };
+              setDid(null);
               if (drills(t)) void practise(t);
               else start(t);
               });
@@ -852,7 +856,15 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
       <CareerIntro />
       <AdminGift kit={kit} save={save} set={set} busy={busy || !!game || !!drill} />
       {night && <DraftNight picks={night} me={p} save={save} onDone={() => (setDraft(false), save.nightDue && void set({ ...save, nightDue: false }))} />}
-      {notes.length > 0 && !after && !night && (
+      {card && did && !drill && !after && !night && !reading && (
+        <Sheet title="How it went" onClose={() => setDid(null)}>
+          <Practised did={did} />
+          <button type="button" onClick={() => setDid(null)} className="rx-cta mt-3">
+            Back to the City
+          </button>
+        </Sheet>
+      )}
+      {notes.length > 0 && !card && !after && !night && (
         <Sheet title={notesWhen || now.when} onClose={() => setNotes([])}>
           {night_.offers && (
             <div className="rx-panel mb-3 p-3">
