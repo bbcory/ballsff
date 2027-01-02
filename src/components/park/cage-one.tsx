@@ -5,6 +5,7 @@
  */
 import { AfterShow } from "@/components/rebuild/nba/gameday/after-show";
 import { arcadeOn } from "@/lib/rebuild/arcade";
+import { oneKit } from "./one-kit";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useDressed } from "@/components/park/clothes/in-game";
 import { myOutfit } from "@/components/park/clothes/mine";
@@ -113,7 +114,6 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
       take: () => undefined,
       callCover: () => undefined,
     };
-    const t = man.team;
     let acc = 0;
     const online: OnlineGame = {
       sim,
@@ -122,7 +122,7 @@ export function CageOne({ me, you, onDone }: { me: PPlayer; you: number | null; 
       // (The end is said here, after the last basket has been seen.)
       quiet: true,
       alone: true,
-      kits: [US, { c: t.c, c2: t.c2, ab: t.ab, city: t.name, name: man.player.n }],
+      kits: [US, oneKit(man, arcadeOn())],
       note: `${man.player.n} · first to ${ONE.to}`,
       final: () => sim.final(),
       career: () => {
