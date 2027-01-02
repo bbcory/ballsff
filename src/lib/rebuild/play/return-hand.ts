@@ -1,5 +1,5 @@
 /**
- * Running a kick back by hand, the rule only (Jarvis, Dec 31, 2026: hits-366-kick-returns-plan.md). No screen yet and nothing asks for it: RETURN_HAND.
+ * Running a kick back by hand, the rule (hits-366-kick-returns-plan.md). The screen is gameday/return-by-hand.tsx; RETURN_HAND switches it for games begun from now on.
  *
  * One decision and one run of five to eight seconds. His man has the ball; ONE lane opens in the blocks, left or right, and can be seen from the moment it begins to open
  * (`lane.x`, `lane.open` 0 to 1). In time through it he is past the first wave, and then there is one man left who stayed back. The other side ends where an average return ends.
@@ -9,13 +9,13 @@
 import { makeRng, mixSeed, type Rng } from "@/lib/games/rng";
 
 /**
- * Counted Dec 31, 2026 (return-hand-search.ts, 4,000 each). Punts are as asked for. OPEN: on a kickoff the right side is worth only 2 to 4 yards more than the wrong one, because the first
- * wave meets him about 22 yards out either way; three searches of the numbers ended there, so it is how they line up that has to change before there is a screen.
+ * Counted Dec 31, 2026 (return-hand-search.ts, 4,000 each). Punts are as asked for. OPEN on kickoffs: the right side is worth 5 to 7 yards (asked: 8 to 10), and an ordinary thumb goes all the way 1 in 214 times now (the league 1 in 230), since he is run down in the open (`chase`). On kickoffs they come in two waves: in one alone everybody met him about
+ * 22 yards out, whichever side he took, and the lane was worth two yards.
  */
-export const RETURN_HAND = { on: false };
+export const RETURN_HAND = { on: true };
 
 export interface Man { x: number; y: number; vx: number; vy: number }
-interface Cover extends Man { /** Seconds until he is off his block. */ held: number; /** Beaten, on the ground or going the wrong way (seconds). */ out: number; /** The one who stays back. */ last: boolean; top: number; tried: boolean; kind: "lane" | "half" | "other" | "outside" | "last" }
+interface Cover extends Man { /** Seconds until he is off his block. */ held: number; /** Beaten, on the ground or going the wrong way (seconds). */ out: number; /** He stays where he is until the man with the ball is this near (yards up the field): the second wave, and the one who stays back. 0: he comes at once. */ waits: number; top: number; tried: boolean; kind: "lane" | "half" | "other" | "outside" | "second" | "last" }
 export interface ReturnAsk {
   kind: "ko" | "punt";
   seed: number;
@@ -31,17 +31,21 @@ export interface Thumb { x: number; y: number; juke?: -1 | 1 | undefined }
 export const RUN = {
   /** Yards a second at 88, and what a point of speed is worth. */
   top: 8.9, perSpd: 0.035, accel: 15,
-  cover: { ko: 7.4, punt: 8.04 }, last: 7.86,
+  cover: { ko: 8.86, punt: 9 }, last: 8.05,
   /** How far off the first wave is, and how far behind it the one who stays back. */
-  wall: { ko: 22, punt: 7.25 }, behind: 21.2,
+  wall: { ko: 22, punt: 8.1 }, behind: 18.2,
+  /** Kickoffs: how far behind the first wave the second one stands (three men, staggered), and how much nearer the ones in front of the wrong side have come. */
+  second: 15.9, early: 8.65,
   /** When the lane begins to open, how long that takes, how long it stays, and how wide it is. */
-  lane: { from: { ko: 0.31, punt: 0.1 }, takes: 0.6, stays: 1.6, wide: 5.26 },
+  lane: { from: { ko: 0.46, punt: 0.18 }, takes: 0.6, stays: 3.48, wide: 5.49 },
   /** How long a block holds: at the lane, in front of the other side where they come free (the wrong way to go), and everywhere else (from, and up to so much more). */
-  holds: { lane: [2.75, 0.9], half: [0.69, 0.9], other: [0.32, 0.9] },
+  holds: { lane: [3.13, 0.9], half: [0.6, 0.9], other: [1.09, 0.9] },
   /** A hand on him this near; and the part of those he runs through. */
-  reach: 1.05, slips: 0.03,
+  reach: 0.86, slips: 0.11,
+  /** In the open behind everybody, he is run down from an angle: what those still on their feet gain on him, yards a second. Kickoffs only. */
+  chase: 0.15,
   /** A swipe works on a man this far off. It costs him some of his pace, and the next one is this long away. */
-  juke: { near: 1.2, far: 3.8, keeps: 0.8, rest: 0.6, fools: 0.59, out: 1.58 },
+  juke: { near: 1.2, far: 3.8, keeps: 0.92, rest: 0.6, fools: 0.56, out: 1.66 },
 } as const;
 
 const W = 40, DT = 1 / 60, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -67,13 +71,14 @@ export class ReturnRun {
     // The first wave: ten yards deep, in lanes across the field. On a punt two of them are nearly there.
     const wall = rule.wall[ask.kind];
     this.lane = { side, x: 20 + side * (5.5 + d.next() * 5), y: wall, open: 0 };
-    const n = ko ? 9 : 8;
+    const n = ko ? 7 : 8;
     for (let i = 0; i < n; i++) {
       const x = 3.5 + (33 * i) / (n - 1) + (d.next() - 0.5) * 1.6, by = Math.abs(x - this.lane.x) < rule.lane.wide / 2 + 3.5, trap = !by && Math.abs(x - (40 - this.lane.x)) < 4.2, [a, b] = by ? rule.holds.lane : trap ? rule.holds.other : rule.holds.half;
-      this.cover.push({ x, y: wall + 2 + d.next() * 4, vx: 0, vy: 0, held: a + d.next() * b, out: 0, last: false, top: rule.cover[ask.kind] + (d.next() - 0.5) * 0.8, tried: false, kind: by ? "lane" : trap ? "other" : "half" });
+      this.cover.push({ x, y: wall + 2 + d.next() * 4 - (ko && trap ? rule.early : 0), vx: 0, vy: 0, held: a + d.next() * b, out: 0, waits: 0, top: rule.cover[ask.kind] + (d.next() - 0.5) * 0.8, tried: false, kind: by ? "lane" : trap ? "other" : "half" });
     }
-    if (!ko) for (const s of [-1, 1]) this.cover.push({ x: 20 + s * (7 + d.next() * 3), y: 7 + d.next() * 4, vx: 0, vy: 0, held: s === side ? 0.9 + d.next() * 0.8 : 0.1 + d.next() * 0.4, out: 0, last: false, top: 8.7, tried: false, kind: "outside" });
-    this.cover.push({ x: 20 + (d.next() - 0.5) * 8, y: wall + rule.behind, vx: 0, vy: 0, held: 0, out: 0, last: true, top: rule.last + (d.next() - 0.5) * 0.6, tried: false, kind: "last" });
+    if (ko) for (const s of [-1, 0, 1]) this.cover.push({ x: 20 + s * (9 + d.next() * 4) + (d.next() - 0.5) * 3, y: wall + rule.second + (s ? d.next() * 3 : 4 + d.next() * 2), vx: 0, vy: 0, held: 0, out: 0, waits: 11, top: rule.cover.ko + 0.2 + (d.next() - 0.5) * 0.6, tried: false, kind: "second" });
+    if (!ko) for (const s of [-1, 1]) this.cover.push({ x: 20 + s * (7 + d.next() * 3), y: 7 + d.next() * 4, vx: 0, vy: 0, held: s === side ? 0.9 + d.next() * 0.8 : 0.1 + d.next() * 0.4, out: 0, waits: 0, top: 8.7, tried: false, kind: "outside" });
+    this.cover.push({ x: 20 + (d.next() - 0.5) * 8, y: wall + rule.behind, vx: 0, vy: 0, held: 0, out: 0, waits: 13, top: rule.last + (d.next() - 0.5) * 0.6, tried: false, kind: "last" });
   }
   step(thumb: Thumb, dt = DT) {
     if (this.over) return;
@@ -101,11 +106,12 @@ export class ReturnRun {
         const off = c.x - lane.x, wide = rule.lane.wide / 2 + 1.2;
         if (Math.abs(off) < wide && lane.open > 0) c.x += (off < 0 ? -1 : 1) * 4 * dt;
         c.y -= 1.6 * dt;
-      } else if (c.last && man.y < c.y - 13) toward(c, 20 + (man.x - 20) * 0.6, Math.max(man.y + 13, c.y - 1), 4.5, 14, dt);
+      } else if (c.waits && man.y < c.y - c.waits) toward(c, c.kind === "last" ? 20 + (man.x - 20) * 0.6 : c.x + (man.x - c.x) * 0.2, Math.max(man.y + c.waits, c.y - 1), c.kind === "last" ? 4.5 : 3, 14, dt);
       else {
         // Where he will be, not where he is.
         const lead = Math.min(1.6, gap / c.top) * 0.85;
-        toward(c, clamp(man.x + man.vx * lead, 0.5, W - 0.5), man.y + man.vy * lead, c.top, 14, dt);
+        const top = this.ask.kind === "ko" && man.y > rule.wall.ko + rule.second + 8 ? Math.max(c.top, this.top + rule.chase) : c.top;
+        toward(c, clamp(man.x + man.vx * lead, 0.5, W - 0.5), man.y + man.vy * lead, top, 14, dt);
       }
       // (A blocked man still gets an arm out, if he comes right by him.)
       if (gap < rule.reach * (c.held > 0 ? 0.62 : 1)) {
