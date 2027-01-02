@@ -1,0 +1,127 @@
+{
+ "beats": [
+  {
+   "sec": 1.0,
+   "scene": "field",
+   "text": "He grabs / his knee.",
+   "args": {
+    "snow": true,
+    "pose": "knee",
+    "number": 23
+   },
+   "mood": "cold"
+  },
+  {
+   "sec": 1.0,
+   "scene": "face",
+   "args": {
+    "who": "brother",
+    "expr": "smirk",
+    "look": -8
+   },
+   "push": [
+    1.2,
+    1.2
+   ]
+  },
+  {
+   "sec": 1.0,
+   "scene": "field",
+   "text": "He's back.",
+   "args": {
+    "number": 23
+   },
+   "mood": "warm"
+  },
+  {
+   "sec": 1.0,
+   "scene": "tv",
+   "text": "Monday night.",
+   "args": {
+    "number": 23
+   }
+  },
+  {
+   "sec": 1.0,
+   "scene": "phone",
+   "text": "He's out.",
+   "args": {
+    "screen": "alert",
+    "time": "6:45",
+    "head": "McCaffrey",
+    "name": "OUT"
+   }
+  },
+  {
+   "sec": 1.0,
+   "scene": "face",
+   "text": "You call / your mom.",
+   "args": {
+    "who": "mom",
+    "expr": "sad"
+   }
+  },
+  {
+   "sec": 1.0,
+   "scene": "calendar",
+   "text": "Week 8. Out.",
+   "args": {
+    "pages": [
+     "WEEK 2",
+     "WEEK 5",
+     "WEEK 8"
+    ],
+    "mark": "OUT",
+    "each": 0.12
+   }
+  },
+  {
+   "sec": 1.0,
+   "scene": "standings",
+   "text": "You finish / last.",
+   "args": {
+    "head": "FINAL",
+    "rows": [
+     "Little brother",
+     "Mom",
+     "Dad",
+     "You"
+    ]
+   }
+  },
+  {
+   "sec": 1.0,
+   "scene": "board",
+   "text": "He's right / there.",
+   "args": {
+    "name": "McCaffrey"
+   }
+  },
+  {
+   "sec": 1.0,
+   "scene": "table",
+   "text": "And guess who / took him.",
+   "args": {
+    "who": [
+     "mom",
+     "empty",
+     "brother",
+     "you"
+    ],
+    "expr": [
+     "tired",
+     "tired",
+     "glad"
+    ]
+   }
+  },
+  {
+   "sec": 1.0,
+   "scene": "search",
+   "text": "Look it up.",
+   "args": {
+    "query": "McCaffrey 2025"
+   }
+  }
+ ]
+}

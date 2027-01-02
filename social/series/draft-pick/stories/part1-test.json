@@ -1,0 +1,120 @@
+{
+ "spin": {
+  "ball": "football",
+  "title": [
+   "What draft pick",
+   "will you get",
+   "this time?"
+  ],
+  "sec": 6.4,
+  "land": 4.8,
+  "drain": 5.9,
+  "pick": 1,
+  "year": 2024
+ },
+ "beats": [
+  {
+   "sec": 1.8,
+   "scene": "face",
+   "text": "You're in / a league",
+   "args": {
+    "who": "you",
+    "expr": "tired"
+   },
+   "mood": "cold",
+   "push": [
+    1.0,
+    1.1
+   ]
+  },
+  {
+   "sec": 1.7,
+   "scene": "table",
+   "text": "with your / whole family.",
+   "args": {
+    "who": [
+     "mom",
+     "dad",
+     "brother",
+     "you"
+    ]
+   },
+   "push": [
+    1.08,
+    1.0
+   ]
+  },
+  {
+   "sec": 1.5,
+   "scene": "phone",
+   "text": "McCaffrey.",
+   "args": {
+    "screen": "draft",
+    "head": "PICK 1",
+    "name": "McCaffrey",
+    "number": 23
+   },
+   "sfx": [
+    [
+     "tap",
+     0.35
+    ]
+   ],
+   "push": [
+    1.0,
+    1.06
+   ]
+  },
+  {
+   "sec": 1.2,
+   "scene": "face",
+   "text": "Your little / brother",
+   "args": {
+    "who": "brother",
+    "expr": "tired",
+    "look": 14
+   },
+   "push": [
+    1.0,
+    1.05
+   ]
+  },
+  {
+   "sec": 1.2,
+   "scene": "phone",
+   "text": "takes his / backup.",
+   "args": {
+    "screen": "draft",
+    "head": "LAST PICK",
+    "name": "his backup",
+    "number": 24
+   },
+   "sfx": [
+    [
+     "tap",
+     0.35
+    ]
+   ]
+  },
+  {
+   "sec": 1.9,
+   "scene": "face",
+   "text": "“just in case”",
+   "args": {
+    "who": "brother",
+    "expr": "smirk",
+    "look": -8
+   },
+   "push": [
+    1.05,
+    1.22
+   ],
+   "sfx": [
+    [
+     "soft",
+     0.05
+    ]
+   ]
+  }
+ ]
+}
