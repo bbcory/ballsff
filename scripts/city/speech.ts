@@ -108,6 +108,18 @@ export function place(o: { mouth: [number, number]; head: number; signs: number;
 /** From `foot` (a bubble's lower edge) down to the top of the first board under it, toward a mouth at x `mx`; Infinity: none in the way. */
 export const tailRoom = (boards: readonly Box[], mx: number, foot: number): number => Math.min(Infinity, ...boards.filter(([l, t, r]) => mx > l - 30 && mx < r + 30 && t >= foot).map(([, t]) => t - foot));
 
+/**
+ * A bubble that is up stands where it was put: it never follows (Cory, Jan 1: "constant movement"). It goes instead, once its speaker has come this far
+ * from where they were (screen pixels), is out of the picture, or he himself has walked under it; and it is put again only when the view is at rest.
+ */
+export const STRAY = 90, REST = 20;
+export function strayed(put: { mx: number; my: number; x: number; y: number; w: number; h: number }, mouth: readonly [number, number], him: Box | undefined, W: number, H: number): boolean {
+  if (Math.hypot(mouth[0] - put.mx, mouth[1] - put.my) > STRAY || !inView(mouth, W, H)) return true;
+  if (!him) return false;
+  const over = Math.max(0, Math.min(put.x + put.w, him[2]) - Math.max(put.x, him[0])) * Math.max(0, Math.min(put.y + put.h, him[3]) - Math.max(put.y, him[1]));
+  return over > put.w * put.h * 0.25;
+}
+
 /** The outline: rounded with corners and edges not quite alike, or jagged. */
 function outline(w: number, h: number, kind: Kind): string {
   if (kind === "shout") {
@@ -156,6 +168,12 @@ export class Speech {
   private drawn = "";
   private hiding = 0;
   private was: number | undefined;
+  /** Where it was put, and where its speaker's mouth was then. */
+  private put: { x: number; y: number; side: number; mx: number; my: number; w: number; h: number } | null = null;
+  /** It went because they left it; and for how many pictures the view has been at rest. */
+  private left = false;
+  private rest = 0;
+  private last: readonly [number, number] = [0, 0];
   private who = "";
   /** He tapped it: what comes next is an answer to him. */
   private asked = false;
@@ -189,6 +207,7 @@ export class Speech {
     this.el.className = `bbs ${this.kind}`;
     this.tab.textContent = this.kind === "ask" ? `${name} ?` : name;
     this.tab.style.background = colorOf(id);
+    [this.put, this.left] = [null, false];
     this.words.replaceChildren(...(line === null ? ["•••"] : line.split(" ").flatMap((word, i) => [Object.assign(document.createElement("i"), { textContent: word, style: i < 4 ? "animation:none" : `animation-delay:${(i - 3) * 55}ms` }), " "])));
     // (The pop again for new words.)
     this.body.style.animation = "none";
@@ -211,19 +230,28 @@ export class Speech {
     answering.delete(this.who);
     if (this.el.style.display !== "block" || this.hiding) return;
     this.el.classList.add("out");
-    this.hiding = window.setTimeout(() => ((this.el.style.display = "none"), (this.hiding = 0), (this.was = undefined)), 250);
+    this.hiding = window.setTimeout(() => ((this.el.style.display = "none"), (this.hiding = 0), (this.was = undefined), (this.put = null), (this.left = false)), 250);
   }
   /** Each picture: beside the speaker, its tail at their mouth. Gives back the room it takes. */
   at(mouth: [number, number], head: number, signs: number, no: readonly Box[], boards: readonly Box[] = []): Box {
-    this.show();
     const [w, h] = this.size;
-    const chip = this.kind === "chip", him = no[0];
+    const chip = this.kind === "chip", him = no[0], W = window.innerWidth, H = window.innerHeight;
+    this.rest = Math.hypot(mouth[0] - this.last[0], mouth[1] - this.last[1]) < 1.5 ? this.rest + 1 : 0;
+    this.last = [mouth[0], mouth[1]];
+    if (this.put && strayed(this.put, mouth, him, W, H)) ([this.put, this.left] = [null, true]), this.el.classList.add("out");
+    // (Faded where it stood: it takes no room, and comes again only once they and the view are still.)
+    if (this.left && this.rest < REST) return [0, 0, 0, 0];
+    this.left = false;
+    this.show();
     if (this.mute || (chip && he.on && !calm.mark(this.who, him ? Math.hypot(mouth[0] - (him[0] + him[2]) / 2, mouth[1] - (him[1] + him[3]) / 2) : 0, he.at, Math.hypot(he.vx, he.vz)))) return (this.el.style.visibility = "hidden"), [0, 0, 0, 0];
-    const p = place({ mouth, head, signs, w, h: h + 10, W: window.innerWidth, H: window.innerHeight, no, boards, was: this.was });
+    const p = this.put ?? { ...place({ mouth, head, signs, w, h: h + 10, W, H, no, boards, was: this.was }), mx: mouth[0], my: mouth[1], w, h: h + 10 };
     this.was = p.side;
     // (A small one that would lie on another stays away: the words come first.)
     if (chip && [...no, ...boards].some(([l, t, r, b]) => p.x < r && p.x + w > l && p.y < b && p.y + h > t)) return (this.el.style.visibility = "hidden"), [0, 0, 0, 0];
     this.el.style.visibility = "";
+    this.put = p;
+    // (Its tail too is drawn for where they were: it stands as still as the paper.)
+    mouth = [p.mx, p.my];
     const x = Math.round(p.x), y = Math.round(p.y) + 10;
     this.el.style.transform = `translate(${x}px,${y}px)`;
     const tx = Math.round((mouth[0] - x) / 3) * 3, ty = Math.round((mouth[1] - y) / 3) * 3;
