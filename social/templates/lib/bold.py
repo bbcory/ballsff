@@ -162,3 +162,138 @@ def shirt(team, name, number="", width=300, extra=""):
             f'<path d="M19 82 L62 126 L50 140 L6 96 Z M281 82 L238 126 L250 140 L294 96 Z" fill="{t}"/><path d="M30 69 L72 112 L72 118 L67 122 L24 76 Z M270 69 L228 112 L228 118 L233 122 L276 76 Z" fill="#fff" opacity=".85"/>'
             f'<path d="M72 286 Q150 298 228 286 L228 296 Q150 308 72 296 Z" fill="{t}"/><path d="M196 60 Q214 170 206 300 L228 306 L228 118 Z" fill="#000" opacity=".12"/>'
             f'<text x="150" y="{70 + size * .5:.0f}" text-anchor="middle" font-family="League Gothic, sans-serif" font-size="{size}" fill="#fff" letter-spacing="1">{E(big)}</text>{num}</svg>')
+
+
+# ── the panel look (Jan 2 2027): the random brackets' language for the other daily videos ──
+# Team-colored panels with the man's shirt and a large name, the color rising behind his number, something moving in picture one,
+# the answer held back, the app's name as a strip at the end. Each video has its own accent color; everything else is shared.
+GOTHIC = 'font-family:"League Gothic", sans-serif;'
+GO, STOP, PANEL = "#1fae5b", "#e5383b", "#2b2a2f"
+STRIP = 1.5   # seconds the app's name stands at the end
+
+
+def navy():
+    """New England in navy, as they play; the older videos have them in red."""
+    import teams
+    teams.FULL["NE"], teams.ACCENT["NE"] = "#12356b", "#c8102e"
+
+
+def num(p):
+    return "" if p.get("number") in (None, "") else p["number"]   # (0 is a number somebody wears)
+
+
+def app_strip(out, template, total, y=1052):
+    """The app's name under a last picture that stays sharp, only for templates in outro/words.json "strip". -> html, css, js, events"""
+    import shutil
+    here = os.path.dirname(os.path.abspath(__file__))
+    words = json.load(open(os.path.join(here, "outro", "words.json"), encoding="utf-8"))
+    if template not in words["strip"]:
+        return "", "", "", []
+    os.makedirs(f"{out}/assets", exist_ok=True)
+    shutil.copy(os.path.join(here, "..", "..", "..", "public", "brand", "logo-mark-512.png"), f"{out}/assets/coin.png")
+    t, line = total - STRIP, words["lines"][words["templates"].get(template, "more")]
+    html = (f'<div class="clip" id="app" data-start="{t:.3f}" data-duration="{STRIP:.3f}" {FREE}><img src="assets/coin.png" width="150" height="150" alt=""/>'
+            f'<div><p>{E(line)}</p><h3>{E(words["name"])}</h3><p>{E(words["where"])}</p></div></div>')
+    css = fonts(out, ("barlow-condensed-latin-700.woff2", "Barlow Condensed", 700)) + f"""
+#app {{ position:absolute; left:50px; top:{y}px; width:980px; height:200px; box-sizing:border-box; border-radius:26px; background:#0e0d12; border:5px solid rgba(242,194,48,.75); display:flex; align-items:center; gap:28px; padding:0 28px; color:#fff; white-space:nowrap; font-family:"Barlow Condensed", sans-serif; }}
+#app p {{ margin:0; font-size:48px; line-height:1.02; color:rgba(255,255,255,.86); }} #app h3 {{ margin:0; font-size:84px; line-height:.98; }}
+"""
+    return html, css, f'tl.fromTo("#app", {{ y: 70, opacity: 0 }}, {{ y: 0, opacity: 1, duration: 0.24, ease: "power3.out" }}, {t:.3f});\n', [[t + 0.04, "pop", 0.7]]
+
+
+def panel_css(accent):
+    a = ",".join(str(int(accent[i:i + 2], 16)) for i in (1, 3, 5))
+    return f"""
+#root {{ background:#0c0b10; }}
+#gold {{ position:absolute; inset:0; background:repeating-linear-gradient(118deg, rgba({a},.08) 0 34px, transparent 34px 92px), linear-gradient(180deg, {shade(accent, .17)} 0%, #121116 46%, {shade(accent, .11)} 100%); }}
+.ttl {{ position:absolute; left:50px; top:84px; white-space:nowrap; {GOTHIC} line-height:134px; height:134px; color:#fff; }} .ttl b {{ font-weight:400; color:{accent}; }}
+.sub {{ position:absolute; left:50px; top:216px; width:980px; height:62px; display:flex; justify-content:space-between; white-space:nowrap; {GOTHIC} font-size:64px; line-height:62px; color:#fff; letter-spacing:.01em; }} .sub b {{ font-weight:400; color:{accent}; }}
+.pn {{ position:absolute; border-radius:26px; overflow:hidden; color:#fff; box-sizing:border-box; white-space:nowrap; {GOTHIC} }}
+.pn > div {{ position:absolute; line-height:1; }} .bar {{ left:0; right:0; bottom:0; top:0; transform-origin:50% 100%; }} .pn .tg {{ left:26px; top:16px; color:#fff; opacity:.92; text-shadow:0 4px 0 rgba(0,0,0,.35); }} .pn .bd {{ left:0; right:0; top:0; height:112px; line-height:114px; text-align:center; font-size:96px; background:#0e0d12; color:{accent}; }}
+.pn .fn, .pn .ln2 {{ left:26px; text-shadow:0 5px 0 rgba(0,0,0,.35); }} .pn .un {{ left:26px; opacity:.94; }} .pn .vl {{ left:26px; font-variant-numeric:tabular-nums; text-shadow:0 6px 0 rgba(0,0,0,.35); opacity:0; }} .pn .ul {{ right:24px; opacity:0; }}
+.veil {{ inset:0; background:#08070a; opacity:0; }}
+.big {{ position:absolute; {GOTHIC} line-height:1; white-space:nowrap; color:#fff; text-align:center; }}
+.stp {{ position:absolute; {GOTHIC} line-height:1; white-space:nowrap; text-align:center; color:#fff; border-radius:22px; opacity:0; box-sizing:border-box; }}
+"""
+
+
+def head(white, accent, left="", right="", id_="hd"):
+    """The two lines at the top: the show's name, and what it is about."""
+    size = gothic(f"{white} {accent}", 980, 134)
+    sub = f'<div class="sub" id="{id_}s"><span>{E(left)}</span><b>{E(right)}</b></div>' if left or right else ""
+    return f'<div class="ttl" id="{id_}" style="font-size:{size}px">{E(white)} <b>{E(accent)}</b></div>{sub}'
+
+
+def panel(id_, box, p, tag="", under="", unit="", shirts=None, name=None, band=False):
+    """One man in his team's color: tag at the top left, his shirt at the right, first name small and last name large, a line under it.
+    When his number comes (#<id>v, color rising in #<id>b) it takes the line's place. `shirts`: more men in one panel; `name`: other words; `band`: the tag across the whole top."""
+    x, y, w, h = box
+    men = shirts or [p]
+    teams_ = [m["team"] for m in men if m.get("team")]
+    c = full(teams_[0]) if teams_ else PANEL
+    lit = (lambda c: shade(c, 1.22))
+    paint_ = f"linear-gradient(180deg, {lit(c)}, {c})" if len(teams_) < 2 else f"linear-gradient(100deg, {lit(full(teams_[0]))} 0 49.5%, {full(teams_[1])} 50.5% 100%)"
+    dark = shade(c, .34) if len(teams_) < 2 else f"linear-gradient(100deg, {shade(full(teams_[0]), .34)} 0 49.5%, {shade(full(teams_[1]), .34)} 50.5% 100%)"
+    low = min(190, round(h * .36))                 # the foot: where the line and then the number stand
+    top_name = (name or last(p["name"])).upper()
+    fn = "" if name else first(p["name"]).upper()
+    room = w - 52
+    big = gothic(top_name, room, min(170, round(h * .28)))
+    # His shirt: as large as fits over the name, or beside it down to the foot where the name leaves the room.
+    up = 104 if band else -4
+    over = round((h - low - big * .84 - up) / 320 * 300)
+    words = big * sum(0.2 if c in "I.'1" else 0.19 if c == " " else 0.52 if c in "MW" else 0.27 if c == "-" else 0.39 for c in top_name)
+    beside = min(w - 60 - words, (h - (low if unit else 24) - up) / 320 * 300) / (1 if len(men) < 2 else 1.86)
+    sw = round(min(max(over, beside), w * (.46 if len(men) < 2 else .36)))
+    pics = "".join(f'<div style="right:{14 + (len(men) - 1 - i) * round(sw * .86)}px; top:{up}px">{shirt(m["team"], m["name"], num(m), sw)}</div>' for i, m in enumerate(men) if m.get("team"))
+    yn = h - low - big
+    fsize = gothic(fn, w - sw * len(men) - 50, min(84, round(big * .62))) if fn else 0
+    return (f'<div class="pn" id="{id_}" style="left:{x}px; top:{y}px; width:{w}px; height:{h}px; background:{dark}"><div class="bar" id="{id_}b" style="background:{paint_}"></div>{pics}' +
+            (f'<div class="bd">{E(tag)}</div>' if band else f'<div class="tg" style="font-size:{min(112, round(h * .24))}px">{E(tag)}</div>') + (f'<div class="fn" style="top:{yn - fsize:.0f}px; font-size:{fsize}px">{E(fn)}</div>' if fn else "") +
+            f'<div class="ln2" style="top:{yn}px; font-size:{big}px">{E(top_name)}</div><div class="un" id="{id_}u" style="top:{h - low + round(low * .16)}px; font-size:{gothic(under, room, min(92, round(low * .56)))}px">{E(under)}</div>'
+            f'<div class="vl" id="{id_}v" style="top:{h - low - 2}px; font-size:{round(low * .96)}px">0</div><div class="ul" id="{id_}l" style="bottom:20px; font-size:{round(low * .42)}px">{E(unit)}</div><div class="veil" id="{id_}z"></div></div>')
+
+
+def empty(id_, t=0.0):
+    """Before his number comes his panel is dark."""
+    return f'tl.set("#{id_}b", {{ scaleY: 0 }}, 0);\n'
+
+
+def run_up(id_, value, top, t, dur, dec=1, ease="power2.out"):
+    """His number climbs to its result (never past it) and the color rises with it."""
+    return (f'tl.set("#{id_}v, #{id_}l", {{ opacity: 1 }}, {t:.3f});\ntl.set("#{id_}u", {{ opacity: 0 }}, {t:.3f});\n'
+            f'{{ const o = {{ u: 0 }}; tl.fromTo(o, {{ u: 0 }}, {{ u: 1, duration: {dur:.3f}, ease: "{ease}", immediateRender: false, onUpdate: () => {{ const v = {value} * Math.min(1, o.u);'
+            f' document.getElementById("{id_}v").textContent = v.toFixed({dec}); gsap.set("#{id_}b", {{ scaleY: Math.min(1, v / {top * 1.04:.4f}) }}); }} }}, {t:.3f}); }}\n')
+
+
+def hit(sel, t, rot=-5):
+    """A stamp comes down."""
+    return f'tl.fromTo("{sel}", {{ opacity: 0, scale: 1.9, rotation: {rot} }}, {{ opacity: 1, scale: 1, rotation: {rot}, duration: 0.17, ease: "power4.in" }}, {t:.3f});\n'
+
+
+def enter(sel, t, x=0, y=0, dur=0.24):
+    """Something slides in from x / y. In picture one it is already on its way."""
+    return f'tl.fromTo("{sel}", {{ x: {x}, y: {y} }}, {{ x: 0, y: 0, duration: {dur}, ease: "power3.out", immediateRender: {"true" if t <= 0 else "false"} }}, {t:.3f});\n'
+
+
+def caps(text):
+    """Capitals, but TEs stay TEs."""
+    return re.sub(r"\b(QB|RB|WR|TE)S\b", r"\1s", text.upper())
+
+
+def lines_of(text, most_size, room, most=3, least=88):
+    """Words in League Gothic over two lines, or three when two would be too small; each line about as long as the others."""
+    w = text.split()
+    wide = lambda ws: 1000 / max(gothic(" ".join(ws), 1000, 9999), 1) * .9   # (gothic() is careful: the real letters are narrower)
+
+    def split(n):
+        if n == 1:
+            return [w]
+        cuts = [[w[:i]] + [w[i:]] for i in range(1, len(w))] if n == 2 else [[w[:i], w[i:j], w[j:]] for i in range(1, len(w) - 1) for j in range(i + 1, len(w))]
+        return min(cuts or [[w]], key=lambda rows: max(wide(r) for r in rows))
+
+    for n in range(1, most + 1):
+        rows = split(n)
+        size = int(min(most_size, room / max(wide(r) for r in rows)))
+        if size >= least or n == most:
+            return [" ".join(r) for r in rows], size

@@ -153,10 +153,11 @@ describe("informative schedule", () => {
     expect(gameDayTime("2026-12-26", ["2026-12-27T05:00:00Z"])).toBeNull();
     expect(gameDayTime("2026-12-16", [])).toBeNull();
   });
-  it("swaps in another informative post when there's no game and keeps it an hour from the app spotlight", () => {
+  it("swaps in another informative post when there's no game and keeps it an hour from the fifth video", () => {
     const sat = planDay("2026-12-26", []);
     const info = sat.filter((p) => p.slot >= 14);
-    expect(info.map((p) => p.template)).toEqual(["intel-report", "app-spotlight"]);
+    expect(info.map((p) => p.slot)).toEqual([14, 15]);
+    expect(info[0]!.template).toBe("intel-report");
     const early = planDay("2026-12-25", ["2026-12-25T21:30:00Z"]).filter((p) => p.slot >= 14);
     const mins = early.map((p) => Number(p.time.slice(0, 2)) * 60 + Number(p.time.slice(3)));
     expect(Math.abs(mins[0]! - mins[1]!)).toBeGreaterThanOrEqual(60);

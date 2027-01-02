@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { addDays, planDay } from "../src/lib/post-agent";
-import { FUN_SLOTS, FUN_TEMPLATES, gapTo, planFun, rankFun, tryOrder, type Use } from "../src/lib/post-agent-rotation";
+import { FUN_SLOTS, FUN_TEMPLATES, gapTo, isOff, OFF_TEMPLATES, planFun, rankFun, tryOrder, type Use } from "../src/lib/post-agent-rotation";
 
 const days = (from: string, n: number) => Array.from({ length: n }, (_, i) => addDays(from, i));
 const run = (from: string, n: number, broken: readonly string[] = []) => {
@@ -23,7 +23,7 @@ describe("fun TikTok rotation", () => {
       expect(gapTo(u.template, u.day, uses.filter((_, j) => j !== i)), `${u.day} ${u.template}`).toBeGreaterThanOrEqual(3);
       count.set(u.template, (count.get(u.template) ?? 0) + 1);
     });
-    expect(count.size).toBe(Object.keys(FUN_TEMPLATES).length);
+    expect(count.size).toBe(Object.keys(FUN_TEMPLATES).filter((t) => !isOff(t)).length);
     for (const [t, n] of count) expect(n, t).toBeLessThanOrEqual(8);
   });
   it("still never doubles up in a day when half the templates can't be made", () => {
@@ -39,6 +39,24 @@ describe("fun TikTok rotation", () => {
     expect(first).not.toContain("random-week-bracket");
     // The Fleece went out the day before, so it isn't tried first either.
     expect(tryOrder("fleece-or-fair", "2026-12-25", 12, made, [planned[1]!])[0]).not.toBe("fleece-or-fair");
+  });
+  it("never plans or makes one that is off, and a post already planned with one gets another", () => {
+    expect([...OFF_TEMPLATES].sort()).toEqual(["app-spotlight", "go-nuclear", "guess-the-player", "power-12", "sim-10000"]);
+    for (const day of days("2026-12-26", 28)) for (const slot of [11, 12, 13, 15]) expect(rankFun(day, slot, []).filter(isOff)).toEqual([]);
+    for (const off of OFF_TEMPLATES) {
+      const order = tryOrder(off, "2026-12-26", 12, [], []);
+      expect(order.length).toBeGreaterThan(8);
+      expect(order).not.toContain(off);
+    }
+    // Every slot of every day, seven a day too, gets a video that is on.
+    const uses: Use[] = [];
+    for (const day of days("2026-12-26", 28)) for (const videos of [5, 7] as const) {
+      const p = planDay(day, [], uses, undefined, { videos }).filter((x) => x.platform === "tiktok");
+      expect(p).toHaveLength(videos);
+      expect(new Set(p.map((x) => x.template)).size).toBe(videos);
+      expect(p.filter((x) => isOff(x.template))).toEqual([]);
+      if (videos === 5) p.forEach((x) => uses.push({ day, slot: x.slot, template: x.template }));
+    }
   });
   it("the year bracket at most once in seven days, the week bracket twice, and never both on one day", () => {
     // Even when half of everything else can't be made.

@@ -20,6 +20,14 @@ import { EXPLORE, type Taste } from "./post-agent-learn";
  */
 interface Fit { days?: readonly number[]; sundayNight?: true; perWeek?: number; family?: string }
 
+/**
+ * Off until somebody has a better idea (Cory, Jan 2 2027; middle views since Dec 16: nuclear 153, power 133, sim 115, guess 113,
+ * spotlight 104, against 430 for the best). Nothing here is planned or made, and a post already planned with one gets another video.
+ * To bring one back, take it off this list.
+ */
+export const OFF_TEMPLATES: readonly VideoTemplate[] = ["app-spotlight", "guess-the-player", "sim-10000", "power-12", "go-nuclear"];
+export const isOff = (t: string) => (OFF_TEMPLATES as readonly string[]).includes(t);
+
 export const FUN_TEMPLATES = {
   // Tied to the football week.
   "points-replay": { days: [1, 2] },
@@ -29,12 +37,13 @@ export const FUN_TEMPLATES = {
   "sim-10000": { days: [3, 4, 5, 6, 0] },
   "would-you-rather": { days: [2, 3, 4, 5, 6, 0] },
   // Any day.
+  "draft-clock": {}, "trade-chain": {}, "four-doors": {},
   "fleece-or-fair": {}, "blind-rank": {}, "random-week-bracket": { perWeek: 2, family: "bracket" }, "guess-the-player": {}, "birthday-picks": {}, "stat-shock": {},
   "random-year-bracket": { sundayNight: true, perWeek: 1, family: "bracket" },   // (history: nothing in it is being played)
   "stat-by-stat": { sundayNight: true }, "odd-one-out": { sundayNight: true }, "perfect-season": { sundayNight: true },
 } as const satisfies Partial<Record<VideoTemplate, Fit>>;
 export type FunTemplate = keyof typeof FUN_TEMPLATES;
-const ALL = Object.keys(FUN_TEMPLATES) as FunTemplate[];
+const ALL = (Object.keys(FUN_TEMPLATES) as FunTemplate[]).filter((t) => !isOff(t));
 export const isFun = (t: string): t is FunTemplate => t in FUN_TEMPLATES;
 
 /** The slots these fill (post-agent-schedule.ts picks their times). */
@@ -42,7 +51,7 @@ export const FUN_SLOTS = [11, 12, 13] as const;
 /** The same on a seven-a-day day. */
 export const FUN_SLOTS_SEVEN = [11, 12, 13, 16, 17] as const;
 /** On a Sunday these go out at night, while the games are still being counted. */
-const SUNDAY_NIGHT_SLOTS = [13, 17];
+const SUNDAY_NIGHT_SLOTS = [13, 15, 17];
 
 /** A video already made, or planned. */
 export interface Use { day: string; slot: number; template: string }
@@ -127,5 +136,5 @@ export function planFun(day: string, uses: readonly Use[] = [], taste?: Taste, s
  */
 export function tryOrder(planned: string, day: string, slot: number, made: readonly Use[], stillPlanned: readonly Use[], taste?: Taste): FunTemplate[] {
   const rest = rankFun(day, slot, [...made, ...stillPlanned], taste).filter((t) => t !== planned);
-  return isFun(planned) && gapTo(planned, day, made) >= GAPS[1] && allowed(planned, day, made) ? [planned, ...rest] : rest;
+  return isFun(planned) && !isOff(planned) && gapTo(planned, day, made) >= GAPS[1] && allowed(planned, day, made) ? [planned, ...rest] : rest;
 }

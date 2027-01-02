@@ -5,16 +5,14 @@ Cory, Jan 2 2027: the best of his TikToks, so the names and the gold stay. The f
 above TikTok's bar, every matchup has its own pace (a close one slow, a blowout short). After the reviews the same day: the rule stands
 large where the bracket will be for the first two seconds, a number only ever climbs to its result, both names beside WHO WINS IT?, the
 champion stays sharp with the app's name as a strip under him, and confetti falls only where nothing is written."""
-import json, os, random, shutil, sys
-import teams
+import random
 from frame import need
-from bold import E, FREE, full, trim, shade, last, first, gothic, shirt, fonts, write
+from bold import E, FREE, full, trim, shade, last, first, gothic, shirt, app_strip, navy, STRIP, write
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 GOLD, INK, GREY = "#f2c230", "#15120a", "#33322f"
 SAID = {"bye": "ON BYE", "out": "WAS OUT", "none": "NO STATS"}
 ORDER1 = [0, 7, 3, 4, 1, 6, 2, 5]   # the bracket from top to bottom
-LEAD, CALL, STRIP = 0.12, 1.5, 1.5   # the pause before the final; how long the app's name stands at the end
+LEAD, CALL = 0.12, 1.5   # (CALL = the pause before the final)
 RH = 280
 
 # How a number runs up. It only climbs, and it never shows more than the result (tests/post-agent-templates-lint.test.ts runs this).
@@ -29,8 +27,7 @@ RUSH = """const rush = (kind, u, me, other) => {
 
 
 def make(out_dir, s, template, years=False):
-    # Navy, as New England plays; the other videos have them in red.
-    teams.FULL["NE"], teams.ACCENT["NE"] = "#12356b", "#c8102e"
+    navy()
     P, CH = s["players"], s["champ"]
     LOG = [g[:6] for g in s["log"]]
     need(len(P) == 8 and len(LOG) == 7 and LOG[6][5] == CH, "the bracket needs eight players and seven matchups")
@@ -195,21 +192,14 @@ def make(out_dir, s, template, years=False):
     conf = f'<div class="clip" id="cfs" data-start="{T_CH:.3f}" data-duration="{TOTAL - T_CH:.3f}" {FREE}>{conf}</div>'
 
     # ── the app's name, a small strip under the champion ──
-    words = json.load(open(os.path.join(HERE, "outro", "words.json"), encoding="utf-8"))
-    own, strip, T_ST = template in words["strip"], "", TOTAL - STRIP
-    if own:
-        os.makedirs(f"{out_dir}/assets", exist_ok=True)
-        shutil.copy(os.path.join(HERE, "..", "..", "..", "public", "brand", "logo-mark-512.png"), f"{out_dir}/assets/coin.png")
-        line = words["lines"][words["templates"][template]]
-        strip = (f'<div class="clip" id="app" data-start="{T_ST:.3f}" data-duration="{STRIP:.3f}" {FREE}><img src="assets/coin.png" width="150" height="150" alt=""/>'
-                 f'<div><p>{E(line)}</p><h3>{E(words["name"])}</h3><p>{E(words["where"])}</p></div></div>')
+    strip, strip_css, strip_js, strip_ev = app_strip(out_dir, template, TOTAL)
 
     spans = [(0, AT[4]["t"], "ROUND 1"), (AT[4]["t"], T_CALL, "SEMIFINALS"), (T_CALL, TOTAL, "THE FINAL")]
     subs = "".join(f'<div class="sub clip" id="sb{i}" data-start="{x:.3f}" data-duration="{y - x:.3f}"><span>{title}</span><b>{t}</b></div>' for i, (x, y, t) in enumerate(spans))
     body = f'<div id="gold"></div>{conf}<div id="ttl">RANDOM {"YEAR" if years else "WEEK"} <b>BRACKET</b></div>{subs}{reels}{ask}{duels}{below}{rule}{champ}{strip}'
     wide = 480 if years else 980
     G = 'font-family:"League Gothic", sans-serif;'
-    css = fonts(out_dir, ("barlow-condensed-latin-700.woff2", "Barlow Condensed", 700)) + f"""
+    css = strip_css + f"""
 #root {{ background:#0c0b10; }}
 #gold {{ position:absolute; inset:0; background:repeating-linear-gradient(118deg, rgba(242,194,48,.075) 0 34px, transparent 34px 92px), linear-gradient(180deg, #2b2208 0%, #14110c 46%, #1d1708 100%); }}
 #ttl {{ position:absolute; left:50px; top:84px; white-space:nowrap; {G} font-size:134px; line-height:1; color:#fff; }} #ttl b {{ font-weight:400; color:{GOLD}; }}
@@ -243,8 +233,6 @@ def make(out_dir, s, template, years=False):
 .cj {{ position:absolute; right:10px; top:-4px; }} .c1 {{ position:absolute; left:28px; top:26px; font-size:152px; line-height:1; color:{GOLD}; text-shadow:0 6px 0 rgba(0,0,0,.35); }} .c0 {{ position:absolute; left:30px; top:190px; line-height:1; }}
 .c2 {{ position:absolute; left:26px; top:352px; height:240px; line-height:250px; text-shadow:0 9px 0 rgba(0,0,0,.35); }} .c3 {{ position:absolute; left:30px; bottom:12px; height:104px; line-height:104px; }}
 #cfs {{ position:absolute; left:0; top:0; width:1080px; height:1920px; overflow:hidden; clip-path:polygon(0 0, 46px 0, 46px 1570px, 958px 1570px, 958px 1030px, 1034px 1030px, 1034px 0, 1080px 0, 1080px 1920px, 0 1920px); }} .cf {{ position:absolute; top:0; width:24px; height:42px; border-radius:4px; }}
-#app {{ position:absolute; left:50px; top:1052px; width:980px; height:200px; box-sizing:border-box; border-radius:26px; background:#0e0d12; border:5px solid rgba(242,194,48,.75); display:flex; align-items:center; gap:28px; padding:0 28px; color:#fff; white-space:nowrap; font-family:"Barlow Condensed", sans-serif; }}
-#app p {{ margin:0; font-size:48px; line-height:1.02; color:rgba(255,255,255,.86); }} #app h3 {{ margin:0; font-size:84px; line-height:.98; }}
 """
     ids = {k: (f"a{LOG[k][0]}", f"a{LOG[k][1]}") if k < 4 else (f"n{won[:4].index(LOG[k][0])}", f"n{won[:4].index(LOG[k][1])}") if k < 6 else ("n4", "n5") for k in range(7)}
     js = 'tl.set(".ce[id^=n]", { opacity: 0 }, 0);\n' + RUSH
@@ -304,7 +292,7 @@ def make(out_dir, s, template, years=False):
     for n, (_, y) in enumerate(pops, len(falls)):
         js += f'tl.fromTo("#cf{n}", {{ y: 1960, rotation: {n * 40} }}, {{ y: {y}, rotation: {n * 40 + 200}, duration: {0.5 + (n % 4) * 0.08:.2f}, ease: "power2.out" }}, {T_CH + 0.05:.3f});\ntl.to("#cf{n}", {{ y: 1990, rotation: {n * 40 + 520}, duration: {1.1 + (n % 5) * 0.14:.2f}, ease: "power1.in" }}, {T_CH + 0.9:.3f});\n'
     ev += [[T_CH, "impact", 1.1], [T_CH + 0.05, "ding", 1.0], [T_CH, "crowd:2.6", 1.3]]
-    if own:
-        js += f'tl.to("#br", {{ opacity: 0.12, duration: 0.2 }}, {T_ST:.3f});\ntl.fromTo("#app", {{ y: 70, opacity: 0 }}, {{ y: 0, opacity: 1, duration: 0.24, ease: "power3.out" }}, {T_ST:.3f});\n'
-        ev.append([T_ST + 0.04, "pop", 0.7])
+    if strip:
+        js += strip_js + f'tl.to("#br", {{ opacity: 0.12, duration: 0.2 }}, {TOTAL - STRIP:.3f});\n'
+        ev += strip_ev
     write(out_dir, "yb" if years else "bk", css, body, js, TOTAL, sorted(ev, key=lambda e: e[0]), [(T_CALL, AT[6]["spin"]), (AT[6]["stop"] - 0.35, AT[6]["stop"])])

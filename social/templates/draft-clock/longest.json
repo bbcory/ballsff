@@ -1,0 +1,103 @@
+{
+ "episode": 1,
+ "through": "PPR points, weeks 1-16",
+ "rounds": [
+  {
+   "round": 1,
+   "pick_no": 5,
+   "choices": [
+    [
+     "Christian McCaffrey",
+     "RB",
+     "SF"
+    ],
+    [
+     "Jaxon Smith-Njigba",
+     "RB",
+     "PHI"
+    ],
+    [
+     "Amon-Ra St. Brown",
+     "WR",
+     "DET"
+    ]
+   ],
+   "pick": 1,
+   "pts": 110.4,
+   "games": 12,
+   "short": "Smith-Njigba",
+   "best": {
+    "short": "Smith-Njigba",
+    "pts": 322.6
+   }
+  },
+  {
+   "round": 2,
+   "pick_no": 16,
+   "choices": [
+    [
+     "Marvin Harrison Jr.",
+     "WR",
+     "NE"
+    ],
+    [
+     "Jaxon Smith-Njigba",
+     "WR",
+     "NO"
+    ],
+    [
+     "Brian Thomas Jr.",
+     "WR",
+     "DAL"
+    ]
+   ],
+   "pick": 0,
+   "pts": 23.8,
+   "games": 4,
+   "short": "Smith-Njigba",
+   "best": {
+    "short": "Smith-Njigba",
+    "pts": 252.3
+   }
+  },
+  {
+   "round": 6,
+   "pick_no": 56,
+   "choices": [
+    [
+     "Michael Pittman Jr.",
+     "QB",
+     "CIN"
+    ],
+    [
+     "Marquise Brown",
+     "WR",
+     "SF"
+    ],
+    [
+     "Christian Watson",
+     "WR",
+     "GB"
+    ]
+   ],
+   "pick": -1,
+   "auto": [
+    "Christian McCaffrey",
+    "QB",
+    "BAL"
+   ],
+   "say": "no no no",
+   "pts": 79.1,
+   "games": 5,
+   "short": "Smith-Njigba",
+   "best": {
+    "short": "Smith-Njigba",
+    "pts": 333.9
+   }
+  }
+ ],
+ "total": 213.3,
+ "right": 908.8,
+ "closer": "my dog drafts better",
+ "headline": "3 seconds a pick"
+}

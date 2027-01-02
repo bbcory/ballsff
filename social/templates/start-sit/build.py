@@ -1,61 +1,76 @@
-"""Start/Sit in 30 Seconds: opens straight on the first player and the question, the verdict slams down, then one
-player at a time: verdict, the stat behind it, his projection against his season average. Ends on all the calls."""
+"""Start or Sit: one man at a time on a large panel. Above him two halves, SIT and START, and the light jumps between them, slower
+and slower, until it stays; then the winning half takes the whole width and the reason stands below. At the end all the calls."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
-from frame import E, L, W, GOLD, RED, GREEN, art, load, write, header, need
-from info import BAR, OPEN_CSS, open_script, opener, two_line, px_for, CSS, player_head, chips, deck_script, stagger, cta, color, DECK_Y
+from frame import E, load, need
+from bold import (caps, FREE, GO, GOTHIC, STOP, app_strip, enter, full, gothic, head, hit, last, lines_of, navy, panel, panel_css, shade, write)
 
 OUT, S = load(__file__)
 C = S["calls"]
 need(4 <= len(C) <= 5, "start-sit needs 4 or 5 calls")
 for c in C:
     need(c["verdict"] in ("START", "SIT"), "verdict is START or SIT")
-VC = {"START": GREEN, "SIT": RED}
+navy()
+ACC = "#3ddc84"
+COL = {"START": GO, "SIT": STOP}
+SWING, END = 1.35, 4.2
+READ_ = {4: 3.1, 5: 2.6}[len(C)]   # the reason: twelve words at most
+RH = 250
 
-T_ASK = 1.5      # the first question gets this long before the verdict slams
-T_HOOK = 2.5
-D = 5.6          # the reason line stays up about 3.5 s (12 words read in a little over 3)
-FIRST = 4.4      # the first player's verdict already landed in the opening: straight to why
-STAMP = 1.4
-starts = [T_HOOK] + [T_HOOK + FIRST + i * D for i in range(len(C) - 1)]
-T_LIST = starts[-1] + D
-T_CTA = T_LIST + 3.0
-TOTAL = T_CTA + 2.6
+at, t = [], 0.0
+for k in range(len(C)):
+    sw = t + (0.0 if k == 0 else 0.16)
+    lock = sw + SWING + (0.35 if k == 0 else 0)
+    at.append(dict(t=t, swing=sw, lock=lock))
+    t = lock + READ_
+T_END = t
+TOTAL = T_END + END
 
+body, js, ev = head("START OR", "SIT?"), "", []
+for k, c in enumerate(C):
+    q, nxt = at[k], at[k + 1]["t"] if k < len(C) - 1 else T_END
+    v = c["verdict"]
+    rows, size = lines_of(caps(c["why"]), 124, 970)
+    why = "".join(f'<div style="top:{i * size * 1.02:.0f}px; font-size:{size}px">{E(r)}</div>' for i, r in enumerate(rows))
+    body += (f'<div class="clip cl" id="c{k}" data-start="{q["t"]:.3f}" data-duration="{nxt - q["t"]:.3f}" {FREE}><div class="sub"><span>{E(S["title_gold"])} · PPR</span><b>{k + 1} OF {len(C)}</b></div>'
+             f'<div class="hf l" id="a{k}" style="--c:{STOP}"><u>SIT</u><em id="ai{k}"></em><u class="lit" id="al{k}">SIT</u></div><div class="hf r" id="b{k}" style="--c:{GO}"><u>START</u><em id="bi{k}"></em><u class="lit" id="bl{k}">START</u></div>'
+             f'<div class="stp win" id="w{k}" style="background:{COL[v]}">{v}</div>'
+             f'{panel(f"p{k}", (50, 566, 980, 560), c, c["pos"], c["opp"].upper())}'
+             f'<div class="prj" id="j{k}"><span>PROJECTED<b>{E(str(c["proj"]))}</b></span><span>USUALLY<b>{E(str(c["ppg"]))}</b></span></div>'
+             f'<div class="big yc" id="q{k}">YOUR CALL?</div><div class="why" id="y{k}">{why}</div></div>')
+    js += enter(f"#p{k}", q["t"], x=40 if k == 0 else 640, dur=0.28) + f'tl.set("#p{k}b", {{ opacity: 0 }}, 0);\n'
+    if k:
+        ev.append([q["t"], "whoosh", 0.7])
+    # the light: SIT, START, SIT ... and it ends where the verdict is
+    n = 11 if k == 0 else 9
+    times = [q["swing"] + (q["lock"] - q["swing"]) * (i / n) ** 1.9 for i in range(n + 1)]
+    for i, u in enumerate(times):
+        on, off = ("b", "a") if ((n - i) % 2 == 0) == (v == "START") else ("a", "b")
+        js += f'tl.set("#{on}i{k}, #{on}l{k}", {{ opacity: 1 }}, {u:.3f});\ntl.set("#{off}i{k}, #{off}l{k}", {{ opacity: 0 }}, {u:.3f});\n'
+        ev.append([u, "tick", 1.0])
+    L = q["lock"]
+    js += f'tl.fromTo("#w{k}", {{ opacity: 1, clipPath: "{"inset(0 0 0 51%)" if v == "START" else "inset(0 51% 0 0)"}" }}, {{ clipPath: "inset(0 0 0 0%)", duration: 0.2, ease: "power3.in", immediateRender: false }}, {L + 0.12:.3f});\ntl.set("#w{k}", {{ opacity: 1 }}, {L + 0.12:.3f});\n'
+    js += f'tl.fromTo("#w{k}", {{ scale: 1.06 }}, {{ scale: 1, duration: 0.18, ease: "power2.out", immediateRender: false }}, {L + 0.32:.3f});\n'
+    js += f'tl.to("#p{k}b", {{ opacity: 1, duration: 0.2 }}, {L + 0.3:.3f});\ntl.set("#p{k}", {{ boxShadow: "inset 0 0 0 14px {COL[v]}" }}, {L + 0.3:.3f});\n'
+    js += f'tl.set("#q{k}", {{ opacity: 0 }}, {L + 0.42:.3f});\ntl.fromTo("#q{k}", {{ scale: 1 }}, {{ scale: 1.05, duration: 0.17, yoyo: true, repeat: 3, immediateRender: false }}, {q["swing"] + 0.3:.3f});\ntl.fromTo("#y{k}", {{ opacity: 0, y: 40 }}, {{ opacity: 1, y: 0, duration: 0.22, ease: "power3.out" }}, {L + 0.5:.3f});\n'
+    ev += [[L + 0.3, "stamp", 1.2], [L + 0.33, "ding" if v == "START" else "buzz", 0.9]]
 
-def card(i, c):
-    return (f'<div class="cd" id="d{i}" style="--c:{color(c["team"])}"><div class="box">'
-            f'{player_head(c, c["opp"])}'
-            f'<div class="vd lg" id="v{i}" style="color:{VC[c["verdict"]]}; border-color:{VC[c["verdict"]]}">{E(c["verdict"])}</div>'
-            f'<div class="why" id="w{i}">{E(c["why"])}</div>'
-            f'<div id="h{i}">{chips([{"label": "PROJECTED", "value": c["proj"]}, {"label": "SEASON PPG", "value": c["ppg"]}])}</div></div></div>')
-
-
-rows = "".join(f'<div class="lr" id="l{i}" style="--c:{color(c["team"])}"><span class="lnm" style="font-size:{px_for(c["name"], 400, 42, 28, 0.62)}px">{E(c["name"])}</span><span class="lv lg" style="color:{VC[c["verdict"]]}">{E(c["verdict"])}</span></div>' for i, c in enumerate(C))
-body = f"""
-  {header(S.get("eyebrow", ""), f'{E(S["title_top"])}<br><b>{E(S["title_gold"])}</b>')}
-  <div id="n" class="lg"></div>
-  <div id="deck" class="clip" data-start="{starts[0]:.3f}" data-duration="{T_LIST - starts[0]:.3f}" data-layout-allow-occlusion>{"".join(card(i, c) for i, c in enumerate(C))}</div>
-  <div id="list" class="clip" data-start="{T_LIST:.3f}" data-duration="{T_CTA - T_LIST:.3f}">{rows}</div>
-  <div id="cta" class="clip" data-start="{T_CTA:.3f}" data-duration="{TOTAL - T_CTA:.3f}">{cta(S["cta"], S.get("footnote", ""))}</div>
-  {opener(C[0]["team"], f'<div class="oey">{E(S["title_gold"])} · {E(C[0]["opp"])}</div><img class="oart" src="{art(C[0])}" alt=""><div class="onm lg">{two_line(C[0]["name"])}</div><div class="oq lg">START OR SIT?</div>{BAR}', T_HOOK,
-          f'<div class="ohit" id="oh" style="top:390px"><span class="ovd lg" style="background:{VC[C[0]["verdict"]]}">{E(C[0]["verdict"])}</span></div>')}
+h = min(176, 700 // len(C) - 14)
+rows = "".join(f'<div class="rw3" id="r{k}" style="top:{300 + k * (h + 14)}px; height:{h}px; line-height:{h}px; background:{shade(full(c["team"]), .8)}"><span style="font-size:{gothic(last(c["name"]).upper(), 560, h * .8)}px">{E(last(c["name"]).upper())}</span>'
+               f'<b style="background:{COL[c["verdict"]]}; font-size:{h * .72:.0f}px">{c["verdict"]}</b></div>' for k, c in enumerate(C))
+body += f'<div class="clip cl" id="end" data-start="{T_END:.3f}" data-duration="{END:.3f}" {FREE}><div class="sub"><span>WHICH ONE IS WRONG?</span></div>{rows}</div>'
+for k in range(len(C)):
+    js += enter(f"#r{k}", T_END + k * 0.08, x=640 if k % 2 else -640, dur=0.25)
+    ev.append([T_END + k * 0.08 + 0.18, "stamp", 0.7])
+html, css2, js2, ev2 = app_strip(OUT, "start-sit", TOTAL, 1060)
+css = panel_css(ACC) + css2 + f"""
+.cl {{ position:absolute; left:0; top:0; width:1080px; height:1920px; }}
+.hf {{ position:absolute; top:296px; width:482px; height:{RH}px; border-radius:26px; overflow:hidden; background:color-mix(in srgb, var(--c) 24%, #111); }} .hf.l {{ left:50px; }} .hf.r {{ left:548px; }}
+.hf em {{ position:absolute; inset:0; background:var(--c); opacity:0; }} .hf u {{ position:absolute; inset:0; text-decoration:none; text-align:center; {GOTHIC} font-size:216px; line-height:{RH + 8}px; color:rgba(255,255,255,.3); }} .hf u.lit {{ color:#fff; opacity:0; }}
+.win {{ left:50px; top:296px; width:980px; height:{RH}px; line-height:{RH + 6}px; font-size:236px; letter-spacing:.03em; border-radius:26px; }}
+.yc {{ left:50px; width:980px; top:1290px; font-size:230px; }}
+.why {{ position:absolute; left:60px; top:1262px; width:960px; height:300px; {GOTHIC} color:#fff; opacity:0; }} .why div {{ position:absolute; left:0; width:960px; text-align:center; line-height:1; white-space:nowrap; }}
+.prj {{ position:absolute; left:50px; top:1142px; width:980px; height:104px; display:flex; gap:20px; }} .prj span {{ flex:1; background:#232228; border-radius:20px; {GOTHIC} font-size:60px; line-height:106px; color:rgba(255,255,255,.8); padding:0 24px; display:flex; justify-content:space-between; white-space:nowrap; }} .prj b {{ font-weight:400; font-size:96px; color:#fff; }}
+.rw3 {{ position:absolute; left:50px; width:980px; border-radius:24px; {GOTHIC} color:#fff; overflow:hidden; }} .rw3 span {{ position:absolute; left:28px; white-space:nowrap; text-shadow:0 5px 0 rgba(0,0,0,.3); }} .rw3 b {{ position:absolute; right:0; top:0; width:330px; height:100%; text-align:center; font-weight:400; }}
 """
-css = CSS + OPEN_CSS + f"""
-.ovd {{ display:inline-block; font-size:250px; line-height:.95; padding:14px 50px 0; border-radius:30px; color:#0a0a0c; transform:rotate(-6deg); box-shadow:0 30px 80px rgba(0,0,0,.6); }}
-.vd {{ align-self:flex-start; margin-top:26px; padding:4px 30px; border:7px solid; border-radius:16px; font-size:110px; line-height:1; transform:rotate(-4deg); background:rgba(8,8,10,.6); }}
-#list {{ position:absolute; left:{L}px; top:{DECK_Y + 10}px; width:{W}px; }}
-.lr {{ display:flex; align-items:center; gap:16px; height:118px; border-radius:18px; background:#131317; border-left:8px solid var(--c); padding:0 24px; margin-bottom:14px; }}
-.lnm {{ flex:1; font-size:42px; font-weight:900; white-space:nowrap; overflow:hidden; }}
-.lv {{ font-size:64px; }}
-"""
-script = deck_script(starts, [FIRST] + [D] * (len(C) - 1)) + open_script(T_ASK, T_HOOK)
-script += stagger(["w0", "h0"], T_HOOK + 0.25, 0.6)
-for i, t in list(enumerate(starts))[1:]:
-    script += f'tl.fromTo("#v{i}", {{ opacity: 0, scale: 2.6 }}, {{ opacity: 1, scale: 1, duration: 0.22, ease: "power4.in" }}, {t + STAMP:.3f});\n'
-    script += stagger([f"w{i}", f"h{i}"], t + STAMP + 0.4, 0.6)
-script += 'tl.set("#n", { opacity: 0 }, %.3f);\n' % T_LIST + "".join(f'tl.fromTo("#l{i}", {{ x: 80 }}, {{ x: 0, duration: 0.3, ease: "back.out(2)" }}, {T_LIST + i * 0.05:.3f});\n' for i in range(len(C)))
-script += f'tl.fromTo("#cta", {{ scale: 1.1 }}, {{ scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});\n'
-ev = [[0.05, "impact"], [0.1, f"roll:{T_ASK - 0.1:.2f}"], [T_ASK, "stamp"], [T_ASK + 0.16, "impact"]] + [[t, "whoosh"] for t in starts] + [[t + STAMP, "stamp"] for t in starts[1:]] + [[t + STAMP + 0.2, "impact", 0.7] for t in starts[1:]] + \
-     [[T_LIST, "swish"]] + [[T_LIST + 0.05 + i * 0.05, "tick"] for i in range(len(C))] + [[T_CTA, "impact"]]
-write(OUT, "st", css, body, script, TOTAL, {"events": ev, "quiet": [[0.1, T_ASK]] + [[t + 0.2, t + STAMP] for t in starts[1:]]})
+write(OUT, "st", css, f'<div id="gold"></div>{body}{html}', js + js2, TOTAL, sorted(ev + ev2, key=lambda e: e[0]), [(q["swing"], q["lock"]) for q in at])

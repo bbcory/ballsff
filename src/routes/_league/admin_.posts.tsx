@@ -21,10 +21,11 @@ const TEMPLATE: Record<string, string> = {
   "guess-the-player": "Guess the Player", "perfect-season": "Perfect Season", "birthday-picks": "Birthday Picks", "stat-shock": "Stat Shock",
   "sim-10000": "Simmed 10,000 Times", "perfect-lineup": "Perfect Lineup", "stat-by-stat": "Stat by Stat", "points-replay": "Points Replay",
   "would-you-rather": "Would You Rather", "power-12": "Power List", "go-nuclear": "About to Go Nuclear", "odd-one-out": "Odd One Out", "promo-film": "Promo film",
+  "draft-clock": "Draft Clock", "trade-chain": "Trade Chain", "four-doors": "Four Doors",
 };
 /** One line on what each format shows, so a post can be judged before its video exists. */
 const WHAT: Record<string, string> = {
-  "fleece-or-fair": "Two sides of a trade, a countdown, then the value math and a verdict.",
+  "fleece-or-fair": "Three trades, three seconds each to say yes or no, then the Trade Calculator's verdict.",
   "blind-rank": "Five players shown one at a time, ranked blind, then the real order.",
   "random-week-bracket": "Eight players in a bracket; each matchup is decided by a random real week.",
   "random-year-bracket": "Eight all-time names in a bracket; each matchup spins a random real season of each career.",

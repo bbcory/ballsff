@@ -1,231 +1,241 @@
 {
- "episode": 1,
+ "episode": 7,
  "mode": "birthday",
  "league": "NFL",
- "pos": "RB",
- "eyebrow": "EP 1 \u00b7 2026 PPR",
+ "pos": "FLEX",
+ "eyebrow": "EP 7 · 2026 PPR",
  "title_top": "YOUR BIRTHDAY PICKS",
- "title_gold": "YOUR RB1",
- "note": "The RB who wears your birthday's number. Find yours.",
+ "title_gold": "YOUR FLEX",
+ "note": "The RB, WR or TE who wears your birthday's number.",
  "cells": [
   {
    "key": 1,
-   "name": "Kenny Gainwell",
-   "team": "TB",
+   "name": "Ja'Marr Chase",
+   "team": "CIN",
    "number": 1,
-   "stat": "7.3 PPG"
+   "stat": "22.3 PPG"
   },
   {
    "key": 2,
    "name": "Ashton Jeanty",
    "team": "LV",
    "number": 2,
-   "stat": "15.7 PPG"
+   "stat": "16.8 PPG"
   },
   {
    "key": 3,
-   "name": "Travis Etienne",
-   "team": "NO",
+   "name": "George Pickens",
+   "team": "DAL",
    "number": 3,
-   "stat": "10.6 PPG"
+   "stat": "16.7 PPG"
   },
   {
    "key": 4,
-   "name": "James Cook",
+   "name": "James Cook III",
    "team": "BUF",
    "number": 4,
-   "stat": "19.1 PPG"
+   "stat": "18.2 PPG"
   },
   {
    "key": 5,
-   "name": "Jaylen Wright",
-   "team": "MIA",
+   "name": "Tee Higgins",
+   "team": "CIN",
    "number": 5,
-   "stat": "2.4 PPG"
+   "stat": "18 PPG"
   },
   {
    "key": 6,
-   "name": "Waiver wire",
-   "none": true
+   "name": "Ja'Kobi Lane",
+   "team": "BAL",
+   "number": 6,
+   "stat": "7.3 PPG"
   },
   {
    "key": 7,
    "name": "Bijan Robinson",
    "team": "ATL",
    "number": 7,
-   "stat": "19.5 PPG"
+   "stat": "18.3 PPG"
   },
   {
    "key": 8,
    "name": "Josh Jacobs",
    "team": "GB",
    "number": 8,
-   "stat": "14.5 PPG"
+   "stat": "15.9 PPG"
   },
   {
    "key": 9,
    "name": "Kenneth Walker III",
    "team": "KC",
    "number": 9,
-   "stat": "22.6 PPG"
+   "stat": "22.3 PPG"
   },
   {
    "key": 10,
-   "name": "Quinshon Judkins",
-   "team": "CLE",
+   "name": "Luther Burden III",
+   "team": "CHI",
    "number": 10,
-   "stat": "11.6 PPG"
+   "stat": "13.4 PPG"
   },
   {
    "key": 11,
-   "name": "Waiver wire",
-   "none": true
+   "name": "Jaxon Smith-Njigba",
+   "team": "SEA",
+   "number": 11,
+   "stat": "25.7 PPG"
   },
   {
    "key": 12,
-   "name": "RJ Harvey",
-   "team": "DEN",
+   "name": "Chris Olave",
+   "team": "NO",
    "number": 12,
-   "stat": "12.5 PPG"
+   "stat": "16.6 PPG"
   },
   {
    "key": 13,
-   "name": "Rico Dowdle",
-   "team": "PIT",
+   "name": "Pat Bryant",
+   "team": "DEN",
    "number": 13,
-   "stat": "7.1 PPG"
+   "stat": "15.2 PPG"
   },
   {
    "key": 14,
-   "name": "Waiver wire",
-   "none": true
+   "name": "Amon-Ra St. Brown",
+   "team": "DET",
+   "number": 14,
+   "stat": "19 PPG"
   },
   {
    "key": 15,
-   "name": "Brian Robinson",
-   "team": "ATL",
+   "name": "Rome Odunze",
+   "team": "CHI",
    "number": 15,
-   "stat": "8.8 PPG"
+   "stat": "12.4 PPG"
   },
   {
    "key": 16,
-   "name": "Waiver wire",
-   "none": true
+   "name": "Kenyon Sadiq",
+   "team": "NYJ",
+   "number": 16,
+   "stat": "7 PPG"
   },
   {
    "key": 17,
-   "name": "Waiver wire",
-   "none": true
+   "name": "Ted Hurst III",
+   "team": "TB",
+   "number": 17,
+   "stat": "10.5 PPG"
   },
   {
    "key": 18,
-   "name": "Josh Williams",
-   "team": "TB",
+   "name": "Justin Jefferson",
+   "team": "MIN",
    "number": 18,
-   "stat": "2.6 PPG"
+   "stat": "16.3 PPG"
   },
   {
    "key": 19,
-   "name": "Waiver wire",
-   "none": true
+   "name": "Ryan Flournoy",
+   "team": "DAL",
+   "number": 19,
+   "stat": "9.3 PPG"
   },
   {
    "key": 20,
    "name": "Jonah Coleman",
    "team": "DEN",
    "number": 20,
-   "stat": "15.6 PPG"
+   "stat": "16.7 PPG"
   },
   {
    "key": 21,
-   "name": "DJ Giddens",
-   "team": "IND",
+   "name": "Kevin Coleman Jr.",
+   "team": "MIA",
    "number": 21,
-   "stat": "2.2 PPG"
+   "stat": "6.1 PPG"
   },
   {
    "key": 22,
    "name": "Derrick Henry",
    "team": "BAL",
    "number": 22,
-   "stat": "15.3 PPG"
+   "stat": "15.8 PPG"
   },
   {
    "key": 23,
-   "name": "Christian McCaffrey",
-   "team": "SF",
+   "name": "Kyren Williams",
+   "team": "LAR",
    "number": 23,
-   "stat": "21.9 PPG"
+   "stat": "14.1 PPG"
   },
   {
    "key": 24,
    "name": "Blake Corum",
-   "team": "LA",
+   "team": "LAR",
    "number": 24,
-   "stat": "13.0 PPG"
+   "stat": "13.9 PPG"
   },
   {
    "key": 25,
-   "name": "Kyle Monangai",
-   "team": "CHI",
+   "name": "Jawhar Jordan",
+   "team": "HOU",
    "number": 25,
-   "stat": "12.6 PPG"
+   "stat": "6.9 PPG"
   },
   {
    "key": 26,
    "name": "Zach Charbonnet",
    "team": "SEA",
    "number": 26,
-   "stat": "13.0 PPG"
+   "stat": "12.3 PPG"
   },
   {
    "key": 27,
    "name": "Jordan Mason",
    "team": "MIN",
    "number": 27,
-   "stat": "8.2 PPG"
+   "stat": "7.8 PPG"
   },
   {
    "key": 28,
    "name": "Jonathan Taylor",
    "team": "IND",
    "number": 28,
-   "stat": "17.6 PPG"
+   "stat": "16.8 PPG"
   },
   {
    "key": 29,
    "name": "Tyrone Tracy Jr.",
    "team": "NYG",
    "number": 29,
-   "stat": "4.3 PPG"
+   "stat": "9.9 PPG"
   },
   {
    "key": 30,
    "name": "Chuba Hubbard",
    "team": "CAR",
    "number": 30,
-   "stat": "23.3 PPG"
+   "stat": "23.1 PPG"
   },
   {
    "key": 31,
-   "name": "Lew Nichols III",
-   "team": "PIT",
-   "number": 31,
-   "stat": "0.7 PPG"
+   "name": "Anybody",
+   "free": true
   }
  ],
- "best": 29,
- "worst": 30,
+ "best": 10,
+ "worst": 20,
  "best_line": [
-  "BORN ON THE 30TH?",
-  "CHUBA HUBBARD",
-  "23.3 PPG. You eat."
+  "BORN ON THE 11TH?",
+  "JAXON SMITH-NJIGBA",
+  "25.7 PPG. You eat."
  ],
  "worst_line": [
-  "BORN ON THE 31ST?",
-  "LEW NICHOLS III",
-  "0.7 PPG. Rough."
+  "BORN ON THE 21ST?",
+  "KEVIN COLEMAN JR.",
+  "6.1 PPG. Rough."
  ],
  "cta": "Comment your birthday.",
- "cta_sub": "No number = waiver wire."
+ "cta_sub": "Tag whoever got the worst draw."
 }

@@ -17,8 +17,18 @@
   },
   "approved": [],
   "strip": [
+    "birthday-picks",
+    "blind-rank",
+    "draft-clock",
+    "fleece-or-fair",
+    "four-doors",
+    "perfect-lineup",
+    "perfect-season",
     "random-week-bracket",
-    "random-year-bracket"
+    "random-year-bracket",
+    "start-sit",
+    "trade-chain",
+    "would-you-rather"
   ],
   "templates": {
     "app-spotlight": "more",
@@ -28,6 +38,7 @@
     "challenge-17-0": "season",
     "draft-clock": "league",
     "fleece-or-fair": "trade",
+    "four-doors": "league",
     "game-day": "lineup",
     "go-nuclear": "league",
     "guess-the-player": "mystery",

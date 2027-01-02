@@ -21,6 +21,8 @@ export interface VideoExtra {
   plays?: Record<string, { opp: string; home: boolean; plays: ReplayPlay[] }>;
   /** Dynasty values (Trade Calculator, dynasty mode) by pool id and by pick label ("2027 1st"): would-you-rather dynasty rounds. */
   dynasty?: { players: Record<string, number>; picks: Record<string, number> };
+  /** Average draft position by pool id (nfl_players.adp_ppr): draft-clock, trade-chain, four-doors. */
+  adp?: Record<string, number>;
   /** NBA players for birthday-picks in basketball season (hoops pool: id, name, team, pos, jersey, fantasy points per game). */
   nba?: Array<{ id: string; name: string; team: string; pos: string; number: string; fpg: number; games: number }>;
 }

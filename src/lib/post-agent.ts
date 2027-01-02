@@ -11,7 +11,7 @@
  */
 
 import type { LabIntel } from "./lab-boards";
-import { FUN_SLOTS, FUN_SLOTS_SEVEN, planFun, type Use } from "./post-agent-rotation";
+import { FUN_SLOTS, FUN_SLOTS_SEVEN, isOff, planFun, type Use } from "./post-agent-rotation";
 import { dayTimes } from "./post-agent-schedule";
 import type { Taste } from "./post-agent-learn";
 
@@ -22,6 +22,7 @@ export type PostFormat = "image" | "video";
 export type StillTemplate = "take" | "list" | "trade" | "moment";
 export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "random-year-bracket" | "guess-the-player" | "perfect-season"
   | "birthday-picks" | "stat-shock" | "sim-10000" | "perfect-lineup" | "stat-by-stat" | "points-replay" | "would-you-rather" | "power-12" | "go-nuclear" | "odd-one-out"
+  | "draft-clock" | "trade-chain" | "four-doors"
   | "app-spotlight" | "promo-film" | InfoTemplate;
 /** The promo templates, one of which goes out every day, in turn. Films (post-agent-films.ts) take a second promo slot. */
 export const PROMO_TEMPLATES: readonly VideoTemplate[] = ["app-spotlight"];
@@ -90,7 +91,8 @@ export function gameDayTime(day: string, kickoffs: readonly string[]): string | 
 const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 
 /**
- * One day's posts: 4 on X, 5 on TikTok (3 for fun from post-agent-rotation.ts, 1 informative from INFO_WEEK, 1 app spotlight). X: morning list, lunch take, afternoon trade, evening take
+ * One day's posts: 4 on X, 5 on TikTok (3 for fun from post-agent-rotation.ts, 1 informative from INFO_WEEK, 1 app spotlight, or one
+ * more for fun while the spotlight is on OFF_TEMPLATES). X: morning list, lunch take, afternoon trade, evening take
  * (the evening take gives way to a Big Moment when one happens). `uses` = videos already
  * made or planned, so nothing repeats too soon. Sunday's
  * afternoon TikTok moves to just before the games (games own 1–7 PM).
@@ -100,7 +102,10 @@ export function planDay(day: string, kickoffs: readonly string[] = [], uses: rea
   const list = LIST_TOPIC[dow]!;
   const sunday = dow === 0;
   const slots: readonly number[] = opts?.videos === 7 ? FUN_SLOTS_SEVEN : FUN_SLOTS;
-  const fun = planFun(day, uses, taste, slots) as VideoTemplate[];
+  // With every promo template off, slot 15 is one more for fun.
+  const promos = PROMO_TEMPLATES.filter((t) => !isOff(t));
+  const all = planFun(day, uses, taste, promos.length ? slots : [...slots, 15]) as VideoTemplate[];
+  const fun = all.slice(0, slots.length), extra = all[slots.length];
   const [a, b, c] = fun as [VideoTemplate, VideoTemplate, VideoTemplate];
   // Sunday's informative one goes out before the 1 PM games. A Game Day Breakdown goes out at the game's own time.
   const [first, fallback] = INFO_WEEK[dow]!;
@@ -121,7 +126,7 @@ export function planDay(day: string, kickoffs: readonly string[] = [], uses: rea
     { slot: 12, platform: "tiktok", format: "video", template: b, kind: b, time: sunday ? "12:10" : "16:12" },
     { slot: 13, platform: "tiktok", format: "video", template: c, kind: c, time: sunday ? "21:18" : "20:36" },
     { slot: 14, platform: "tiktok", format: "video", template: info, kind: info, time: infoTime },
-    { slot: 15, platform: "tiktok", format: "video", template: "app-spotlight", kind: "app-spotlight", time: spotTime },
+    { slot: 15, platform: "tiktok", format: "video", template: extra ?? "app-spotlight", kind: extra ?? "app-spotlight", time: spotTime },
   ];
   if (!opts) return posts;
   // Without options the times above are the fixed ones from before Jan 1, 2027.
@@ -129,7 +134,7 @@ export function planDay(day: string, kickoffs: readonly string[] = [], uses: rea
   fun.slice(3).forEach((t, i) => posts.push(video(slots[3 + i]!, t, sunday ? ["11:32", "19:52"][i]! : "")));
   const dayNo = Math.round(Date.parse(`${day}T12:00:00Z`) / 86_400_000);
   const promo = posts.find((p) => p.slot === 15)!;
-  promo.template = PROMO_TEMPLATES[dayNo % PROMO_TEMPLATES.length]!;
+  promo.template = extra ?? promos[dayNo % promos.length]!;
   promo.kind = promo.template;
   // The film's slot: a normal video's, given up while there is a fresh film. On a Sunday it is the 12:10 one, the nearest to a best hour
   // before the games.
@@ -286,7 +291,7 @@ export const LIMITS: Record<PostTemplate, TextLimits> = {
   trade: { call: 70, why: 110, caption: 270 },
   moment: { hook: 60, caption: 270 },
   "promo-film": { caption: 270 },
-  "fleece-or-fair": { call: 44, why: 60, caption: 300 },
+  "fleece-or-fair": { caption: 300 },
   "blind-rank": { reactions: 28, caption: 300 },
   "random-week-bracket": { caption: 300 },
   "random-year-bracket": { caption: 300 },
@@ -303,6 +308,9 @@ export const LIMITS: Record<PostTemplate, TextLimits> = {
   "go-nuclear": { caption: 300 },
   "odd-one-out": { caption: 300 },
   "app-spotlight": { caption: 300 },
+  "draft-clock": { caption: 300 },
+  "trade-chain": { caption: 300 },
+  "four-doors": { caption: 300 },
   "game-day": { caption: 300 },
   "intel-report": { caption: 300 },
   "start-sit": { caption: 300 },

@@ -91,3 +91,9 @@ The look: a gold reel that is already spinning in the first picture and stops ha
 The two random brackets share one look, `lib/bracket.py`. Week: the eight best seasons at the position by points a game with at least 8 games, hurt now or not (`bracketEight`); one bracket in five has one missed week, in the first round. Year: eight all-time names since 1999, season totals (`src/lib/post-agent-years.ts`).
 
 The ending with the coin goes only on templates in `lib/outro/words.json` under `approved`: Cory says yes to each one. Those under `strip` draw the app's name themselves, a small strip under a last picture that stays sharp.
+
+## The panel look (Jan 2, 2027)
+
+The daily videos speak the brackets' language: team-colored panels with a shirt and a large name, something moving in picture one, a question with a count, the answer held back, the app's name as a strip at the end. All of it is in `lib/bold.py` (`panel`, `head`, `run_up`, `hit`, `enter`, `app_strip`, `panel_css`); each video only has its own accent color and its own idea. Redone so far: fleece-or-fair, start-sit, would-you-rather, birthday-picks.
+
+Which videos are off is a list in `src/lib/post-agent-rotation.ts` (`OFF_TEMPLATES`).

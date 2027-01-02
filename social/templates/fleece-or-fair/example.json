@@ -1,20 +1,62 @@
 {
-  "case": 1,
-  "get": [
-    "Josh Allen",
-    "QB \u00b7 BUF \u00b7 22.7 PPG",
-    "assets/allen.png",
-    "#00338d",
-    19.7
-  ],
-  "give": [
-    "Jahmyr Gibbs",
-    "RB \u00b7 DET \u00b7 29.4 PPG",
-    "assets/gibbs.png",
-    "#0076b6",
-    70.8
-  ],
-  "verdict": "FLEECE",
-  "call": "DECLINE. Gibbs is worth 3.6x more.",
-  "why": "Waiver QBs score 17.8 a game. Waiver RBs: 11.7."
+ "episode": 6,
+ "trades": [
+  {
+   "get": {
+    "name": "Derrick Henry",
+    "team": "BAL",
+    "pos": "RB",
+    "number": 22,
+    "ppg": 15.8,
+    "value": 50
+   },
+   "give": {
+    "name": "Blake Corum",
+    "team": "LAR",
+    "pos": "RB",
+    "number": 24,
+    "ppg": 13.9,
+    "value": 67
+   },
+   "verdict": "FLEECE"
+  },
+  {
+   "get": {
+    "name": "Justin Jefferson",
+    "team": "MIN",
+    "pos": "WR",
+    "number": 18,
+    "ppg": 16.3,
+    "value": 87
+   },
+   "give": {
+    "name": "Tetairoa McMillan",
+    "team": "CAR",
+    "pos": "WR",
+    "number": 4,
+    "ppg": 17.3,
+    "value": 62
+   },
+   "verdict": "STEAL"
+  },
+  {
+   "get": {
+    "name": "Tee Higgins",
+    "team": "CIN",
+    "pos": "WR",
+    "number": 5,
+    "ppg": 18,
+    "value": 73
+   },
+   "give": {
+    "name": "Drake London",
+    "team": "ATL",
+    "pos": "WR",
+    "number": 5,
+    "ppg": 15.8,
+    "value": 74
+   },
+   "verdict": "FAIR"
+  }
+ ]
 }
