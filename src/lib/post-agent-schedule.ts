@@ -36,12 +36,16 @@ const turn = <T>(xs: readonly T[], by: number) => xs.map((_, i) => xs[(i + by) %
  * `count` times for a day's videos, the first two being the promo ones (best first). `taken` = the informative
  * video's time, which is tied to the day's games and stays where it is.
  */
-export function dayTimes(day: string, taken: string | null, count: number, values: Record<string, number> = {}): string[] {
+export function dayTimes(day: string, taken: string | null, count: number, values: Record<string, number> = {}, /** The first of them is a film's: a best time on every day. */ film = false): string[] {
   const clear = (gap: number): string[] => HOURS.filter((h) => !taken || Math.abs(minutes(h) - minutes(taken)) >= gap);
   const free = clear(60).length >= count ? clear(60) : clear(30).length >= count ? clear(30) : [...HOURS];
   const n = dayNo(day);
   // Every third day nobody is favoured.
-  if (n % 3 === 0) return turn(free, Math.floor(n / 3) % free.length).slice(0, count);
+  if (n % 3 === 0) {
+    if (!film) return turn(free, Math.floor(n / 3) % free.length).slice(0, count);
+    const top = rank(values).find((h) => free.includes(h))!, others = free.filter((h) => h !== top);
+    return [top, ...turn(others, Math.floor(n / 3) % others.length).slice(0, count - 1)];
+  }
   const best = rank(values).filter((h) => free.includes(h)).slice(0, 2);
   const rest = free.filter((h) => !best.includes(h));
   return [...best, ...turn(rest, n % rest.length).slice(0, count - 2)];

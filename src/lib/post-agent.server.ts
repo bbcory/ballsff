@@ -174,7 +174,7 @@ export async function ensurePlan(now = Date.now()) {
   const films = await filmUses();
   let waiting = films.waiting;
   const rows = [today, addDays(today, 1)].flatMap((day) => {
-    const film = freshFilms(FILMS, films.used, day).length > waiting;
+    const film = freshFilms(FILMS, films.used, day, settings.gameOpen).length > waiting;
     const plan = planDay(day, kickoffs, uses, taste, { videos: videosOn(day, settings, trial.state), hours, film });
     if (plan.some((p) => p.template === "promo-film" && !uses.some((u) => u.day === day && u.slot === p.slot))) waiting++;
     for (const p of plan) if (p.platform === "tiktok" && !uses.some((u) => u.day === day && u.slot === p.slot)) uses.push({ day, slot: p.slot, template: p.template, made: false });
@@ -706,8 +706,8 @@ const chooser = (scored: readonly Scored[], template: string, seed: number): Cho
 };
 
 /** The next finished film, with one of its captions. */
-function buildFilm(row: QueueRow, used: readonly FilmUse[], s: PostAgentSettings, choose: Choose): Built | BuildFail {
-  const film = freshFilms(FILMS, used, row.day)[0];
+export function buildFilm(row: QueueRow, used: readonly FilmUse[], s: PostAgentSettings, choose: Choose): Built | BuildFail {
+  const film = freshFilms(FILMS, used, row.day, s.gameOpen)[0];
   if (!film) return { fail: "No fresh film." };
   const filled = film.captions.map((c) => fillCaption(c, s.gameOpen));
   const caption = choose(filled) ?? filled[Math.floor(seeded(daySeed(row.day, row.slot))() * filled.length)]!;
@@ -979,6 +979,12 @@ export async function waitingRenders(now = Date.now()) {
   return { waiting: ((data ?? []) as Array<Pick<QueueRow, "platform" | "template" | "post_at">>).filter((r) => worthMaking(r, now)).length };
 }
 
+/** The game is open and this film ends "coming soon": it doesn't go out. Its slot is written again, and gets a normal video. */
+async function holdFilm(id: string, from: "ready" | "rendered") {
+  const conn = await db();
+  await conn.from("post_queue").update({ status: "planned", attempts: 0, error: "The game is open, and this film still ends \"coming soon\". Another video is being made.", updated_at: nowIso() }).eq("id", id).eq("status", from);
+}
+
 /** Ready posts for the render job, each with a one-time upload link. Stuck claims (30 min) go back to ready, at most 3 tries. `skip`: posts this run already failed at. */
 export async function claimRenders(limit = 4, skip: readonly string[] = [], now = Date.now()) {
   const conn = await db();
@@ -990,7 +996,11 @@ export async function claimRenders(limit = 4, skip: readonly string[] = [], now 
   const { data } = await conn.from("post_queue").select("*").eq("status", "ready").gte("post_at", new Date(now - LATEST_MS).toISOString()).order("post_at").limit(30);
   const jobs = [];
   for (const row of ((data ?? []) as QueueRow[]).filter((r) => worthMaking(r, now) && !skip.includes(r.id)).slice(0, limit)) {
-    const { data: claimed } = await conn.from("post_queue").update({ status: "rendering", claimed_at: nowIso(), attempts: row.attempts + 1, updated_at: nowIso() })
+    const film = row.template === "promo-film";
+    if (film && gameOpen && !row.data?.["fileOpen"]) { await holdFilm(row.id, "ready"); continue; }
+    const { data: claimed } = await conn.from("post_queue").update({ status: "rendering", claimed_at: nowIso(), attempts: row.attempts + 1, updated_at: nowIso(),
+      // (Which cut of a film is being fetched, so one fetched before the game opened is never sent after it.)
+      ...(film ? { checks: { ...row.checks, openCut: gameOpen } } : {}) })
       .eq("id", row.id).eq("status", "ready").select("id").maybeSingle();
     if (!claimed) continue;
     const ext = row.format === "video" ? "mp4" : "png";
@@ -1143,6 +1153,7 @@ export async function queueDue(now = Date.now(), settings?: PostAgentSettings) {
     const linkSecs = Math.max(3600, Math.ceil((Date.parse(r.post_at) - now) / 1000) + 2 * 86_400);
     const { data: signed } = await conn.storage.from(MEDIA_BUCKET).createSignedUrl(r.media_path!, linkSecs);
     if (!signed?.signedUrl) { errors.push("Couldn't make a download link for the rendered file."); continue; }
+    if (r.template === "promo-film" && s.gameOpen && !r.checks?.["openCut"]) { await holdFilm(r.id, "rendered"); continue; }
     const say = r.template === "promo-film" ? String((r.facts as { say?: unknown } | null)?.say ?? "") : "";
     const text = say ? fillCaption(say, s.gameOpen) : r.caption;
     if (text !== r.caption) await conn.from("post_queue").update({ caption: text }).eq("id", r.id);

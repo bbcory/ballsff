@@ -130,13 +130,14 @@ export function planDay(day: string, kickoffs: readonly string[] = [], uses: rea
   const promo = posts.find((p) => p.slot === 15)!;
   promo.template = PROMO_TEMPLATES[dayNo % PROMO_TEMPLATES.length]!;
   promo.kind = promo.template;
-  // The film's slot: a normal video's, given up while there is a fresh film.
-  const filmSlot = sunday ? 11 : 12;
+  // The film's slot: a normal video's, given up while there is a fresh film. On a Sunday it is the 12:10 one, the nearest to a best hour
+  // before the games.
+  const filmSlot = 12;
   if (opts.film) Object.assign(posts.find((p) => p.slot === filmSlot)!, { template: "promo-film", kind: "promo-film" });
   // Sunday keeps its times: the afternoon belongs to the games.
   if (!sunday) {
     const flexible = [filmSlot, 15, ...slots.filter((s) => s !== filmSlot)];
-    const times = dayTimes(day, infoTime, flexible.length, opts.hours);
+    const times = dayTimes(day, infoTime, flexible.length, opts.hours, opts.film);
     flexible.forEach((slot, i) => { posts.find((p) => p.slot === slot)!.time = times[i]!; });
   }
   return posts;
