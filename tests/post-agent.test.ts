@@ -254,7 +254,7 @@ describe("TikTok batch 2", () => {
 describe("settings and summary", () => {
   it("is off until turned on", () => {
     expect(normalizeSettings(null).enabled).toBe(false);
-    expect(normalizeSettings({ enabled: true, platforms: ["x", "nope"] })).toEqual({ enabled: true, xChannel: "", tiktokChannel: "", platforms: ["x"] });
+    expect(normalizeSettings({ enabled: true, platforms: ["x", "nope"] })).toEqual({ enabled: true, xChannel: "", tiktokChannel: "", platforms: ["x"], gameOpen: false, perDay: 5, trialFrom: "" });
   });
   it("writes the nightly line", () => {
     expect(summaryLine({ posted: 6, dropped: 1, failed: 0, queued: 0 }, 6)).toBe("6 posted, 1 dropped (didn't clear the bar). Tap to see them.");
