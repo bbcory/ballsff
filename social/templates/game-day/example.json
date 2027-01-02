@@ -1,89 +1,94 @@
 {
  "episode": 1,
- "eyebrow": "WEEK 15 · GAME DAY",
+ "eyebrow": "WEEK 17 · GAME DAY",
  "title_top": "GAME DAY BREAKDOWN",
- "when": "SUN · 8:20 PM ET",
+ "when": "SAT · 4:30 PM ET",
  "away": {
-  "code": "DET",
-  "name": "Lions"
+  "code": "WAS",
+  "name": "Commanders"
  },
  "home": {
-  "code": "MIN",
-  "name": "Vikings"
+  "code": "JAX",
+  "name": "Jaguars"
  },
  "stars": {
   "away": [
    {
-    "name": "Jacob Saylors",
-    "short": "J. Saylors",
-    "pos": "RB",
-    "team": "DET",
-    "proj": "23.5"
-   },
-   {
-    "name": "Amon-Ra St. Brown",
-    "short": "A. St. Brown",
-    "pos": "WR",
-    "team": "DET",
-    "proj": "17.8"
-   },
-   {
-    "name": "Jared Goff",
-    "short": "J. Goff",
+    "name": "Jayden Daniels",
+    "short": "J. Daniels",
     "pos": "QB",
-    "team": "DET",
-    "proj": "15.2"
+    "team": "WAS",
+    "number": 5,
+    "proj": "17.7"
+   },
+   {
+    "name": "Antonio Williams",
+    "short": "A. Williams",
+    "pos": "WR",
+    "team": "WAS",
+    "number": 14,
+    "proj": "11.7"
+   },
+   {
+    "name": "Jacory Croskey-Merritt",
+    "short": "J. Croskey-Merritt",
+    "pos": "RB",
+    "team": "WAS",
+    "number": 22,
+    "proj": "9.9"
    }
   ],
   "home": [
    {
-    "name": "Justin Jefferson",
-    "short": "J. Jefferson",
-    "pos": "WR",
-    "team": "MIN",
-    "proj": "19.1"
-   },
-   {
-    "name": "Kirk Cousins",
-    "short": "K. Cousins",
+    "name": "Trevor Lawrence",
+    "short": "T. Lawrence",
     "pos": "QB",
-    "team": "MIN",
-    "proj": "16.6"
+    "team": "JAX",
+    "number": 16,
+    "proj": "18.1"
    },
    {
-    "name": "Aaron Jones Sr.",
-    "short": "A. Jones",
+    "name": "Parker Washington",
+    "short": "P. Washington",
+    "pos": "WR",
+    "team": "JAX",
+    "number": 11,
+    "proj": "16.1"
+   },
+   {
+    "name": "Bhayshul Tuten",
+    "short": "B. Tuten",
     "pos": "RB",
-    "team": "MIN",
-    "proj": "12.3"
+    "team": "JAX",
+    "number": 33,
+    "proj": "14"
    }
   ]
  },
  "edges": [
-  "MIN allows the 2nd-fewest PPR points to RBs (18.3 a game). Tough draw for J. Saylors.",
-  "DET allows the 2nd-most PPR points to QBs (21 a game). Good news for K. Cousins."
+  "JAX allows the 7th-most PPR points to WRs (35.1 a game). Good news for A. Williams."
  ],
- "sneaky": null,
- "fade": {
-  "name": "Jared Goff",
-  "short": "J. Goff",
-  "pos": "QB",
-  "team": "DET",
-  "proj": "15.2",
-  "why": "Faces the defense that allows the fewest PPR points to QBs",
-  "ppg": "18.4"
+ "sneaky": {
+  "name": "Brenton Strange",
+  "short": "B. Strange",
+  "pos": "TE",
+  "team": "JAX",
+  "number": 85,
+  "proj": "10.1",
+  "why": "Faces the defense that allows the 2nd-most PPR points to TEs",
+  "ppg": "7.8"
  },
- "outs": [
-  {
-   "name": "Jahmyr Gibbs",
-   "team": "DET",
-   "pos": "RB",
-   "why": "not expected to play",
-   "ppg": "28.7",
-   "next": "Jacob Saylors",
-   "nextProj": "23.5"
-  }
- ],
+ "fade": {
+  "name": "Jacory Croskey-Merritt",
+  "short": "J. Croskey-Merritt",
+  "pos": "RB",
+  "team": "WAS",
+  "number": 22,
+  "proj": "9.9",
+  "why": "Faces the defense that allows the fewest PPR points to RBs",
+  "ppg": "11.1"
+ },
+ "outs": [],
  "weather": "",
  "cta": "Who are you starting from this one?"
 }

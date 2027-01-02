@@ -153,7 +153,7 @@ def shade(hexed, k):
 def shirt(team, name, number="", width=300, extra=""):
     """The back of a football jersey in team colors: the name across the shoulders, a number or nothing."""
     c, t = full(team), trim(team)
-    big = last(name).upper()
+    big = last(name).upper() if name.strip() else ""   # (a shirt of a whole room has no name)
     size = min(64, gothic(big, 146, 64))
     num = f'<text x="150" y="232" text-anchor="middle" font-family="League Gothic, sans-serif" font-size="150" fill="#fff" stroke="{t}" stroke-width="3">{E(str(number))}</text>' if number != "" else ""
     return (f'<svg viewBox="0 0 300 320" width="{width}" height="{width * 320 // 300}" {extra}>'
@@ -213,6 +213,11 @@ def panel_css(accent):
 .pn .fn, .pn .ln2 {{ left:26px; text-shadow:0 5px 0 rgba(0,0,0,.35); }} .pn .un {{ left:26px; opacity:.94; }} .pn .vl {{ left:26px; font-variant-numeric:tabular-nums; text-shadow:0 6px 0 rgba(0,0,0,.35); opacity:0; }} .pn .ul {{ right:24px; opacity:0; }}
 .veil {{ inset:0; background:#08070a; opacity:0; }}
 .big {{ position:absolute; {GOTHIC} line-height:1; white-space:nowrap; color:#fff; text-align:center; }}
+.ful {{ position:absolute; left:0; top:0; width:1080px; height:1920px; }} .gr svg path {{ fill:#6b6a66; }}
+.bn {{ left:50px; top:296px; width:980px; height:150px; line-height:154px; }}
+.bxs {{ position:absolute; left:50px; width:980px; display:flex; gap:16px; }} .bxs span {{ flex:1; background:#232228; border-radius:20px; {GOTHIC} color:rgba(255,255,255,.82); display:flex; flex-direction:column; align-items:center; justify-content:center; white-space:nowrap; line-height:1; }} .bxs i {{ font-style:normal; }} .bxs b {{ font-weight:400; color:#fff; }}
+.mt {{ position:absolute; left:50px; width:980px; height:156px; border-radius:22px; background:#232228; overflow:hidden; {GOTHIC} color:#fff; white-space:nowrap; }} .mt em {{ position:absolute; inset:0; transform-origin:0 50%; }} .mt i {{ position:absolute; left:28px; top:0; line-height:160px; font-style:normal; text-shadow:0 4px 0 rgba(0,0,0,.3); }} .mt b {{ position:absolute; right:28px; top:0; line-height:160px; font-size:150px; font-weight:400; text-shadow:0 5px 0 rgba(0,0,0,.3); font-variant-numeric:tabular-nums; }}
+.tr {{ position:absolute; left:50px; width:980px; border-radius:24px; {GOTHIC} color:#fff; overflow:hidden; white-space:nowrap; }} .tr span {{ position:absolute; left:28px; text-shadow:0 5px 0 rgba(0,0,0,.3); }} .tr b {{ position:absolute; right:0; top:0; width:330px; height:100%; text-align:center; font-weight:400; }}
 .stp {{ position:absolute; {GOTHIC} line-height:1; white-space:nowrap; text-align:center; color:#fff; border-radius:22px; opacity:0; box-sizing:border-box; }}
 """
 
@@ -224,18 +229,20 @@ def head(white, accent, left="", right="", id_="hd"):
     return f'<div class="ttl" id="{id_}" style="font-size:{size}px">{E(white)} <b>{E(accent)}</b></div>{sub}'
 
 
-def panel(id_, box, p, tag="", under="", unit="", shirts=None, name=None, band=False):
+def panel(id_, box, p, tag="", under="", unit="", shirts=None, name=None, band=False, value="0"):
     """One man in his team's color: tag at the top left, his shirt at the right, first name small and last name large, a line under it.
-    When his number comes (#<id>v, color rising in #<id>b) it takes the line's place. `shirts`: more men in one panel; `name`: other words; `band`: the tag across the whole top."""
+    When his number comes (#<id>v, color rising in #<id>b) it takes the line's place. `shirts`: more men in one panel; `name`: other words; `band`: the tag across the whole top;
+    `value`: what stands there when it isn't a number that climbs."""
     x, y, w, h = box
     men = shirts or [p]
-    teams_ = [m["team"] for m in men if m.get("team")]
+    teams_ = list(dict.fromkeys(m["team"] for m in men if m.get("team")))
+    wide_ = 1 + .86 * (len(men) - 1)   # shirts stand in front of each other
     c = full(teams_[0]) if teams_ else PANEL
     lit = (lambda c: shade(c, 1.22))
     paint_ = f"linear-gradient(180deg, {lit(c)}, {c})" if len(teams_) < 2 else f"linear-gradient(100deg, {lit(full(teams_[0]))} 0 49.5%, {full(teams_[1])} 50.5% 100%)"
     dark = shade(c, .34) if len(teams_) < 2 else f"linear-gradient(100deg, {shade(full(teams_[0]), .34)} 0 49.5%, {shade(full(teams_[1]), .34)} 50.5% 100%)"
     low = min(190, round(h * .36))                 # the foot: where the line and then the number stand
-    top_name = (name or last(p["name"])).upper()
+    top_name = caps(name or last(p["name"]))
     fn = "" if name else first(p["name"]).upper()
     room = w - 52
     big = gothic(top_name, room, min(170, round(h * .28)))
@@ -243,15 +250,16 @@ def panel(id_, box, p, tag="", under="", unit="", shirts=None, name=None, band=F
     up = 104 if band else -4
     over = round((h - low - big * .84 - up) / 320 * 300)
     words = big * sum(0.2 if c in "I.'1" else 0.19 if c == " " else 0.52 if c in "MW" else 0.27 if c == "-" else 0.39 for c in top_name)
-    beside = min(w - 60 - words, (h - (low if unit else 24) - up) / 320 * 300) / (1 if len(men) < 2 else 1.86)
-    sw = round(min(max(over, beside), w * (.46 if len(men) < 2 else .36)))
+    beside = min(w - 60 - words, (h - (low if unit else 24) - up) / 320 * 300) / wide_
+    sw = round(min(max(over, beside), w * (.46 if len(men) < 2 else .36 if len(men) < 3 else .66 / wide_)))
     pics = "".join(f'<div style="right:{14 + (len(men) - 1 - i) * round(sw * .86)}px; top:{up}px">{shirt(m["team"], m["name"], num(m), sw)}</div>' for i, m in enumerate(men) if m.get("team"))
     yn = h - low - big
     fsize = gothic(fn, w - sw * len(men) - 50, min(84, round(big * .62))) if fn else 0
+    tg = min(112, round(h * .24), round(yn - fsize - 24))   # never into the name; no room, no tag
     return (f'<div class="pn" id="{id_}" style="left:{x}px; top:{y}px; width:{w}px; height:{h}px; background:{dark}"><div class="bar" id="{id_}b" style="background:{paint_}"></div>{pics}' +
-            (f'<div class="bd">{E(tag)}</div>' if band else f'<div class="tg" style="font-size:{min(112, round(h * .24))}px">{E(tag)}</div>') + (f'<div class="fn" style="top:{yn - fsize:.0f}px; font-size:{fsize}px">{E(fn)}</div>' if fn else "") +
+            (f'<div class="bd">{E(tag)}</div>' if band else f'<div class="tg" style="font-size:{tg}px">{E(tag)}</div>' if tg >= 44 else "") + (f'<div class="fn" style="top:{yn - fsize:.0f}px; font-size:{fsize}px">{E(fn)}</div>' if fn else "") +
             f'<div class="ln2" style="top:{yn}px; font-size:{big}px">{E(top_name)}</div><div class="un" id="{id_}u" style="top:{h - low + round(low * .16)}px; font-size:{gothic(under, room, min(92, round(low * .56)))}px">{E(under)}</div>'
-            f'<div class="vl" id="{id_}v" style="top:{h - low - 2}px; font-size:{round(low * .96)}px">0</div><div class="ul" id="{id_}l" style="bottom:20px; font-size:{round(low * .42)}px">{E(unit)}</div><div class="veil" id="{id_}z"></div></div>')
+            f'<div class="vl" id="{id_}v" style="top:{h - low - 2}px; font-size:{min(round(low * .96), gothic(value.upper(), room, 999))}px">{E(value.upper())}</div><div class="ul" id="{id_}l" style="bottom:20px; font-size:{round(low * .42)}px">{E(unit)}</div><div class="veil" id="{id_}z"></div></div>')
 
 
 def empty(id_, t=0.0):
@@ -297,3 +305,60 @@ def lines_of(text, most_size, room, most=3, least=88):
         size = int(min(most_size, room / max(wide(r) for r in rows)))
         if size >= least or n == most:
             return [" ".join(r) for r in rows], size
+
+
+def say(id_, text, y, size=124, room=970, color="#fff", most=3):
+    """A sentence across the whole width, large, over two or three lines. -> html, its height"""
+    rows, size = lines_of(caps(text), size, room, most)
+    return (f'<div class="big" id="{id_}" style="left:50px; width:980px; top:{y}px; height:{round(len(rows) * size * 1.02)}px; color:{color}">' +
+            "".join(f'<div style="position:absolute; left:0; width:980px; top:{i * size * 1.02:.0f}px; font-size:{size}px">{E(r)}</div>' for i, r in enumerate(rows)) + "</div>"), round(len(rows) * size * 1.02)
+
+
+def boxes(id_, pairs, y, h=176):
+    """Two or three small facts side by side: a word and a number."""
+    return f'<div class="bxs" id="{id_}" style="top:{y}px; height:{h}px">' + "".join(f'<span><i style="font-size:{gothic(a, 980 / len(pairs) - 50, 58)}px">{E(a)}</i><b style="font-size:{gothic(str(b), 980 / len(pairs) - 60, 118)}px">{E(str(b))}</b></span>' for a, b in pairs) + "</div>"
+
+
+def table(id_, rows, t, y=300, room=720):
+    """All of it once more at the end, a row each: (name, its color, the word at the right, that one's color). -> html, js, events"""
+    h = min(176, room // len(rows) - 14)
+    html = "".join(f'<div class="tr" id="{id_}{k}" style="top:{y + k * (h + 14)}px; height:{h}px; line-height:{h}px; background:{shade(c, .8)}"><span style="font-size:{gothic(n, 560, h * .8)}px">{E(n)}</span>'
+                   f'<b style="background:{wc}; font-size:{gothic(w, 300, h * .72)}px">{E(w)}</b></div>' for k, (n, c, w, wc) in enumerate(rows))
+    js = "".join(enter(f"#{id_}{k}", t + k * 0.08, x=640 if k % 2 else -640, dur=0.25) for k in range(len(rows)))
+    return html, js, [[t + k * 0.08 + 0.18, "stamp", 0.7] for k in range(len(rows))]
+
+
+def spot(id_, t, dur, p, word, col, tag="", under="", facts=(), reason="", hide=1.1, hint="", meter=None):
+    """One man alone: the word above him says what this is about, he himself is a gray shirt for a moment, then it's him in his color, and
+    the reason stands below. meter = (what, before, now): a share that climbs or falls in front of you. -> html, js, events"""
+    at = t + hide
+    first_ = t <= 0
+    gray = f'<div class="pn" id="{id_}q" style="left:50px; top:462px; width:980px; height:540px; background:{PANEL}"><div class="gr" style="right:14px; top:20px">{shirt("XX", hint or "WHO", "?", 440)}</div><div class="ln2" style="left:26px; top:160px; font-size:{gothic("WHO?", 480, 260)}px">WHO?</div></div>'
+    y = 1022
+    body, clue = "", ""
+    if facts:   # these stand there from the start: who could it be?
+        clue = boxes(f"{id_}f", facts, y)
+        y += 192
+    clue += f'<div class="big" id="{id_}g" style="left:50px; width:980px; top:{y + 50}px; font-size:190px; color:{col}">YOUR GUESS?</div>'
+    js, ev = "", []
+    if meter:
+        what, a, b = meter
+        c2 = GO if b > a else STOP
+        body += (f'<div class="mt" id="{id_}m" style="top:{y}px"><em id="{id_}mb" style="background:{c2}"></em><i style="font-size:{gothic(what.upper(), 430, 84)}px">{E(what.upper())}</i><b id="{id_}mv">{a}%</b></div>')
+        top, m0 = max(a, b), at + 0.75
+        js += (f'tl.set("#{id_}mb", {{ scaleX: {a / max(top, 1) * .98:.3f} }}, 0);\ntl.fromTo("#{id_}mb", {{ scaleX: {a / max(top, 1) * .98:.3f} }}, {{ scaleX: {b / max(top, 1) * .98:.3f}, duration: 1.0, ease: "power2.inOut", immediateRender: false }}, {m0:.3f});\n'
+               f'{{ const o = {{ u: {a} }}; tl.fromTo(o, {{ u: {a} }}, {{ u: {b}, duration: 1.0, ease: "power2.inOut", immediateRender: false, onUpdate: () => {{ document.getElementById("{id_}mv").textContent = Math.round(o.u) + "%"; }} }}, {m0:.3f}); }}\n')
+        ev += [[m0, "riser:1.0", 0.6], [m0 + 1.0, "ding" if b > a else "buzz", 0.8]]
+        y += 176
+    if reason:
+        body += say(f"{id_}r", reason, y + 24, 124, most=3 if 1560 - y > 400 else 2 if 1560 - y > 240 else 1)[0]
+    html = (f'<div class="clip ful" id="{id_}" data-start="{t:.3f}" data-duration="{dur:.3f}" {FREE}><div class="stp bn" id="{id_}w" style="background:{col}; opacity:1; font-size:{gothic(word, 900, 128)}px">{E(word)}</div>'
+            f'{panel(f"{id_}p", (50, 462, 980, 540), p, tag, under)}{gray}{clue}<div id="{id_}x">{body}</div></div>')
+    js += enter(f"#{id_}q", t, x=40 if first_ else 640, dur=0.26) + f'tl.fromTo("#{id_}w", {{ scale: 1.12 }}, {{ scale: 1, duration: 0.22, ease: "power3.out", immediateRender: {"true" if first_ else "false"} }}, {t:.3f});\n'
+    for i in range(int((hide - 0.3) / 0.28)):   # he shakes before he shows himself
+        js += f'tl.fromTo("#{id_}q .gr", {{ rotation: {-3 if i % 2 else 3} }}, {{ rotation: {3 if i % 2 else -3}, duration: 0.14, yoyo: true, repeat: 1, ease: "sine.inOut", immediateRender: false }}, {t + 0.28 + i * 0.28:.3f});\n'
+        ev.append([t + 0.28 + i * 0.28, "tick", 0.9])
+    js += f'tl.set("#{id_}g", {{ opacity: 0 }}, {at:.3f});\n' + (f'tl.fromTo("#{id_}f", {{ y: 60 }}, {{ y: 0, duration: 0.24, ease: "power3.out", immediateRender: {"true" if first_ else "false"} }}, {t:.3f});\n' if facts else "")
+    js += (f'tl.set("#{id_}p", {{ opacity: 0 }}, 0);\ntl.set("#{id_}p", {{ opacity: 1 }}, {at:.3f});\ntl.set("#{id_}q", {{ opacity: 0 }}, {at:.3f});\ntl.fromTo("#{id_}p", {{ scale: 1.07 }}, {{ scale: 1, duration: 0.22, ease: "power2.out", immediateRender: false }}, {at:.3f});\n'
+           f'tl.fromTo("#{id_}x", {{ opacity: 0, y: 50 }}, {{ opacity: 1, y: 0, duration: 0.24, ease: "power3.out" }}, {at + 0.3:.3f});\n')
+    return html, js, ev + [[t + 0.02, "whoosh", 0.7], [at, "stamp", 1.2], [at + 0.03, "ding" if col != STOP else "buzz", 0.8]]

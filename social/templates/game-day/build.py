@@ -1,108 +1,102 @@
-"""Game Day Breakdown: one game before kickoff. Opens on the best player from each side, "who scores more?", then the players to know on each side, where the points
-are, a sneaky start, a fade, who's not playing, then the call to action. Scenes with nothing in them are skipped."""
+"""Game Day: one game before kickoff. The two teams crash together, then their best three meet man against man and the projections climb;
+after that a sneaky start and a man to expect less from, each held back behind a gray shirt, and who isn't playing."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
-from frame import E, L, W, GOLD, RED, GREEN, BLUE, load, write, header, need, art
-from info import BAR, OPEN_CSS, open_script, CSS, player_head, chips, stagger, cta, color, DECK_Y, px_for
-from teams import COL, FULL
+from frame import E, load, need
+from bold import (FREE, GO, GOTHIC, STOP, app_strip, caps, empty, enter, full, gothic, head, last, navy, panel, panel_css, run_up, say, shade, shirt, spot, write)
 
 OUT, S = load(__file__)
-A, H = S["away"], S["home"]
-ST = S["stars"]
+A, H, ST = S["away"], S["home"], S["stars"]
 need(len(ST["away"]) >= 2 and len(ST["home"]) >= 2, "game-day needs two players a side")
-
-scenes = []   # (id, duration, html, staggered child ids)
-EDGE_GAP, EDGE_HOLD = 3.3, 4.3
-
-
-def stars_col(side, team):
-    rows = "".join(f'<div class="sr" id="s{side}{i}"><span class="sp">{E(p["pos"])}</span><span class="sn" style="font-size:{min(36, px_for(p["name"], 420, 36, 26, 0.6))}px">{E(p["name"])}</span><span class="sv lg">{E(p["proj"])}</span></div>' for i, p in enumerate(ST[side]))
-    return f'<div class="col" style="--c:{color(team["code"])}"><div class="ch">{E(team["name"])}</div>{rows}</div>'
+navy()
+ACC = "#ffb02e"
+body, js, ev, t = head("GAME", "DAY", ), "", [], 0.0
 
 
-scenes.append(("players", 6.0, f'<div class="box"><div class="kick">PLAYERS TO KNOW</div><div class="sub2">Projected PPR points</div>{stars_col("away", A)}{stars_col("home", H)}</div>',
-               [f"s{side}{i}" for i in range(3) for side in ("away", "home") if i < len(ST[side])]))
-if S.get("edges"):
-    lines = "".join(f'<div class="ln" id="e{i}">{E(t)}</div>' for i, t in enumerate(S["edges"]))
-    # Each matchup line is about 17 words. One comes in, gets read (EDGE_GAP), then the next; the last one holds
-    # EDGE_HOLD. Both at once for 7 seconds was more than anyone could read.
-    scenes.append(("edges", 0.7 + EDGE_GAP * (len(S["edges"]) - 1) + EDGE_HOLD + 0.24, f'<div class="box" style="min-height:0"><div class="kick">WHERE THE POINTS ARE</div>{lines}</div>', [f"e{i}" for i in range(len(S["edges"]))]))
-# Never "FADE HIM": "fade" is betting slang and street slang for a fight, so over a real player's name it reads
-# as gambling or a threat to a moderation system. TikTok removed the Dec 20, 2026 Lions-Vikings video.
-for key, label, col in (("sneaky", "SNEAKY START", GREEN), ("fade", "EXPECT LESS", RED)):
+def sub(t, d, a, b):
+    return f'<div class="sub clip" data-start="{t:.3f}" data-duration="{d:.3f}"><span>{E(a)}</span><b>{E(b)}</b></div>'
+
+
+# ── the two teams ──
+game, when = f'{A["code"]} @ {H["code"]}', S["when"].upper()
+D0 = 2.3
+body += sub(0, D0, when, S.get("eyebrow", "").split(" · ")[0].upper()) + f'<div class="clip ful" id="vs" data-start="0" data-duration="{D0:.3f}" {FREE}>'
+for k, x, y, tm in (("a", -40, 296, A), ("h", 40, 940, H)):
+    c = full(tm["code"])
+    body += (f'<div class="pn" id="v{k}" style="left:50px; top:{y}px; width:980px; height:620px; background:linear-gradient(160deg, {shade(c, 1.2)}, {shade(c, .55)})"><div style="right:20px; top:60px">{shirt(tm["code"], tm["name"], "", 470)}</div>'
+             f'<div style="left:34px; top:60px; font-size:{gothic(tm["code"], 440, 330)}px; text-shadow:0 10px 0 rgba(0,0,0,.3)">{E(tm["code"])}</div><div style="left:36px; top:402px; font-size:{gothic(tm["name"].upper(), 480, 122)}px; text-shadow:0 6px 0 rgba(0,0,0,.3)">{E(tm["name"].upper())}</div></div>')
+    js += enter(f"#v{k}", 0, x=x, dur=0.3)
+body += '<div class="at" id="at">AT</div></div>'
+js += 'tl.fromTo("#at", { scale: 1.12 }, { scale: 1, duration: 0.3, ease: "back.out(3)" }, 0.05);\n'
+js += f'tl.to("#va", {{ x: -1060, duration: 0.2, ease: "power2.in" }}, {D0 - 0.2:.3f});\n'
+ev += [[0.05, "whoosh", 0.9], [0.3, "impact", 1.1], [0.35, "crowd:1.6", 1.0]]
+t = D0
+# ── man against man ──
+n = min(3, len(ST["away"]), len(ST["home"]))
+for k in reversed(range(n)):   # the best last
+    a, h = ST["away"][k], ST["home"][k]
+    d = 2.7
+    body += sub(t, d, "WHO SCORES MORE?", when) + f'<div class="clip ful" id="d{k}" data-start="{t:.3f}" data-duration="{d:.3f}" {FREE}>{panel(f"a{k}", (50, 296, 980, 622), a, a["pos"], A["name"].upper(), "PROJECTED")}{panel(f"h{k}", (50, 938, 980, 622), h, h["pos"], H["name"].upper(), "PROJECTED")}</div>'
+    js += enter(f"#a{k}", t, x=-640, dur=0.24) + enter(f"#h{k}", t, x=640, dur=0.24) + empty(f"a{k}") + empty(f"h{k}")
+    va, vh = float(a["proj"]), float(h["proj"])
+    r = t + 0.85
+    js += run_up(f"a{k}", va, max(va, vh), r, 0.8) + run_up(f"h{k}", vh, max(va, vh), r, 0.8)
+    if va != vh:
+        w, l = ("a", "h") if va > vh else ("h", "a")
+        js += f'tl.to("#{l}{k}z", {{ opacity: 0.45, duration: 0.15 }}, {r + 0.85:.3f});\ntl.set("#{w}{k}", {{ boxShadow: "inset 0 0 0 14px #ffffff" }}, {r + 0.85:.3f});\n'
+    ev += [[t, "whoosh", 0.8], [t + 0.24, "impact", 0.9], [r, "riser:0.8", 0.5], [r + 0.85, "stamp", 1.0]]
+    t += d
+# ── the two calls ──
+for key, word, col in (("sneaky", "SNEAKY START", GO), ("fade", "EXPECT LESS", STOP)):
     p = S.get(key)
     if p:
-        scenes.append((key, 5.0, f'<div class="box" style="--k:{col}"><div class="kick">{label}</div>{player_head(p)}<div class="why" id="w{key}">{E(p["why"])}</div>'
-                       f'<div id="c{key}">{chips([{"label": "PROJECTED", "value": p["proj"]}, {"label": "SEASON PPG", "value": p["ppg"]}])}</div></div>', [f"w{key}", f"c{key}"]))
-if S.get("outs") or S.get("weather"):
-    outs = "".join(f'<div class="ln" id="o{i}"><b>{E(o["name"])}</b> ({E(o["pos"])}, {E(o["team"])}, {E(o["ppg"])} PPG): {E(o["why"])}'
-                   + (f'<div class="nx">Next up: {E(o["next"])}, projected {E(o["nextProj"])}</div>' if o.get("next") else "") + '</div>' for i, o in enumerate(S.get("outs", [])))
-    wx = f'<div class="ln" id="wx">{E(S["weather"])}</div>' if S.get("weather") else ""
-    ids = [f"o{i}" for i in range(len(S.get("outs", [])))] + (["wx"] if S.get("weather") else [])
-    scenes.append(("outs", 3.6 + 1.6 * len(ids), f'<div class="box" style="--k:{RED}; min-height:0"><div class="kick">{"NOT PLAYING" if S.get("outs") else "CONDITIONS"}</div>{outs}{wx}</div>', ids))
-
-T_ASK = 1.7
-T_HOOK = 3.0
-starts, t = [], T_HOOK
-for _, d, _, _ in scenes:
-    starts.append(t)
+        d = 5.0
+        h_, j, e = spot(key, t, d, p, word, col, p["pos"], (A if p["team"] == A["code"] else H)["name"].upper(), [("PROJECTED", p["proj"]), ("USUALLY", p["ppg"])], p["why"], hide=1.1)
+        body += h_ + sub(t, d, game, when)
+        js += j
+        ev += e
+        t += d
+# ── where the points are, when there is no call for it; who is out, and the weather ──
+if S.get("edges") and not (S.get("sneaky") and S.get("fade")):
+    text = S["edges"][0]
+    d = 4.4
+    who, _, rest = text.partition(" allows ")
+    body += sub(t, d, game, when) + f'<div class="clip ful" id="ed" data-start="{t:.3f}" data-duration="{d:.3f}" {FREE}><div class="stp bn" id="edw" style="opacity:1; background:{ACC}; color:#0c0b10; font-size:128px">WHERE THE POINTS ARE</div>{say("edt", text, 520, 150, 980, most=5)[0]}</div>'
+    js += f'tl.fromTo("#edt", {{ y: 50 }}, {{ y: 0, duration: 0.25, ease: "power3.out", immediateRender: false }}, {t:.3f});\ntl.fromTo("#edw", {{ scale: 1.15 }}, {{ scale: 1, duration: 0.2, immediateRender: false }}, {t:.3f});\n'
+    ev += [[t, "whoosh", 0.8], [t + 0.3, "stamp", 0.9]]
     t += d
-T_CTA = t
-TOTAL = T_CTA + 2.8
-
-
-
-def half(side, team, cls):
-    p = ST[side][0]
-    a, _, b = p["name"].partition(" ")
-    names = "".join(f'<div style="font-size:{px_for(t, 400, big, 50, 0.42)}px">{E(t)}</div>' for t, big in ((a, 74), (b, 128)) if t)
-    return (f'<div class="hf {cls}" style="--c:{FULL.get(team["code"], "#1f50c8")}"><div class="hin"><img class="ha" src="{art(p)}" alt=""><div class="ht">'
-            f'<div class="hm">{E(p["pos"])} · {E(team["name"])}</div><div class="hn lg">{names}</div>'
-            f'<div class="hv lg" id="hv{cls}">{E(p["proj"])}<span>PROJECTED</span></div></div></div></div>')
-
-
-hook = (f'<div id="op" class="clip" data-start="0" data-duration="{T_HOOK:.3f}" style="--o1:#08080a" data-layout-allow-occlusion data-layout-allow-overflow>'
-        f'{half("away", A, "a")}{half("home", H, "b")}<div id="obg"></div>'
-        f'<div class="hq" id="oin"><div class="oq lg">WHO SCORES MORE?</div>{BAR}</div></div>')
-deck = "".join(f'<div class="cd" id="d{i}" style="--c:{GOLD}; --bg:{FULL.get((A, H)[i % 2]["code"], "#1f50c8")}">{html}</div>' for i, (_, _, html, _) in enumerate(scenes))
-body = f"""
-  {header(S.get("eyebrow", ""), f'<b>{E(S["title_top"])}</b><br>{E(A["code"])} @ {E(H["code"])}')}
-  <div id="n" class="lg"></div>
-  <div id="deck" class="clip" data-start="{T_HOOK:.3f}" data-duration="{T_CTA - T_HOOK:.3f}" data-layout-allow-occlusion>{deck}</div>
-  <div id="cta" class="clip" data-start="{T_CTA:.3f}" data-duration="{TOTAL - T_CTA:.3f}">{cta(S["cta"], S["when"])}</div>
-  {hook}
+outs = S.get("outs", [])[:2]
+if outs or S.get("weather"):
+    d = 2.2 + 1.5 * (len(outs) + (1 if S.get("weather") else 0))
+    body += sub(t, d, game, when) + f'<div class="clip ful" id="ou" data-start="{t:.3f}" data-duration="{d:.3f}" {FREE}><div class="stp bn" style="opacity:1; background:{STOP}; font-size:128px">{"NOT PLAYING" if outs else "THE WEATHER"}</div>'
+    y = 466
+    for i, o in enumerate(outs):
+        u = t + i * 0.9
+        body += panel(f"o{i}", (50, y, 980, 420), dict(o, number=o.get("number")), o["pos"], (f'NEXT: {last(o["next"])}, {o["nextProj"]}' if o.get("next") else o["why"]).upper())
+        js += enter(f"#o{i}", u, x=640, dur=0.24) + f'tl.set("#o{i}b", {{ opacity: 0.25 }}, 0);\n' + (f'tl.set("#o{i}", {{ opacity: 0 }}, 0);\ntl.set("#o{i}", {{ opacity: 1 }}, {u:.3f});\n' if i else "")
+        ev += [[u, "whoosh", 0.7], [u + 0.24, "buzz", 0.9]]
+        y += 440
+    if S.get("weather"):
+        body += say("wx", S["weather"].rstrip("."), y + 20, 130, 980, ACC, 2)[0]
+        js += f'tl.fromTo("#wx", {{ opacity: 0, y: 40 }}, {{ opacity: 1, y: 0, duration: 0.2 }}, {t + len(outs) * 0.9:.3f});\n' if outs else ""
+    body += "</div>"
+    t += d
+# ── the end ──
+END = 4.0
+TOTAL = t + END
+men = ST["away"][:n], ST["home"][:n]
+body += sub(t, END, "WHO ARE YOU STARTING?", when) + f'<div class="clip ful" data-start="{t:.3f}" data-duration="{END:.3f}" {FREE}>'
+RH = 720 // n - 14
+for i in range(n):
+    for s_, p in enumerate((men[0][i], men[1][i])):
+        nm = last(p["name"]).upper()
+        body += f'<div class="ec" id="e{i}{s_}" style="left:{50 + s_ * 498}px; top:{300 + i * (RH + 14)}px; height:{RH}px; line-height:{RH}px; background:linear-gradient(100deg, {shade(full(p["team"]), 1.1)}, {shade(full(p["team"]), .7)})"><span style="font-size:{gothic(nm, 310, RH * .6)}px">{E(nm)}</span><b style="font-size:{min(110, RH * .6):.0f}px">{float(p["proj"]):.1f}</b></div>'
+        js += enter(f"#e{i}{s_}", t + i * 0.08, x=330 if s_ else -330, dur=0.25)
+    ev.append([t + i * 0.08 + 0.18, "stamp", 0.7])
+body += "</div>"
+html, css2, js2, ev2 = app_strip(OUT, "game-day", TOTAL, 1060)
+css = panel_css(ACC) + css2 + f"""
+.at {{ position:absolute; left:430px; top:818px; width:220px; height:220px; border-radius:110px; background:#fff; border:14px solid #0c0b10; box-sizing:border-box; text-align:center; {GOTHIC} font-size:150px; line-height:196px; color:#0c0b10; }}
+.ec {{ position:absolute; width:482px; border-radius:22px; overflow:hidden; {GOTHIC} color:#fff; white-space:nowrap; }} .ec span {{ position:absolute; left:22px; }} .ec b {{ position:absolute; right:20px; font-weight:400; }}
 """
-css = CSS + OPEN_CSS + f"""
-.hf {{ position:absolute; left:0; width:1080px; height:1000px; overflow:hidden; background:repeating-linear-gradient(115deg, rgba(255,255,255,.09) 0 90px, rgba(0,0,0,.09) 90px 180px), var(--c); }}
-.hf.a {{ top:0; }} .hf.b {{ top:960px; height:960px; border-top:14px solid {GOLD}; }}
-.hin {{ position:absolute; left:{L}px; width:{W}px; height:420px; display:flex; align-items:center; gap:26px; }}
-.a .hin {{ top:340px; }} .b .hin {{ top:40px; }}
-.ha {{ width:230px; height:230px; object-fit:contain; flex:none; filter:drop-shadow(0 18px 28px rgba(0,0,0,.5)); }}
-.ht {{ min-width:0; flex:1; }}
-.hm {{ font-size:34px; font-weight:900; letter-spacing:.04em; }}
-.hn {{ line-height:.9; text-shadow:0 6px 22px rgba(0,0,0,.5); }}
-.hv {{ font-size:120px; line-height:1; color:{GOLD}; text-shadow:0 6px 22px rgba(0,0,0,.6); opacity:0; }}
-.hv span {{ font-family:Inter, sans-serif; font-size:28px; font-weight:900; margin-left:14px; color:#fff; }}
-.hq {{ position:absolute; left:{L}px; top:860px; width:{W}px; display:flex; flex-direction:column; align-items:center; }}
-.hq .oq {{ margin-top:0; background:#0a0a0c; border:5px solid {GOLD}; }}
-.sub2 {{ font-size:28px; font-weight:800; color:rgba(255,255,255,.6); margin-top:-6px; }}
-.col {{ margin-top:16px; }}
-.nx {{ font-size:32px; color:{GREEN}; margin-top:6px; }}
-.ch {{ font-size:28px; font-weight:900; letter-spacing:.1em; text-transform:uppercase; color:var(--c); border-bottom:3px solid var(--c); padding-bottom:4px; }}
-.sr {{ display:flex; align-items:center; gap:14px; height:74px; border-bottom:1px solid rgba(255,255,255,.08); }}
-.sp {{ font-size:28px; font-weight:900; color:{GOLD}; width:54px; flex:none; }}
-.sn {{ flex:1; min-width:0; font-weight:900; white-space:nowrap; overflow:hidden; }}
-.sv {{ font-size:60px; flex:none; }}
-"""
-script = open_script(T_ASK, T_HOOK)
-script += f'tl.fromTo("#hva, #hvb", {{ opacity: 0, scale: 2.2 }}, {{ opacity: 1, scale: 1, duration: 0.2, ease: "power4.in" }}, {T_ASK:.3f});\n'
-script += f'tl.fromTo("#flash", {{ opacity: 0.5 }}, {{ opacity: 0, duration: 0.3, immediateRender: false }}, {T_ASK + 0.2:.3f});\n'
-for i, ((sid, d, _, kids), t) in enumerate(zip(scenes, starts)):
-    # One clean cut (see lib/info.py deck_script): the next card is whole on the frame the old one goes.
-    script += f'tl.set("#d{i}", {{ visibility: "visible", opacity: 1 }}, {t:.3f});\n'
-    script += f'tl.fromTo("#d{i}", {{ x: 44 }}, {{ x: 0, duration: 0.24, ease: "power3.out" }}, {t:.3f});\n'
-    script += f'tl.set("#d{i}", {{ visibility: "hidden" }}, {t + d:.3f});\n'
-    script += stagger(kids, t + 0.2, EDGE_GAP if sid == "edges" else min(0.9, (d - 2.6) / max(1, len(kids))))
-script += f'tl.fromTo("#cta", {{ scale: 1.1 }}, {{ scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_CTA:.3f});\n'
-ev = [[0.05, "impact"], [0.1, f"roll:{T_ASK - 0.1:.2f}"], [T_ASK, "stamp"], [T_ASK + 0.2, "impact"]] + [[t, "whoosh"] for t in starts] + [[T_CTA, "impact"]]
-write(OUT, "gd", css, body, script, TOTAL, {"events": ev, "quiet": [[0.1, T_ASK]]})
+write(OUT, "gd", css, f'<div id="gold"></div>{body}{html}', js + js2, TOTAL, sorted(ev + ev2, key=lambda e: e[0]))

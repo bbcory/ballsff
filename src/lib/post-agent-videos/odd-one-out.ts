@@ -48,12 +48,15 @@ export function build(input: BuildInput): BuildResult {
     () => {
       const b = extra?.bios;
       if (!b) return null;
+      // Some went to two ("LSU; Ohio State", the last one first): he belongs to the one he came from, and he is never the odd one
+      // against a school he went to too (Jan 2 2027: Burrow as the one who wasn't at LSU).
+      const schools = (p: LabPlayer) => (b[p.id]?.college ?? "").split(";").map((c) => c.trim()).filter(Boolean);
       const by = new Map<string, LabPlayer[]>();
-      for (const p of known) { const c = b[p.id]?.college; if (c) by.set(c, [...(by.get(c) ?? []), p]); }
+      for (const p of known) { const c = schools(p)[0]; if (c) by.set(c, [...(by.get(c) ?? []), p]); }
       const school = shuffle([...by.entries()].filter(([, ps]) => ps.filter((p) => !used.has(p.id)).length >= 3), rand)[0];
       if (!school) return null;
-      const odd = avail(known.filter((p) => b[p.id]?.college && b[p.id]!.college !== school[0]))[0];
-      return odd ? make("college", "3 went to the same college. Who didn't?", avail(school[1]), odd, (p) => b[p.id]!.college, `${lastN(odd.name)}: ${b[odd.id]!.college}`) : null;
+      const odd = avail(known.filter((p) => schools(p).length && !schools(p).includes(school[0])))[0];
+      return odd ? make("college", "3 went to the same college. Who didn't?", avail(school[1]), odd, (p) => schools(p)[0]!, `${lastN(odd.name)}: ${schools(odd)[0]}`) : null;
     },
     () => {
       const prof = intel.profile;

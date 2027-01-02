@@ -1,39 +1,75 @@
 {
  "episode": 1,
- "eyebrow": "WEEK 14 \u00b7 PPR REPLAY",
+ "eyebrow": "WEEK 16 · PPR REPLAY",
  "title_top": "WATCH IT BUILD:",
- "title_gold": "42.1",
+ "title_gold": "31.3",
  "player": {
-  "name": "Jaxon Smith-Njigba",
-  "team": "SEA",
+  "name": "George Pickens",
+  "team": "DAL",
   "pos": "WR",
-  "number": 11
+  "number": 3
  },
- "matchup": "WR \u00b7 SEA vs NYG",
- "endzone": "SEA",
+ "matchup": "WR · DAL vs JAX",
+ "endzone": "DAL",
  "plays": [
   {
    "q": "Q1",
-   "clock": "00:54",
+   "clock": "3:32",
+   "from": 39,
+   "yards": 4,
+   "td": false,
+   "pts": 1.4,
+   "text": "4-yd catch"
+  },
+  {
+   "q": "Q1",
+   "clock": "1:36",
    "from": 54,
-   "yards": 17,
+   "yards": 11,
    "td": false,
-   "pts": 2.7,
-   "text": "17-yd catch"
+   "pts": 2.1,
+   "text": "11-yd catch"
+  },
+  {
+   "q": "Q2",
+   "clock": "9:40",
+   "from": 78,
+   "yards": 11,
+   "td": false,
+   "pts": 2.1,
+   "text": "11-yd catch"
+  },
+  {
+   "q": "Q2",
+   "clock": "6:50",
+   "from": 96,
+   "yards": 4,
+   "td": true,
+   "pts": 7.4,
+   "text": "4-yd catch, TD"
+  },
+  {
+   "q": "Q2",
+   "clock": "1:29",
+   "from": 30,
+   "yards": 6,
+   "td": false,
+   "pts": 1.6,
+   "text": "6-yd catch"
+  },
+  {
+   "q": "Q2",
+   "clock": "0:23",
+   "from": 87,
+   "yards": 13,
+   "td": true,
+   "pts": 8.3,
+   "text": "13-yd catch, TD"
   },
   {
    "q": "Q3",
-   "clock": "14:55",
-   "from": 34,
-   "yards": 12,
-   "td": false,
-   "pts": 2.2,
-   "text": "12-yd catch"
-  },
-  {
-   "q": "Q3",
-   "clock": "12:02",
-   "from": 73,
+   "clock": "14:17",
+   "from": 42,
    "yards": 9,
    "td": false,
    "pts": 1.9,
@@ -41,45 +77,36 @@
   },
   {
    "q": "Q3",
-   "clock": "10:05",
-   "from": 89,
-   "yards": 11,
-   "td": true,
-   "pts": 8.1,
-   "text": "11-yd catch \u00b7 TOUCHDOWN"
-  },
-  {
-   "q": "Q3",
-   "clock": "04:45",
-   "from": 49,
-   "yards": 15,
+   "clock": "13:22",
+   "from": 51,
+   "yards": 5,
    "td": false,
-   "pts": 2.5,
-   "text": "15-yd catch"
-  },
-  {
-   "q": "Q3",
-   "clock": "00:54",
-   "from": 82,
-   "yards": 18,
-   "td": true,
-   "pts": 8.8,
-   "text": "18-yd catch \u00b7 TOUCHDOWN"
+   "pts": 1.5,
+   "text": "5-yd catch"
   },
   {
    "q": "Q4",
-   "clock": "12:56",
-   "from": 11,
-   "yards": 89,
-   "td": true,
-   "pts": 15.9,
-   "text": "89-yd catch \u00b7 TOUCHDOWN"
+   "clock": "3:03",
+   "from": 58,
+   "yards": 9,
+   "td": false,
+   "pts": 1.9,
+   "text": "9-yd catch"
+  },
+  {
+   "q": "Q4",
+   "clock": "2:07",
+   "from": 67,
+   "yards": 21,
+   "td": false,
+   "pts": 3.1,
+   "text": "21-yd catch"
   }
  ],
  "final": {
   "label": "FINAL",
-  "pts": 42.1,
-  "line": "7 rec \u00b7 171 yds \u00b7 3 TD"
+  "pts": 31.3,
+  "line": "10 rec · 93 yds · 2 TD"
  },
  "cta": "Did he win you your week?"
 }

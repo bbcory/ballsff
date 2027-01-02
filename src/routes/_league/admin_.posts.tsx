@@ -32,7 +32,7 @@ const WHAT: Record<string, string> = {
   "guess-the-player": "Three clues, five seconds each, then the reveal.",
   "perfect-season": "Eight random real team-seasons drafted one by one, then a 17-game season.",
   "birthday-picks": "Every jersey number 1–31 at one position; find your birthday.",
-  "stat-shock": "One surprising stat, built up, then the reveal.",
+  "stat-shock": "Two surprising stats: who scored more, then the numbers.",
   "sim-10000": "One game played 10,000 times: the spread, win odds, then fantasy players' odds.",
   "perfect-lineup": "The best possible lineup this week vs the worst lineup of starters.",
   "stat-by-stat": "Two players compared line by line, names hidden until the end.",

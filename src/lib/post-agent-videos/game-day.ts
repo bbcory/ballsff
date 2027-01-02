@@ -103,7 +103,7 @@ export function build(input: BuildInput): BuildResult {
     outs: outs.map((o) => {
       // Who takes the work: the healthy teammate at his position projected highest this week.
       const next = (teamKey(o.p.team) === game.away ? away : home).filter((p) => p.pos === o.p.pos)[0];
-      return { name: o.p.name, team: teamKey(o.p.team), pos: o.p.pos, why: o.why, ppg: `${round1(o.p.ppg)}`, ...(next ? { next: next.name, nextProj: `${round1(next.week)}` } : {}) };
+      return { name: o.p.name, team: teamKey(o.p.team), pos: o.p.pos, ...num(o.p), why: o.why, ppg: `${round1(o.p.ppg)}`, ...(next ? { next: next.name, nextProj: `${round1(next.week)}` } : {}) };
     }),
     weather: weather ? `Weather: ${weather}.` : "", cta: "Who are you starting from this one?",
   };

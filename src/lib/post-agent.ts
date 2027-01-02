@@ -298,7 +298,7 @@ export const LIMITS: Record<PostTemplate, TextLimits> = {
   "guess-the-player": { caption: 300 },
   "perfect-season": { caption: 300 },
   "birthday-picks": { caption: 300 },
-  "stat-shock": { punch: 40, caption: 300 },
+  "stat-shock": { caption: 300 },
   "sim-10000": { caption: 300 },
   "perfect-lineup": { caption: 300 },
   "stat-by-stat": { caption: 300 },

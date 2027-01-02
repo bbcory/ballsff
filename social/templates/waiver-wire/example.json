@@ -1,79 +1,83 @@
 {
  "episode": 1,
- "eyebrow": "WEEK 15 · WAIVER WIRE",
+ "eyebrow": "WEEK 17 · WAIVER WIRE",
  "title_top": "WAIVER WIRE",
- "title_gold": "WEEK 15 PICKUPS",
+ "title_gold": "WEEK 17 PICKUPS",
  "sub": "Who to claim before your waivers run",
  "picks": [
   {
    "rank": 1,
-   "name": "Raheim Sanders",
-   "team": "CLE",
-   "pos": "RB",
+   "name": "Konata Mumpfield",
+   "team": "LAR",
+   "pos": "WR",
+   "number": 4,
    "rostered": "28% ROSTERED",
-   "why": "Next up with Quinshon Judkins out",
+   "why": "Takes over with Puka Nacua on IR",
    "chips": [
     {
      "label": "LAST 3",
-     "value": "8.8"
+     "value": "13.3"
     },
     {
-     "label": "WEEK 15 PROJ",
-     "value": "11.5"
+     "label": "WEEK 17 PROJ",
+     "value": "12.3"
     }
    ]
   },
   {
    "rank": 2,
-   "name": "Harrison Wallace III",
-   "team": "ARI",
-   "pos": "WR",
-   "rostered": "12% ROSTERED",
-   "why": "Takes over with Michael Wilson on IR",
+   "name": "Kaelon Black",
+   "team": "SF",
+   "pos": "RB",
+   "number": 26,
+   "rostered": "30% ROSTERED",
+   "why": "Next up with Christian McCaffrey out",
    "chips": [
     {
      "label": "LAST 3",
-     "value": "12.3"
+     "value": "7.7"
     },
     {
-     "label": "WEEK 15 PROJ",
-     "value": "9.8"
+     "label": "WEEK 17 PROJ",
+     "value": "18.1"
     }
    ]
   },
   {
    "rank": 3,
-   "name": "Quentin Johnston",
-   "team": "LAC",
+   "name": "Reggie Virgil",
+   "team": "ARI",
    "pos": "WR",
-   "rostered": "24% ROSTERED",
-   "why": "Target share up to 32% (from 13%) the last 2 games",
+   "number": 82,
+   "rostered": "5% ROSTERED",
+   "why": "Takes over with Michael Wilson on IR",
    "chips": [
     {
      "label": "LAST 3",
-     "value": "13.6"
+     "value": "16.3"
     },
     {
-     "label": "WEEK 15 PROJ",
-     "value": "9.6"
+     "label": "WEEK 17 PROJ",
+     "value": "10.4"
     }
    ]
   },
   {
    "rank": 4,
-   "name": "Tommy Tremble",
-   "team": "CAR",
+   "name": "Juwan Johnson",
+   "team": "NO",
    "pos": "TE",
-   "rostered": "16% ROSTERED",
-   "why": "Target share up to 19% (from 10%) the last 2 games",
+   "number": 83,
+   "rostered": "39% ROSTERED",
+   "why": "Target share up to 27% (from 12%) the last 2 games",
    "chips": [
     {
      "label": "LAST 3",
-     "value": "11.7"
+     "value": "11.9"
     },
     {
-     "label": "WEEK 15 PROJ",
-     "value": "11.2"
+     "label": "WEEK 17 PROJ",
+     "value": "8.7"
     }
    ]
   }

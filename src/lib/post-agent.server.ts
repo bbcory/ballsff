@@ -750,7 +750,6 @@ const INFO_BACKUPS: PostTemplate[] = ["intel-report", "start-sit", "waiver-wire"
 const FIELD_HELP: Record<string, string> = {
   hook: "Headline printed on the image.", take: "One or two sentences printed on the image.", stamp: "1–2 word stamp on the image.",
   caption: "The post text.", lines: "One line per player, same order.", call: "The verdict line.", why: "The reason line.", reactions: "One reaction per placement, in order.",
-  punch: "One short reaction line shown big under the bars (no new numbers).",
 };
 
 function toolFor(template: PostTemplate) {
@@ -822,7 +821,6 @@ function merge(template: PostTemplate, data: Record<string, unknown>, w: Record<
   }
   if (template === "trade") Object.assign(d, { call: w["call"], why: w["why"] });
   if (template === "moment") Object.assign(d, { hook: w["hook"] });
-  if (template === "stat-shock") Object.assign(d, { punch: w["punch"] });
   if (template === "blind-rank") {
     const reactions = (w["reactions"] as string[]) ?? [];
     d["order"] = (d["order"] as Array<[string, number, string]>).map(([n, s], i) => [n, s, reactions[i] ?? ""]);

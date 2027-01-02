@@ -210,13 +210,6 @@ function birthdayPicks(f: Facts, p: Pick) {
   };
 }
 
-const SHOCK_PUNCH: Record<string, readonly string[]> = {
-  "player-vs-room": ["One guy. Two whole rooms.", "Read that again.", "Two rooms. Still not close."],
-  "backup-beats-star": ["The backup ate.", "Check the waiver wire.", "Star in name only lately."],
-  "late-vs-early": ["Different player now.", "Late-season glow up.", "Who flipped the switch?"],
-  "te-vs-room": ["The TE is the WR1.", "Whole room. Outscored.", "Tight end did it alone."],
-};
-
 function statShock(f: Facts, p: Pick) {
   const kind = String(f["kind"] ?? "");
   const who = String(f["player"] ?? f["backup"] ?? "");
@@ -225,7 +218,6 @@ function statShock(f: Facts, p: Pick) {
     : kind === "te-vs-room" ? `${who} outscored his own team's entire WR room.`
     : `${who} outscored two entire position rooms by himself.`;
   return {
-    punch: fit(p(SHOCK_PUNCH[kind] ?? ["Not a typo."]), LIMITS["stat-shock"]["punch"]!),
     caption: cap("stat-shock", `${lead} ${tail(p, ["Explain this one.", "Somebody explain this.", "How is this real?"])}`),
   };
 }
@@ -247,12 +239,9 @@ function perfectLineup(f: Facts, p: Pick) {
 }
 
 function statByStat(f: Facts, p: Pick) {
-  const a = obj(f["playerA"]), b = obj(f["playerB"]);
-  const blind = f["kind"] === "blind";
+  const mates = f["kind"] === "teammates";
   return {
-    caption: cap("stat-by-stat", blind
-      ? `Two players, line by line, names hidden. ${tail(p, ["Who would you take before the reveal?", "Pick A or B before the end.", "Guess them both?"])}`
-      : `${a["name"]} vs ${b["name"]}, stat by stat. ${tail(p, ["Who are you taking?", "Is it closer than you thought?", "Pick one."])}`),
+    caption: cap("stat-by-stat", `${mates ? "Two teammates" : "Two players"}, line by line, names hidden. ${tail(p, ["Who would you take before the reveal?", "Pick A or B before the end.", "Guess them both?"])}`),
   };
 }
 

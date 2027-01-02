@@ -91,9 +91,9 @@ export function build(input: BuildInput): BuildResult {
   };
   return {
     data, facts,
-    ask: `This is "Stat by Stat", a TikTok comparing two ${A.pos}s line by line${blind ? " with the names hidden until the end" : ""}: Player A is ${A.name}, Player B is ${B.name}. The rows end ${verdict}.
-caption: the TikTok caption, max 300 characters, ${blind ? "must not give away either name, " : ""}dares viewers to say who they'd take before the reveal, up to three hashtags at the end.`,
-    ...(blind ? { forbid: [A.name, B.name] } : {}),
+    ask: `This is "Stat by Stat", a TikTok comparing two ${A.pos}s line by line with the names hidden until the end: Player A is ${A.name}, Player B is ${B.name}. The rows end ${verdict}.
+caption: the TikTok caption, max 300 characters, must not give away either name, dares viewers to say who they'd take before the reveal, up to three hashtags at the end.`,
+    forbid: [A.name, B.name],
   };
 }
 

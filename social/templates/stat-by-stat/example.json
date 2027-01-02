@@ -1,57 +1,57 @@
 {
-  "episode": 1,
-  "eyebrow": "EP 1 \u00b7 BLIND \u00b7 2026 PPR",
-  "title_top": "SAME PPG.",
-  "title_gold": "WHO YOU TAKING?",
-  "blind": true,
-  "blind_meta": "WR \u00b7 2026",
-  "a": {
-    "name": "Drake London",
-    "team": "ATL",
-    "pos": "WR",
-    "number": 5,
-    "meta": "WR \u00b7 ATL \u00b7 1st round, 2022"
+ "episode": 3,
+ "eyebrow": "EP 3 · TEAMMATES · 2026 ",
+ "title_top": "SAME LAR ROOM.",
+ "title_gold": "WHO YOU TAKING?",
+ "blind": false,
+ "blind_meta": "RB · 2026",
+ "a": {
+  "name": "Kyren Williams",
+  "team": "LAR",
+  "pos": "RB",
+  "number": 23,
+  "meta": "RB · LAR · 5th round, 2022"
+ },
+ "b": {
+  "name": "Blake Corum",
+  "team": "LAR",
+  "pos": "RB",
+  "number": 24,
+  "meta": "RB · LAR · 3rd round, 2024"
+ },
+ "rows": [
+  {
+   "label": "PPR PER GAME",
+   "a": 14.1,
+   "b": 13.9
   },
-  "b": {
-    "name": "Parker Washington",
-    "team": "JAX",
-    "pos": "WR",
-    "number": 11,
-    "meta": "WR \u00b7 JAX \u00b7 6th round, 2023"
+  {
+   "label": "TARGETS PER GAME",
+   "a": 4.7,
+   "b": 2.2
   },
-  "rows": [
-    {
-      "label": "PPR PER GAME",
-      "a": 15.7,
-      "b": 15.6
-    },
-    {
-      "label": "TARGETS PER GAME",
-      "a": 8.6,
-      "b": 8.1
-    },
-    {
-      "label": "YARDS PER GAME",
-      "a": 86.4,
-      "b": 74.8
-    },
-    {
-      "label": "TOUCHDOWNS",
-      "a": 3,
-      "b": 6
-    },
-    {
-      "label": "LAST 3 GAMES PPG",
-      "a": 22.1,
-      "b": 20.2
-    },
-    {
-      "label": "20-POINT GAMES",
-      "a": 3,
-      "b": 2
-    }
-  ],
-  "verdict": "PLAYER A WINS 5-1",
-  "cta": "Be honest: who'd you pick blind?",
-  "footnote": "2026 regular season, Weeks 1-14"
+  {
+   "label": "CARRIES PER GAME",
+   "a": 11.4,
+   "b": 13.7
+  },
+  {
+   "label": "RUSH YARDS PER GAME",
+   "a": 50.6,
+   "b": 75.7
+  },
+  {
+   "label": "BEST GAME",
+   "a": 36.7,
+   "b": 28.5
+  },
+  {
+   "label": "LAST 3 GAMES PPG",
+   "a": 9.3,
+   "b": 17
+  }
+ ],
+ "verdict": "DEAD EVEN, 3-3",
+ "cta": "Who's the one to roster?",
+ "footnote": "2026 regular season, through Week 16"
 }

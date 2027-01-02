@@ -1,122 +1,80 @@
-"""Points Replay: one player's big game rebuilt touch by touch. A drawn field (no game footage), the ball
-moving on each play, a live stat bug, and fantasy points ticking up, with a big pop on every touchdown."""
+"""Points Replay: one big day, touch by touch. His panel fills up in his team's color and the number climbs with every play; below, his
+shirt runs across a drawn field from where the play began to where it ended. The total is never said before the last play."""
 import os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
-from frame import E, L, W, GOLD, RED, GREEN, load, write, header, art, fmt, need
-from teams import COL
+from frame import E, load, need
+from bold import (FREE, GO, GOTHIC, app_strip, caps, first, full, gothic, head, last, navy, num, panel_css, shade, shirt, write)
 
 OUT, S = load(__file__)
-P, plays = S["player"], S["plays"]
-need(4 <= len(plays) <= 14, "points-replay needs 4 to 14 plays")
-C = COL[P["team"]]
-_r, _g, _b = (int(C[i:i + 2], 16) / 255 for i in (1, 3, 5))
-INK = "#08080a" if 0.2126 * _r + 0.7152 * _g + 0.0722 * _b > 0.45 else "#ffffff"   # end zone lettering readable on any team color
-FX, FY, FW, FH = L, 640, W, 250       # field box: own goal line on the left, their end zone on the right
-EZ = 50                               # end zone width in px
-YD = (FW - 2 * EZ) / 100
+P, PL, F = S["player"], S["plays"], S["final"]
+need(len(PL) >= 3, "points-replay needs three plays")
+navy()
+ACC = "#36cfff"
+C = full(P["team"])
+week = S.get("eyebrow", "").split(" · ")[0]
+TD = lambda p: bool(p.get("td"))
+long = [1.65 if TD(p) else 1.15 if p["pts"] >= 2.5 else 0.95 for p in PL]
+f = min(1.0, 17.0 / sum(long))
+need(f > 0.5, "too many plays to follow")
+at, t, T_ASK = [], 0.0, 0.0
+for i, d in enumerate(long):
+    if i == len(long) - 1:   # before the last one everybody has his guess
+        T_ASK = t
+        t += 1.5
+    at.append(t)
+    t += d * f
+T_FIN = t + 0.25
+TOTAL = T_FIN + 4.4
+FX, FY, FW, FH, EZ = 50, 800, 980, 330, 74
+xof = lambda yd: FX + EZ + (FW - 2 * EZ) * yd / 100
+MW = 130
 
-T_HOOK = 2.4
-times, t = [], T_HOOK + 0.3
-for p in plays:
-    times.append(t)
-    t += 2.5 if p.get("td") else 1.45
-T_FINAL = t + 0.4
-T_CTA = T_FINAL + 2.6
-TOTAL = T_CTA + 4.2
-cum, run = [], 0.0
-for p in plays:
-    run += float(p["pts"])
-    cum.append(round(run, 1))
-
-
-def ballx(yard):   # yard 0 = own goal line, 100 = their goal line
-    return FX + EZ + YD * max(0, min(100, yard))
-
-
-lines = "".join(f'<div class="yl" style="left:{EZ + YD * y:.0f}px"></div>' + (f'<div class="yn" style="left:{EZ + YD * y - 30:.0f}px">{min(y, 100 - y)}</div>' if y % 20 == 0 and 0 < y < 100 else "")
-                for y in range(10, 100, 10))
-feed = "".join(f'<div class="fd" id="f{i}"><span class="fq">{E(p.get("q", ""))} {E(p.get("clock", ""))}</span><span class="ft">{E(p["text"])}</span>'
-               f'<span class="fp" style="color:{GREEN if p.get("td") else GOLD}">+{fmt(p["pts"])}</span></div>' for i, p in enumerate(plays))
-body = f"""
-  {header(S.get("eyebrow", ""), f'{E(S["title_top"])} <b>{E(S["title_gold"])}</b>')}
-  <div id="bug" style="border-color:{C}"><img src="{art(P)}" alt=""><div id="bn"><div id="b1" style="font-size:{36 if len(P["name"]) <= 13 else 30 if len(P["name"]) <= 15 else 28}px">{E(P["name"])}</div><div id="b2">{E(S.get("matchup", ""))}</div></div>
-    <div id="bp"><div id="bpv" class="lg">0.0</div><div id="bpl">FANTASY PTS</div></div></div>
-  <div id="line"></div>
-  <div id="field"><div class="ez l"></div><div class="ez r" style="background:{C}; color:{INK}">{E(S.get("endzone", ""))}</div>{lines}<div id="ball"></div><div id="trail"></div></div>
-  <div id="pop" class="lg"></div>
-  <div id="feed">{feed}</div>
-  <div id="final" class="clip" data-start="{T_FINAL:.3f}" data-duration="{TOTAL - T_FINAL:.3f}" data-layout-allow-occlusion>
-    <div id="fl1">{E(S["final"]["label"])}</div><div id="fl2" class="lg">{fmt(S["final"]["pts"])}</div><div id="fl3">{E(S["final"]["line"])}</div></div>
-  <div id="cta" class="clip" data-start="{T_CTA:.3f}" data-duration="{TOTAL - T_CTA:.3f}"><div id="c1">{E(S["cta"])}</div></div>
+lines = "".join(f'<path d="M{EZ + (FW - 2 * EZ) * y / 100:.1f} 0 V{FH}" stroke="#fff" stroke-opacity="{.85 if y % 50 == 0 else .4}" stroke-width="{6 if y % 50 == 0 else 4}"/>' for y in range(0, 101, 10))
+nums = "".join(f'<text x="{EZ + (FW - 2 * EZ) * y / 100:.1f}" y="{FH - 22}" text-anchor="middle" font-family="League Gothic, sans-serif" font-size="58" fill="#fff" fill-opacity=".55">{min(y, 100 - y)}</text>' for y in range(20, 100, 20))
+field = (f'<div id="fl"><svg viewBox="0 0 {FW} {FH}" width="{FW}" height="{FH}"><rect width="{FW}" height="{FH}" fill="#1f8a45"/>' + "".join(f'<rect x="{EZ + (FW - 2 * EZ) * i / 10:.1f}" width="{(FW - 2 * EZ) / 10:.1f}" height="{FH}" fill="#000" opacity=".09"/>' for i in range(0, 10, 2)) +
+         f'<rect width="{EZ}" height="{FH}" fill="#0d3c20"/><rect id="ez" x="{FW - EZ}" width="{EZ}" height="{FH}" fill="{C}"/>{lines}{nums}</svg></div>')
+nm, fn = last(P["name"]).upper(), first(P["name"]).upper()
+body = (head("WATCH IT", "BUILD", f"{week} · PPR") +
+        f'<div class="pn" id="big" style="left:50px; top:296px; width:980px; height:484px; background:{shade(C, .34)}"><div class="bar" id="fill" style="background:linear-gradient(180deg, {shade(C, 1.22)}, {C})"></div><div style="right:16px; top:10px">{shirt(P["team"], P["name"], num(P), 420)}</div>'
+        f'<div class="fn" style="top:16px; font-size:{gothic(fn, 500, 84)}px">{E(fn)}</div><div class="ln2" style="top:96px; font-size:{gothic(nm, 520, 150)}px">{E(nm)}</div><div class="ct" id="ct">0.0</div></div>'
+        f'{field}<i id="tr"></i><div id="mk">{shirt(P["team"], P["name"], num(P), MW)}</div>')
+js = 'tl.set("#fill", { scaleY: 0 }, 0);\ntl.set("#tr", { scaleX: 0 }, 0);\n'
+ev, cum = [], 0.0
+total = F["pts"]
+for i, (p, u) in enumerate(zip(PL, at)):
+    d = long[i] * f
+    a, b = max(1, min(99, p["from"])), p["from"] + p["yards"]
+    b = 103 if TD(p) else max(1, min(99, b))
+    run = min(0.55, d * .5)
+    ya = [200, 90, 150, 30, 120][i % 5] * .7
+    js += f'tl.set("#mk", {{ x: {xof(a) - MW / 2:.1f}, y: {ya:.0f} }}, {u:.3f});\ntl.to("#mk", {{ x: {xof(b) - MW / 2:.1f}, duration: {run:.3f}, ease: "power2.out", immediateRender: false }}, {u + 0.05:.3f});\n'
+    x0, x1 = sorted((xof(a), xof(b)))
+    js += f'tl.set("#tr", {{ scaleX: 0, x: {x0:.1f}, y: {ya + 62:.0f}, width: {max(6, x1 - x0):.1f}, transformOrigin: "{"0%" if b >= a else "100%"} 50%", background: "{"#ffd60a" if TD(p) else "rgba(255,255,255,.85)"}" }}, {u:.3f});\ntl.fromTo("#tr", {{ scaleX: 0 }}, {{ scaleX: 1, duration: {run:.3f}, ease: "power2.out", immediateRender: false }}, {u + 0.05:.3f});\n'
+    end = T_FIN if i == len(PL) - 1 else T_ASK if i == len(PL) - 2 else at[i + 1]
+    text = caps(p["text"]).replace(" · TOUCHDOWN", "").replace(", TD", "")
+    sign = "+" if p["pts"] >= 0 else ""
+    body += (f'<div class="clip ful" id="p{i}" data-start="{u:.3f}" data-duration="{end - u:.3f}" {FREE}><div class="wh">{E(p["q"])} · {E(p["clock"])}</div><div class="tx" style="font-size:{gothic(text, 980, 156)}px">{E(text)}</div>'
+             f'<div class="gn {"td" if TD(p) else ""}" id="g{i}">{"TOUCHDOWN " if TD(p) else ""}{sign}{p["pts"]:.1f}</div></div>')
+    js += f'tl.fromTo("#p{i} .tx", {{ x: {-60 if i else -20} }}, {{ x: 0, duration: 0.16, ease: "power3.out", immediateRender: {"false" if i else "true"} }}, {u:.3f});\ntl.fromTo("#g{i}", {{ opacity: 0, scale: 1.5 }}, {{ opacity: 1, scale: 1, duration: 0.15, ease: "power4.in" }}, {u + run * .75:.3f});\n'
+    new = round(cum + p["pts"], 1)
+    js += (f'{{ const o = {{ v: {cum} }}; tl.fromTo(o, {{ v: {cum} }}, {{ v: {new}, duration: {run * .6:.3f}, ease: "power2.out", immediateRender: false, onUpdate: () => {{ document.getElementById("ct").textContent = o.v.toFixed(1); gsap.set("#fill", {{ scaleY: Math.max(0, Math.min(1, o.v / {total * 1.02:.3f})) }}); }} }}, {u + run * .75:.3f}); }}\n')
+    ev += [[u, "swish", 0.7], [u + run * .75, "pop", 1.0]]
+    if TD(p):
+        js += f'tl.fromTo("#big", {{ scale: 1.05 }}, {{ scale: 1, duration: 0.25, ease: "power2.out", immediateRender: false }}, {u + run * .8:.3f});\ntl.fromTo("#ez", {{ fill: "#ffd60a" }}, {{ fill: "{C}", duration: 0.6, immediateRender: false }}, {u + run * .8:.3f});\n'
+        ev += [[u + run * .8, "impact", 1.1], [u + run * .8, "crowd:1.1", 1.1]]
+    cum = new
+# the breath before the last play; then the total and what he did
+body += (f'<div class="clip ful" id="ask" data-start="{T_ASK:.3f}" data-duration="{at[-1] - T_ASK:.3f}" {FREE}><div class="big" style="left:50px; width:980px; top:1170px; font-size:212px">ONE MORE PLAY</div><div class="big" style="left:50px; width:980px; top:1420px; font-size:130px; color:{ACC}">YOUR GUESS?</div></div>'
+         f'<div class="clip ful" id="fin" data-start="{T_FIN:.3f}" data-duration="{TOTAL - T_FIN:.3f}" {FREE}><div class="stp" id="fs" style="left:50px; width:980px; top:800px; height:330px; background:{GO}; font-size:{gothic(caps(F["line"]), 1040, 200)}px; line-height:340px">{E(caps(F["line"]))}</div>'
+         f'<div class="big" id="fq" style="left:50px; width:980px; top:1190px; color:{ACC}; font-size:176px">DID YOU START HIM?</div></div>')
+js += f'tl.set("#mk, #tr, #fl", {{ opacity: 0 }}, {T_FIN:.3f});\ntl.fromTo("#fs", {{ opacity: 1, scale: 1.35, rotation: -3 }}, {{ opacity: 1, scale: 1, rotation: -3, duration: 0.2, ease: "power4.in" }}, {T_FIN:.3f});\ntl.fromTo("#fq", {{ y: 40, opacity: 0 }}, {{ y: 0, opacity: 1, duration: 0.2 }}, {T_FIN + 0.9:.3f});\n'
+js += "".join(f'tl.fromTo("#ask .big", {{ scale: 1 }}, {{ scale: 1.06, duration: 0.16, yoyo: true, repeat: 1, immediateRender: false }}, {T_ASK + 0.1 + i * 0.42:.3f});\n' for i in range(3))
+ev += [[T_ASK + 0.1 + i * 0.42, "thump", 1.2] for i in range(3)] + [[T_FIN + 0.18, "stamp", 1.2], [T_FIN + 0.2, "ding", 1.0], [T_FIN + 0.2, "crowd:2.0", 1.2]]
+html, css2, js2, ev2 = app_strip(OUT, "points-replay", TOTAL, 1390)
+css = panel_css(ACC) + css2 + f"""
+.pn .ct {{ left:22px; bottom:6px; font-size:270px; line-height:.94; font-variant-numeric:tabular-nums; text-shadow:0 9px 0 rgba(0,0,0,.35); }}
+#fl {{ position:absolute; left:{FX}px; top:{FY}px; width:{FW}px; height:{FH}px; border-radius:26px; overflow:hidden; }} #mk {{ position:absolute; left:0; top:{FY}px; width:{MW}px; filter:drop-shadow(0 8px 6px rgba(0,0,0,.45)); }} #tr {{ position:absolute; left:0; top:{FY}px; height:18px; border-radius:9px; }}
+.wh {{ position:absolute; left:50px; top:1148px; {GOTHIC} font-size:72px; line-height:1; color:{ACC}; white-space:nowrap; }} .tx {{ position:absolute; left:50px; top:1222px; {GOTHIC} line-height:1; color:#fff; white-space:nowrap; }}
+.gn {{ position:absolute; left:50px; top:1392px; {GOTHIC} font-size:166px; line-height:176px; color:#0c0b10; background:#fff; border-radius:20px; padding:0 30px; white-space:nowrap; transform-origin:0 50%; }} .gn.td {{ background:#ffd60a; }}
 """
-css = f"""
-#bug {{ position:absolute; left:{L}px; top:470px; width:{W}px; height:140px; border-radius:20px; background:#131317; border:3px solid; display:flex; align-items:center; padding:0 20px; gap:16px; }}
-#bug img {{ width:100px; height:100px; object-fit:contain; }}
-#bn {{ flex:1; min-width:0; }}
-#b1 {{ font-weight:900; line-height:1.08; }}
-#b2 {{ font-size:28px; font-weight:800; color:rgba(255,255,255,.65); }}
-#bp {{ text-align:right; }}
-#bpv {{ font-size:84px; line-height:1; color:{GOLD}; font-variant-numeric:tabular-nums; }}
-#bpl {{ font-size:28px; font-weight:900; letter-spacing:.1em; color:rgba(255,255,255,.6); }}
-#line {{ position:absolute; left:{L}px; top:{FY - 26}px; width:{W}px; text-align:center; font-size:0; }}
-#field {{ position:absolute; left:{FX}px; top:{FY}px; width:{FW}px; height:{FH}px; border-radius:16px; overflow:hidden;
-  background:repeating-linear-gradient(90deg, #1f6b34 0 {YD * 10:.1f}px, #1c6230 {YD * 10:.1f}px {YD * 20:.1f}px); background-position:{EZ}px 0; }}
-.ez {{ position:absolute; top:0; bottom:0; width:{EZ}px; }}
-.ez.l {{ left:0; background:#17532a; }}
-.ez.r {{ right:0; display:flex; align-items:center; justify-content:flex-start; padding-top:10px; writing-mode:vertical-rl; font-family:"League Gothic", sans-serif; font-size:30px; letter-spacing:.1em; }}
-.yl {{ position:absolute; top:0; bottom:0; width:2px; background:rgba(255,255,255,.45); }}
-.yn {{ position:absolute; bottom:10px; width:60px; text-align:center; font-family:"League Gothic", sans-serif; font-size:34px; color:rgba(255,255,255,.7); }}
-#ball {{ position:absolute; top:{FH / 2 - 14:.0f}px; left:-14px; width:28px; height:28px; border-radius:50%; background:{GOLD}; box-shadow:0 0 0 4px rgba(0,0,0,.35), 0 0 24px {GOLD}; }}
-#trail {{ position:absolute; top:{FH / 2 - 3:.0f}px; left:0; height:6px; width:0; background:linear-gradient(90deg, rgba(212,175,55,0), {GOLD}); border-radius:3px; }}
-#pop {{ position:absolute; left:{L}px; top:{FY + 40}px; width:{W}px; text-align:center; font-size:150px; line-height:1; color:{GREEN}; opacity:0; text-shadow:0 6px 30px rgba(0,0,0,.6); }}
-#feed {{ position:absolute; left:{L}px; top:{FY + FH + 24}px; width:{W}px; height:{1236 - FY - FH - 24}px; overflow:hidden; }}
-.fd {{ display:flex; align-items:center; gap:12px; height:56px; border-bottom:1px solid rgba(255,255,255,.08); opacity:0; }}
-.fq {{ width:150px; font-size:28px; font-weight:800; color:rgba(255,255,255,.5); white-space:nowrap; }}
-.ft {{ flex:1; font-size:28px; font-weight:800; white-space:nowrap; overflow:hidden; }}
-.fp {{ font-family:"League Gothic", sans-serif; font-size:40px; }}
-#final {{ position:absolute; left:{L}px; top:{FY}px; width:{W}px; height:{FH}px; border-radius:16px; background:rgba(8,8,10,.92); border:3px solid {GOLD}; text-align:center; padding-top:12px; }}
-#fl1 {{ font-size:28px; font-weight:900; letter-spacing:.12em; color:{GOLD}; }}
-#fl2 {{ font-size:140px; line-height:1; }}
-#fl3 {{ font-size:30px; font-weight:900; color:rgba(255,255,255,.8); }}
-#cta {{ position:absolute; left:{L}px; top:1150px; width:{W}px; height:84px; border-radius:16px; border:2px solid {GOLD}; background:#16140c; display:flex; align-items:center; justify-content:center; text-align:center; }}
-#c1 {{ font-size:34px; font-weight:900; }}
-"""
-starts = [ballx(p.get("from", 35)) - FX for p in plays]
-ends = [ballx(p.get("from", 35) + p.get("yards", 0)) - FX for p in plays]
-tds = [1 if p.get("td") else 0 for p in plays]
-pts = [float(p["pts"]) for p in plays]
-script = f"""
-const T = {times}, S0 = {starts}, S1 = {ends}, TD = {tds}, PT = {pts}, CUM = {cum};
-tl.fromTo("#title", {{ scale: 1.1, transformOrigin: "0% 50%" }}, {{ scale: 1, duration: 0.4, ease: "back.out(2)" }}, 0);
-tl.fromTo("#bug", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.35, ease: "back.out(2)" }}, 0.5);
-tl.fromTo("#field", {{ opacity: 0, scaleX: 0.9 }}, {{ opacity: 1, scaleX: 1, duration: 0.4, ease: "power3.out" }}, 1.0);
-const feedH = 56, maxRows = Math.floor(document.getElementById("feed").clientHeight / feedH) || 5;
-T.forEach((t, i) => {{
-  tl.set("#ball", {{ x: S0[i] }}, t);
-  tl.set("#trail", {{ x: S0[i], width: 0 }}, t);
-  tl.to("#ball", {{ x: S1[i], duration: TD[i] ? 0.9 : 0.6, ease: "power2.out" }}, t + 0.05);
-  tl.to("#trail", {{ width: Math.max(0, S1[i] - S0[i]), duration: TD[i] ? 0.9 : 0.6, ease: "power2.out" }}, t + 0.05);
-  tl.fromTo("#f" + i, {{ opacity: 0, x: 40 }}, {{ opacity: 1, x: 0, duration: 0.25 }}, t + 0.2);
-  if (i >= maxRows) {{
-    tl.set("#f" + (i - maxRows), {{ autoAlpha: 0 }}, t + 0.2);
-    tl.to("#feed .fd", {{ y: -(i - maxRows + 1) * feedH, duration: 0.25 }}, t + 0.2);
-  }}
-  const from = i ? CUM[i - 1] : 0, o = {{ v: from }};
-  tl.fromTo(o, {{ v: from }}, {{ v: CUM[i], duration: 0.5, ease: "power2.out", immediateRender: false, onUpdate: () => document.getElementById("bpv").textContent = o.v.toFixed(1) }}, t + 0.5);
-  if (TD[i]) {{
-    const txt = "+" + PT[i].toFixed(1);
-    tl.fromTo({{ v: 0 }}, {{ v: 0 }}, {{ v: 1, duration: 0.01, immediateRender: false, onUpdate: () => document.getElementById("pop").textContent = txt }}, t + 0.85);
-    tl.fromTo("#pop", {{ opacity: 0, scale: 0.4 }}, {{ opacity: 1, scale: 1, duration: 0.25, ease: "back.out(3)" }}, t + 0.9);
-    tl.to("#pop", {{ opacity: 0, y: -40, duration: 0.35 }}, t + 2.0);
-    tl.fromTo("#flash", {{ opacity: 0 }}, {{ opacity: 0.22, duration: 0.05, immediateRender: false }}, t + 0.9);
-    tl.to("#flash", {{ opacity: 0, duration: 0.35 }}, t + 0.95);
-  }}
-}});
-tl.to("#field, #pop", {{ autoAlpha: 0, duration: 0.15 }}, {T_FINAL - 0.05:.3f});
-tl.fromTo("#final", {{ opacity: 0, scale: 1.15 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "power4.in" }}, {T_FINAL:.3f});
-tl.to("#feed", {{ autoAlpha: 0, duration: 0.2 }}, {T_CTA - 0.15:.3f});
-tl.fromTo("#cta", {{ opacity: 0, y: 20 }}, {{ opacity: 1, y: 0, duration: 0.3 }}, {T_CTA:.3f});
-"""
-ev = [[1.0, "whoosh"]] + [[t, "swish"] for t in times] + [[t + 0.5, "tick"] for t, d in zip(times, tds) if not d] + \
-     [[t + 0.9, "impact"] for t, d in zip(times, tds) if d] + [[t + 0.9, "crowd:1.4"] for t, d in zip(times, tds) if d] + [[T_FINAL, "ding"], [T_CTA, "pop"]]
-write(OUT, "pr", css, body, script, TOTAL, {"events": ev})
+write(OUT, "pr", css, f'<div id="gold"></div>{body}{html}', js + js2, TOTAL, sorted(ev + ev2, key=lambda e: e[0]), [(T_ASK, at[-1])])

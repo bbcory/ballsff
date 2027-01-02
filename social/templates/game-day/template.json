@@ -1,7 +1,7 @@
 {
   "id": "game-day",
   "title": "Game Day Breakdown",
-  "what": "Informative. One game about 3 hours before kickoff: the matchup, each side's top 3 projected, where the points are, a sneaky start, a fade, who's not playing (and who's next up), weather when it matters. Empty scenes are skipped.",
+  "what": "One game before kickoff: the two teams, their best three against each other by projection, a sneaky start, a man to expect less from, who is out.",
   "formats": [
     "story"
   ],

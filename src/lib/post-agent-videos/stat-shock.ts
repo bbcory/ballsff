@@ -1,5 +1,6 @@
 /**
- * Stat Shock (social/templates/stat-shock): one ridiculous real stat, found in the season's usage rows.
+ * Stat Shock (social/templates/stat-shock): two ridiculous real stats, found in the season's usage rows, of two kinds when
+ * there are two. Viewers say who scored more before the numbers climb.
  * Kinds: one player vs other teams' whole position rooms, a backup outscoring the star over the last 4
  * weeks, last 3 games beating a player's first N, a tight end beating his own team's WR room.
  */
@@ -30,7 +31,9 @@ export function build(input: BuildInput): BuildResult {
   const pBar = (p: LabPlayer, value: number, hero = false): Bar => ({ label: p.name, team: p.team, value, hero, player: true, name: p.name, ...jersey(p) });
   // Season totals by the team each game was played for (never borrow pre-trade games).
   const room = new Map<string, { total: number; n: Set<string> }>();
-  for (const p of skill) for (const w of done(p.id)) {
+  // Everybody in it, hurt now or not: without them a room looked smaller than it is (Jan 2 2027).
+  const everyone = (input.league ?? pool.players).filter((p) => (SKILL as readonly string[]).includes(p.pos));
+  for (const p of everyone) for (const w of done(p.id)) {
     const key = `${(w.team ?? p.team).toUpperCase()}:${p.pos}`;
     const r = room.get(key) ?? { total: 0, n: new Set<string>() };
     r.total += w.ppr; r.n.add(p.id); room.set(key, r);
@@ -46,6 +49,8 @@ export function build(input: BuildInput): BuildResult {
         .map(([k, r]) => ({ team: k.split(":")[0]!, total: round1(r.total), n: r.n.size })).sort((a, b) => a.total - b.total);
       if (rooms.length < 2) continue;
       const two = [rooms[1]!, rooms[0]!];
+      // "Two whole rooms" means both of them together.
+      if (two[0]!.total + two[1]!.total >= mine) continue;
       cands.push({
         kind: "player-vs-room", score: mine / two[0]!.total, ids: [p.id],
         setup: `Weeks 1-${lw}, PPR points:`, headline: `ONE ${p.pos} vs TWO WHOLE ${grp} ROOMS`,
@@ -62,7 +67,7 @@ export function build(input: BuildInput): BuildResult {
       const s = last4(star.id), bb = last4(b.id);
       if (bb > s && s > 0) cands.push({
         kind: "backup-beats-star", score: bb / s + 0.3, ids: [b.id, star.id],
-        setup: `Weeks ${lw - 3}-${lw}, PPR points:`, headline: `THE ${teamName(star.team).toUpperCase()} ${star.pos === "WR" ? "WR2" : `BACKUP ${star.pos}`} OUTSCORED THE STAR`,
+        setup: `Weeks ${lw - 3}-${lw}, PPR points:`, headline: `THE ${teamName(star.team).toUpperCase()} ${star.pos === "WR" ? "WR2" : `BACKUP ${star.pos}`} vs THE STAR`,
         bars: [pBar(b, bb, true), pBar(star, s)], stamp: "CHECK YOUR WAIVERS",
         facts: { backup: b.name, backupPoints: bb, backupValue: b.value, star: star.name, starPoints: s, starValue: star.value, team: star.team, weeks: [lw - 3, lw] },
       });
@@ -99,23 +104,24 @@ export function build(input: BuildInput): BuildResult {
   const ok = cands.filter((c) => c.ids.every((x) => !recent.has(x)) && c.score > 1.05);
   if (!ok.length) return { fail: "Nothing shocking enough in this week's numbers." };
   const kinds = [...new Set(ok.map((c) => c.kind))];
-  const kind = pick(kinds, rand)!;
-  const top = ok.filter((c) => c.kind === kind).sort((a, b) => b.score - a.score).slice(0, 3);
-  const c = pick(top, rand)!;
+  const draw = (from: Cand[], kind: string) => pick(from.filter((c) => c.kind === kind).sort((a, b) => b.score - a.score).slice(0, 3), rand)!;
+  const kind = pick(kinds, rand)!, c = draw(ok, kind);
+  // The second: another kind if there is one, never the same man.
+  const rest = ok.filter((x) => x.ids.every((i) => !c.ids.includes(i)));
+  const others = [...new Set(rest.map((x) => x.kind))], other = pick(others.filter((k) => k !== kind), rand) ?? others[0];
+  const shocks = other ? [c, draw(rest, other)] : [c];
   const data = {
     episode: input.episode, kind: c.kind, eyebrow: eyebrow(`EP ${input.episode}`, `${pool.season} PPR`),
-    setup: c.setup, headline: c.headline, bars: c.bars, unit: "PPR points", stamp: c.stamp,
-    punch: "", cta: "Explain this one. Comments.", footnote: `${pool.season} regular season, through Week ${lw}`,
+    shocks: shocks.map((x) => ({ kind: x.kind, setup: x.setup, headline: x.headline, bars: x.bars, stamp: x.stamp })), unit: "PPR points", cta: "Explain this one. Comments.", footnote: `${pool.season} regular season, through Week ${lw}`,
   };
   return {
-    data, facts: { ids: c.ids, kind: c.kind, season: pool.season, through: lw, ...c.facts },
-    ask: `This is "Stat Shock", a short TikTok with one ridiculous real stat: "${c.headline}". The bars are in the facts.
-punch: one line shown big under the bars, max 40 characters, a funny reaction that adds no new number (like "Seven Colts receivers. Still not close.").
+    data, facts: { ids: shocks.flatMap((x) => x.ids), kind: c.kind, season: pool.season, through: lw, ...c.facts, ...(shocks[1] ? { second: { kind: shocks[1].kind, ...shocks[1].facts } } : {}) },
+    ask: `This is "Stat Shock", a short TikTok with ridiculous real stats: ${shocks.map((x) => `"${x.headline}"`).join(" and ")}. The numbers are in the facts.
 caption: the TikTok caption, max 300 characters, makes people want to argue or explain it, up to three hashtags at the end.`,
   };
 }
 
 export function onScreen(data: Record<string, unknown>): string[] {
-  const d = data as { setup: string; headline: string; bars: Array<{ label: string; value: number }>; footnote: string };
-  return [d.setup, d.headline, d.footnote, ...d.bars.map((b) => `${b.label} ${b.value}`)];
+  const d = data as { shocks: Array<{ setup: string; headline: string; bars: Array<{ label: string; value: number }> }>; footnote: string };
+  return [d.footnote, ...d.shocks.flatMap((s) => [s.setup, s.headline, ...s.bars.map((b) => `${b.label} ${b.value}`)])];
 }
