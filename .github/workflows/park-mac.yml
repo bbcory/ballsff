@@ -14,12 +14,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [calm]
+        what: [probe]
     env:
       LIVE: d439bfff2bb37665f861e53dcc4d272709d6a140
       NEW: 52e10626cb2297f96f258de791b799e80781fd50
       NEW2: efe06f76a87e3339a3eae8ac5470d126a05f34c0
-      PROBE: ""
+      PROBE: "1"
       TIMES: "8"
       VITE_CAREER_OPEN: "1"
       VITE_SUPABASE_URL: http://127.0.0.1:9
@@ -53,8 +53,4 @@ jobs:
       - name: City and back
         run: |
           export PW="$RUNNER_TEMP/pw/node_modules/playwright/index.mjs"
-          SIDES="live|$RUNNER_TEMP/built/app|$GITHUB_WORKSPACE/app/public;still|$RUNNER_TEMP/built/app2|$GITHUB_WORKSPACE/app2/public;calm|$RUNNER_TEMP/built/app3|$GITHUB_WORKSPACE/app3/public" bun tool/scripts/park-mac/city-calm.ts
-      - uses: actions/upload-artifact@v4
-        with:
-          name: walk
-          path: ${{ runner.temp }}/walk-*.png
+          PLACE=coral TIMES=6 SIDES="calm|$RUNNER_TEMP/built/app3|$GITHUB_WORKSPACE/app3/public" bun tool/scripts/park-mac/still.ts
