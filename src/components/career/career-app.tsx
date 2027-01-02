@@ -230,13 +230,15 @@ export function CareerApp({ sport, slot, view, go, onExit }: { sport: CareerSpor
   /** Something he started out in the City is on the screen. */
   // (A card that says how it went is part of it: he is taken back only once he has tapped it away.)
   const card = !!(owed.current && did);
-  const away = !!(todo || drill || game || ride || after || draft || busy || bye || card || held || notes.length || (reading && open?.save.story.queue.length));
+  const away = !!(todo || drill || game || ride || after || draft || busy || bye || card || notes.length || (reading && open?.save.story.queue.length));
   useEffect(() => {
     const o = owed.current;
     if (!o) return;
-    if (away) o.seen = true;
+    // (What was said holds him only if it is about to be shown. Behind a scene he has not opened it waits, as it always did, and he is taken
+    // back: otherwise nothing is on the screen and the City never opens. Read here, after the render that worked `unread` out.)
+    if (away || (held && (reading || !unread.current))) o.seen = true;
     else if (o.seen) (owed.current = null), setCityBack(o.spot), setCity(true);
-  }, [away]);
+  }, [away, held, reading]);
   if (!open)
     return (
       <div className="rebuild gmd rx-hub">
