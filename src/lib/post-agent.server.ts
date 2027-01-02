@@ -573,14 +573,39 @@ caption: the TikTok caption, max 300 characters, dares viewers to guess before c
   };
 }
 
-async function buildPerfect(row: QueueRow, episode: number): Promise<Built | BuildFail> {
+/** The Games pack: every NFL season since 1999. */
+async function nflPack() {
   const { serverPack } = await import("./games.server");
   // The job's own address has refused this file before (403); the public site is the backup.
-  const index = await serverPack("nfl").catch(async () => {
+  return serverPack("nfl").catch(async () => {
     const { indexPack, PACK_VERSION } = await import("./games/pack");
     const r = await fetch(`https://bbsports.app/games-data/nfl.v${PACK_VERSION}.json`, { signal: AbortSignal.timeout(30_000) }).catch(() => null);
     return r?.ok ? indexPack(await r.json()) : null;
   });
+}
+
+async function buildYears(row: QueueRow, episode: number): Promise<Built | BuildFail> {
+  const index = await nflPack();
+  if (!index) return { fail: "The Games data didn't load for the Random Year Bracket." };
+  const { yearEpisode } = await import("./post-agent-years");
+  const pos = (["WR", "RB", "QB", "TE"] as const)[(episode + 3) % 4]!;   // the first one is the receivers
+  const ep = yearEpisode(index, pos, seeded(daySeed(row.day, 1900 + episode * 101)));
+  if (!ep) return { fail: `Not enough long ${pos} careers for the Random Year Bracket.` };
+  const name = (i: number) => ep.players[i]!.name;
+  return {
+    template: "random-year-bracket",
+    facts: {
+      ids: [], position: pos, since: ep.since, seeds: ep.players.map((p, i) => ({ seed: i + 1, name: p.name })), champion: name(ep.champ),
+      games: ep.log.map(([a, b, [ya, yb], pa, pb, w]) => ({ a: name(a), aYear: ya, aSeasonPoints: pa, b: name(b), bYear: yb, bSeasonPoints: pb, winner: name(w) })),
+    },
+    data: { ...ep, episode },
+    ask: `This is a "Random Year Bracket" TikTok: eight all-time ${pos}s, and each matchup spins a random real season of each man's own career; more PPR points in that whole season wins. The results are in "games"; ${name(ep.champ)} won it.
+caption: the TikTok caption, max 300 characters, never names the champion or the final score (the bracket is the reveal), asks viewers to call the winner before the final, up to three hashtags at the end.`,
+  };
+}
+
+async function buildPerfect(row: QueueRow, episode: number): Promise<Built | BuildFail> {
+  const index = await nflPack();
   if (!index) return { fail: "The Games data didn't load for Perfect Season." };
   const { perfectEpisode } = await import("./post-agent-perfect");
   const ep = perfectEpisode(index, daySeed(row.day, 1700), episode);
@@ -892,6 +917,7 @@ export async function writeDue(now = Date.now(), max = 4) {
           : template === "fleece-or-fair" ? buildFleece(row, v, fc, recent, timing, picks, await episode(template))
           : template === "blind-rank" ? buildBlindRank(row, v, recent, await episode(template), through)
           : template === "random-week-bracket" ? await bracketNumbers(buildBracket(row, v, await episode(template), through), v)
+          : template === "random-year-bracket" ? await buildYears(row, await episode(template))
           : template === "guess-the-player" ? await buildGuess(row, v, recent, await episode(template))
           : template === "perfect-season" ? await buildPerfect(row, await episode(template))
           : videoBuilder(template) ? await buildVideo(row, template, v, recent, await extraFor(), await episode(template), timing, through, chooser(scored, template, daySeed(row.day, row.slot * 131)))

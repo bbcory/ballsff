@@ -88,4 +88,6 @@ Cory's best TikTok so far, and "it keeps throwing people on bye". The draw (`pla
 
 The look: a gold reel that is already spinning in the first picture and stops hard, two team panels that fill with the points, the bracket filling below down to TikTok's bar. A close matchup runs slowly, a blowout is short, and before the final there is one pause to call it. The ending is `lib/outro.py` ("All this and more in").
 
-The eight are the best seasons at the position by points a game with at least 8 games, hurt now or not (`bracketEight`). The ending with the coin goes only on templates in `lib/outro/words.json` under `approved`: Cory says yes to each one.
+The two random brackets share one look, `lib/bracket.py`. Week: the eight best seasons at the position by points a game with at least 8 games, hurt now or not (`bracketEight`); one bracket in five has one missed week, in the first round. Year: eight all-time names since 1999, season totals (`src/lib/post-agent-years.ts`).
+
+The ending with the coin goes only on templates in `lib/outro/words.json` under `approved`: Cory says yes to each one. Those under `strip` draw the app's name themselves, a small strip under a last picture that stays sharp.

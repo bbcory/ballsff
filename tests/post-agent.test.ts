@@ -107,7 +107,7 @@ describe("episodes", () => {
     expect(a.champ).toBe(final[5]);
     for (const [x, y, , px, py, w] of a.log) expect(w).toBe(px > py ? x : py > px ? y : Math.min(x, y));
   });
-  it("draws weeks both played, one exception in about a third of the brackets, never in the final, no week twice", () => {
+  it("draws weeks both played, one exception in about a fifth of the brackets, only in the first round, no week twice", () => {
     let withOne = 0;
     for (let s = 1; s <= 1500; s++) {
       const r = drawBracket(league, ten, seeded(s * 13))!;
@@ -116,11 +116,11 @@ describe("episodes", () => {
       expect(gaps.filter((g) => g.length).length).toBeLessThanOrEqual(1);
       expect(gaps[6]).toEqual([]);
       // What the data says about it is what happened, and whoever played goes through.
-      r.off.forEach((who, k) => { expect(gaps[k]).toEqual(who === null ? [] : [who]); if (who !== null) expect(r.log[k]![5]).not.toBe(who); });
+      r.off.forEach((who, k) => { expect(gaps[k]).toEqual(who === null ? [] : [who]); if (who !== null) { expect(k).toBeLessThan(4); expect(r.log[k]![5]).not.toBe(who); } });
       if (gaps.some((g) => g.length)) withOne++;
     }
-    expect(withOne / 1500).toBeGreaterThan(0.27);
-    expect(withOne / 1500).toBeLessThan(0.39);
+    expect(withOne / 1500).toBeGreaterThan(0.16);
+    expect(withOne / 1500).toBeLessThan(0.24);
   });
   it("draws without looking at who wins: turned upside down, the same weeks come up in round one", () => {
     const all = Array.from({ length: 16 }, (_, i) => i + 1), season = Array.from({ length: 8 }, (_, i) => new Map(all.filter((w) => w !== i + 5).map((w) => [w, ((i * 7 + w * 11) % 29) + i / 10])));
@@ -177,7 +177,7 @@ describe("guess the player", () => {
       expect(new Set(t.map((x) => x.template)).size).toBe(3);
       t.forEach((x) => { all.add(x.template); uses.push({ day: d, slot: x.slot, template: x.template }); });
     }
-    expect(all.size).toBe(15);
+    expect(all.size).toBe(16);
   });
   it("spots a caption that gives the name away", () => {
     expect(spoils("Who is this RB from Oklahoma State?", "Chuba Hubbard")).toBe(false);
@@ -218,6 +218,7 @@ describe("no-AI writer", () => {
     "fleece-or-fair": { tags: 3, facts: { ids: ["1", "2"], youGet: pl("Garrett Wilson"), youGive: pl("Jahmyr Gibbs"), getValue: 44, giveValue: 71, verdict: "FLEECE", episode: 3 } },
     "blind-rank": { tags: 3, facts: { ids: ["1"], position: "WR", players: [], placed: [{ name: "A", slot: 1 }, { name: "B", slot: 4 }, { name: "C", slot: 2 }, { name: "D", slot: 5 }, { name: "E", slot: 3 }], trueOrderByPpg: [] } },
     "random-week-bracket": { tags: 3, facts: { ids: ["1"], position: "RB", seeds: [], games: [{ week: 4, a: "Jahmyr Gibbs", aPoints: 30.7, b: "Chuba Hubbard", bPoints: 25.9, winner: "Jahmyr Gibbs" }], champion: "Jahmyr Gibbs" } },
+    "random-year-bracket": { tags: 3, facts: { ids: [], position: "WR", since: 1999, seeds: [], games: [{ a: "Randy Moss", aYear: 2007, aSeasonPoints: 385.3, b: "Marvin Harrison", bYear: 2002, bSeasonPoints: 384.2, winner: "Randy Moss" }], champion: "Randy Moss" } },
     "guess-the-player": { tags: 3, forbid: "Chuba Hubbard", facts: { ids: ["1"], name: "Chuba Hubbard", team: "CAR", pos: "RB", seasonPoints: 303.5, positionRank: 3, ppg: 23.3, games: 13, college: "Oklahoma State", draft: "4th round" } },
     "perfect-season": { tags: 3, facts: { ids: [], goal: "17-0", games: 17, record: "16-1", projected: "15-2", perfect: false, losses: 1, result: "", picks: [{ slot: "QB", player: "Russell Wilson", from: "2019 Seattle Seahawks", line: "x" }, { slot: "RB", player: "Rashad Jennings", from: "2013 Oakland Raiders", line: "y" }] } },
   };

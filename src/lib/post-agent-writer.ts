@@ -163,6 +163,13 @@ function bracket(f: Facts, p: Pick) {
   };
 }
 
+function yearBracket(f: Facts, p: Pick) {
+  const pos = String(f["position"] ?? "");
+  return {
+    caption: fit(`Random year bracket: the all-time ${pos}s. Every matchup spins a random year of each career. ${p(["Pick your champ before the final.", "Who are you taking to win it all?", "Whose best year would you want?"])} ${TT}`, LIMITS["random-year-bracket"]["caption"]!),
+  };
+}
+
 function guess(f: Facts, p: Pick) {
   const pos = String(f["pos"] ?? "player");
   return {
@@ -317,7 +324,7 @@ const WRITERS: Record<PostTemplate, (f: Facts, p: Pick) => Record<string, unknow
   // A film's words are written in post-agent-films.ts.
   "promo-film": (f) => ({ caption: String(f["say"] ?? "") }),
   take, list, trade, moment,
-  "fleece-or-fair": fleece, "blind-rank": blindRank, "random-week-bracket": bracket, "guess-the-player": guess, "perfect-season": perfect,
+  "fleece-or-fair": fleece, "blind-rank": blindRank, "random-week-bracket": bracket, "random-year-bracket": yearBracket, "guess-the-player": guess, "perfect-season": perfect,
   "birthday-picks": birthdayPicks, "stat-shock": statShock, "sim-10000": sim10000, "perfect-lineup": perfectLineup, "stat-by-stat": statByStat,
   "points-replay": pointsReplay, "would-you-rather": wouldYouRather, "power-12": power12, "go-nuclear": goNuclear, "odd-one-out": oddOneOut,
   "waiver-wire": waiverWire, "start-sit": startSit, "intel-report": intelReport, "game-day": gameDay, "app-spotlight": appSpotlight,

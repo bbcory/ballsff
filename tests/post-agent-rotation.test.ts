@@ -40,6 +40,23 @@ describe("fun TikTok rotation", () => {
     // The Fleece went out the day before, so it isn't tried first either.
     expect(tryOrder("fleece-or-fair", "2026-12-25", 12, made, [planned[1]!])[0]).not.toBe("fleece-or-fair");
   });
+  it("the year bracket at most once in seven days, the week bracket twice, and never both on one day", () => {
+    // Even when half of everything else can't be made.
+    for (const broken of [[], ["blind-rank", "fleece-or-fair", "odd-one-out", "stat-shock", "guess-the-player", "birthday-picks", "sim-10000"]]) {
+      const uses = run("2026-12-26", 56, broken), on = (t: string) => uses.filter((u) => u.template === t).map((u) => u.day);
+      const week = on("random-week-bracket"), year = on("random-year-bracket");
+      expect(week.length).toBeGreaterThan(3);
+      expect(year.length).toBeGreaterThan(2);
+      expect(year.filter((d) => week.includes(d))).toEqual([]);
+      for (const from of days("2026-12-26", 50)) {
+        const in7 = days(from, 7);
+        expect(year.filter((d) => in7.includes(d)).length).toBeLessThanOrEqual(1);
+        expect(week.filter((d) => in7.includes(d)).length).toBeLessThanOrEqual(2);
+      }
+    }
+    // Planned days ago, but the other one has gone out today since.
+    expect(tryOrder("random-year-bracket", "2026-12-25", 13, [{ day: "2026-12-25", slot: 11, template: "random-week-bracket" }], [])).not.toContain("random-year-bracket");
+  });
   it("skips a planned template that a backup already used that day", () => {
     const made: Use[] = [{ day: "2026-12-25", slot: 11, template: "random-week-bracket" }];
     expect(tryOrder("random-week-bracket", "2026-12-25", 13, made, [])).not.toContain("random-week-bracket");

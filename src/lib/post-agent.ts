@@ -20,7 +20,7 @@ export type PostFormat = "image" | "video";
 
 /** X still templates (social/stills/<id>/index.html) and TikTok video templates (social/templates/<id>/). */
 export type StillTemplate = "take" | "list" | "trade" | "moment";
-export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "guess-the-player" | "perfect-season"
+export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "random-year-bracket" | "guess-the-player" | "perfect-season"
   | "birthday-picks" | "stat-shock" | "sim-10000" | "perfect-lineup" | "stat-by-stat" | "points-replay" | "would-you-rather" | "power-12" | "go-nuclear" | "odd-one-out"
   | "app-spotlight" | "promo-film" | InfoTemplate;
 /** The promo templates, one of which goes out every day, in turn. Films (post-agent-films.ts) take a second promo slot. */
@@ -288,6 +288,7 @@ export const LIMITS: Record<PostTemplate, TextLimits> = {
   "fleece-or-fair": { call: 44, why: 60, caption: 300 },
   "blind-rank": { reactions: 28, caption: 300 },
   "random-week-bracket": { caption: 300 },
+  "random-year-bracket": { caption: 300 },
   "guess-the-player": { caption: 300 },
   "perfect-season": { caption: 300 },
   "birthday-picks": { caption: 300 },
@@ -393,7 +394,7 @@ export function spoils(text: string, name: string) {
 /** Why a man has no points in a week: his team had no game; it played without him; or nothing says which (never guess). */
 export type WeekOff = "bye" | "out" | "none";
 /** How many brackets in a hundred get their one week in which somebody didn't play. */
-export const BRACKET_OFF = 1 / 3;
+export const BRACKET_OFF = 1 / 5;
 
 /**
  * Random-week bracket: 8 players seeded by PPG; each matchup is played in a random week of this season, the higher
@@ -402,15 +403,17 @@ export const BRACKET_OFF = 1 / 3;
  *
  * The draw (Cory, Jan 2 2027: "it keeps throwing people on bye ... wouldn't be bad every now and then but it's a lot"):
  *  - a week in which both really played, any of them as likely as the next;
- *  - in one bracket of three, one matchup before the final gets a week in which one of the two didn't play. Which
- *    bracket, which matchup and which week is decided before anybody has won anything;
+ *  - in one bracket of five, one matchup of the first round gets a week in which one of the two didn't play, so nobody
+ *    steps into the final that way. Which bracket, matchup and week is decided before anybody has won anything. ("Only
+ *    the higher seed, and never for a man who then reaches the final" was measured too: it can only be had by throwing
+ *    brackets away for who won them, and then the man who went on free has lost his semifinal before it is played.)
  *  - no week twice.
  * Nothing looks at who would win. null: it can't be played by these rules (too few weeks left for a pair).
  * `off[k]` says who didn't play in matchup k (his index), or null.
  */
 export function playBracket(weeks: Array<Map<number, number>>, playedWeeks: number[], rand: () => number) {
   const log: Array<[number, number, number, number, number, number]> = [], off: Array<number | null> = [];
-  const gap = rand() < BRACKET_OFF ? Math.floor(rand() * 6) : -1;
+  const gap = rand() < BRACKET_OFF ? Math.floor(rand() * 4) : -1;
   const has = (p: number, w: number) => weeks[p]?.has(w) === true;
   const game = (a: number, b: number): number | null => {
     const left = playedWeeks.filter((w) => !log.some((g) => g[2] === w));

@@ -15,8 +15,10 @@
     "rank": "Play Blind Rank in",
     "mystery": "Play Mystery Player in"
   },
-  "approved": [
-    "random-week-bracket"
+  "approved": [],
+  "strip": [
+    "random-week-bracket",
+    "random-year-bracket"
   ],
   "templates": {
     "app-spotlight": "more",
@@ -36,6 +38,7 @@
     "points-replay": "stats",
     "power-12": "league",
     "random-week-bracket": "more",
+    "random-year-bracket": "more",
     "sim-10000": "league",
     "start-sit": "lineup",
     "stat-by-stat": "stats",
