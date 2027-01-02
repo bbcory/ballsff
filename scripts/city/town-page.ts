@@ -168,9 +168,9 @@ over.lift();
 // (Coral Street's people, where he started on Hoops Street; on Gym Street, Coral Street itself.)
 void town.folk?.();
 town.behind?.();
-// The streets past both ends are fetched and Hoops Street put up as soon as he stands here, a few milliseconds at a time, so that he never
-// reaches a street that isn't there (gate 1: road and sky past THE SHOE WALL). At once: at a run he is at the top two seconds after the cover lifts.
-if (!field && !straight) void getFoot().catch(() => undefined);
+// The streets past both ends are fetched and Hoops Street put up a few seconds after he stands here, a few milliseconds at a time: his first look
+// around is not shared with a street being built. One who sets off toward it sooner has it begun then (town.fetch), and its way is shut until it stands.
+if (!field && !straight) window.setTimeout(() => void getFoot().catch(() => undefined), 5000);
 // (He is where he will stand: the screen around the page may take its cover off.)
 try {
   if (window.parent !== window) (window.parent as unknown as { BB_TOWN?: { walking?: () => void } }).BB_TOWN?.walking?.();
@@ -178,7 +178,7 @@ try {
   // (Somebody else's page around it.)
 }
 document.title = "done";
-void import("./today-chip").then((m) => m.todayChip()).catch(() => undefined);
+window.setTimeout(() => void import("./today-chip").then((m) => m.todayChip()).catch(() => undefined), 1500);
 // Somebody is walking with a friend (components/park/city-friends.tsx puts it on the window around this page): only then is any of it fetched.
 if (window.parent !== window) {
   const told = () => (window.parent as unknown as { BB_TOWN?: { friends?: import("@/lib/park/net/city-friends").Walking } } | null)?.BB_TOWN?.friends;
