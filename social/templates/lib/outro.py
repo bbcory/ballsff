@@ -5,6 +5,7 @@ about the app. No separate card. 1.2 seconds, one movement, one quiet sound.
   python3 outro.py <video.mp4> --line games [--open]         (our own games: "Coming soon to", with --open "Available now in")
   ... --episode <episode.json>   reads gameOpen from it instead: the app puts its one "open to everybody" switch in there
   ... --over 0.6     it starts that many seconds before the end, so the picture still moves under it
+  ... --approved     leaves the video alone unless the template is in words.json "approved" (render.sh does this)
   ... --out new.mp4  writes a new file instead of replacing
 
 Only ffmpeg is needed (FFMPEG / FFPROBE may name other programs). The words are finished see-through pictures in lib/outro/,
@@ -84,10 +85,12 @@ def add(video, out, name, over=0.0, limit=0.7):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("video"); p.add_argument("--template"); p.add_argument("--line"); p.add_argument("--over", type=float, default=0.0); p.add_argument("--out"); p.add_argument("--open", action="store_true"); p.add_argument("--episode")
+    p.add_argument("video"); p.add_argument("--template"); p.add_argument("--line"); p.add_argument("--over", type=float, default=0.0); p.add_argument("--out"); p.add_argument("--open", action="store_true"); p.add_argument("--episode"); p.add_argument("--approved", action="store_true")
     o = p.parse_args()
     is_open = o.open or (bool(o.episode) and json.load(open(o.episode, encoding="utf-8")).get("gameOpen") is True)
     name = line_for(json.load(open(os.path.join(HERE, "words.json"), encoding="utf-8")), o.template, o.line, is_open)
+    if o.approved and o.template not in json.load(open(os.path.join(HERE, "words.json"), encoding="utf-8"))["approved"]:
+        print(f"no outro: {o.template} isn't on the approved list"); sys.exit(0)   # the video stays as it is
     try:
         print(f"outro {name}: {add(o.video, o.out or o.video, name, o.over):.2f} s in all")
     except Exception as e:

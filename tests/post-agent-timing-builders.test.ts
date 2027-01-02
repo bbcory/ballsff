@@ -154,12 +154,41 @@ describe("posts about this week's game only use players still to play", () => {
     expect(teams("power-12").has(THU)).toBe(true);             // finished weeks only: everyone
     // Sunday evening neither group is most of the league: season-number formats get nobody and a backup runs.
     const S = league("2026-12-20T13:40", "thursday");
-    expect(B.viewFor("random-week-bracket" as never, S.snap, timing("2026-12-20T13:40", "2026-12-20T19:42")).snap.pool.players).toHaveLength(0);
+    expect(B.viewFor("stat-shock" as never, S.snap, timing("2026-12-20T13:40", "2026-12-20T19:42")).snap.pool.players).toHaveLength(0);
     // Monday the group that has played is the league, labelled through this week.
     const M = league("2026-12-21T06:10", "sunday");
     const v = B.viewFor("blind-rank" as never, M.snap, timing("2026-12-21T06:10", "2026-12-21T11:46"));
     expect(v.through).toBe(15);
     expect(v.snap.pool.players.some((p) => p.kickoff === MNF)).toBe(false);
+  });
+});
+
+describe("the random week bracket", () => {
+  const row5 = (day: string) => row(day, 5, "random-week-bracket", "fun", "12:00");
+  it("takes the eight best seasons with 8 games, hurt now or not, and counts finished weeks only", () => {
+    const L = league("2026-12-18T06:10", "thursday");
+    const wrs = L.pool.players.filter((p) => p.pos === "WR"), star = wrs[3]!, brief = wrs[4]!;
+    for (const w of L.intel.usage[star.id]!) w.ppr = 29;
+    star.injury = "IR";
+    // Seven huge games are not a season.
+    L.intel.usage[brief.id] = L.intel.usage[brief.id]!.slice(0, 7).map((w) => ({ ...w, ppr: 60 }));
+    const snap = { ...L.snap, pool: { ...L.pool, players: L.pool.players.filter((p) => p !== star) }, all: L.pool.players };   // as the live run hands it over
+    const v = B.viewFor("random-week-bracket" as never, snap, timing("2026-12-18T06:10", "2026-12-18T11:46"));
+    expect(v.through).toBe(14);
+    const r = B.buildBracket(row5("2026-12-18"), v.snap, 1, v.through);   // episode 1 = WR
+    if ("fail" in r) throw new Error(r.fail);
+    const ids = r.facts["ids"] as string[], d = r.data as { players: Array<{ name: string; ppg: number }>; through: number; log: number[][]; off: unknown[] };
+    expect(ids[0]).toBe(star.id);
+    expect(d.players[0]!.ppg).toBe(29);
+    expect(ids).not.toContain(brief.id);
+    expect(d.players.map((p) => p.ppg)).toEqual([...d.players.map((p) => p.ppg)].sort((a, b) => b - a));
+    expect(d.log.every((g) => g[2]! <= 14)).toBe(true);
+    expect(d.off).toHaveLength(7);
+  });
+  it("waits until eight men have eight games", () => {
+    const L = league("2026-12-18T06:10", "none");
+    for (const id of Object.keys(L.intel.usage)) L.intel.usage[id] = L.intel.usage[id]!.filter((w) => w.w <= 7);
+    expect("fail" in B.buildBracket(row5("2026-12-18"), L.snap, 1, 7)).toBe(true);
   });
 });
 

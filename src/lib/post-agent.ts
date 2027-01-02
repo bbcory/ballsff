@@ -434,6 +434,21 @@ export function playBracket(weeks: Array<Map<number, number>>, playedWeeks: numb
   return { log, champ: won[6]!, off };
 }
 
+/** Games a season needs before its points a game count for the bracket. */
+export const BRACKET_GAMES = 8;
+
+/**
+ * The bracket's eight: the best seasons at a position by points a game up to a finished week, hurt now or not (it is all
+ * about weeks already played; Jan 2 2027, Gibbs and McCaffrey were missing). Everybody in the snapshot goes in, not
+ * the pool of healthy players the other posts pick from.
+ */
+export function bracketEight<P extends { id: string; pos: string }>(everyone: readonly P[], intel: Pick<LabIntel, "usage">, pos: string, through: number): Array<{ p: P; ppg: number; games: number }> {
+  return everyone.filter((p) => p.pos === pos).map((p) => {
+    const pts = (intel.usage?.[p.id] ?? []).filter((w) => typeof w.ppr === "number" && w.w <= through).map((w) => w.ppr);
+    return { p, games: pts.length, ppg: pts.length ? pts.reduce((a, b) => a + b, 0) / pts.length : 0 };
+  }).filter((x) => x.games >= BRACKET_GAMES).sort((a, b) => b.ppg - a.ppg || (a.p.id < b.p.id ? -1 : 1)).slice(0, 8);
+}
+
 /** One bracket for a seed: a draw that runs out of weeks is thrown away and drawn again, whoever was winning it. */
 export function drawBracket(weeks: Array<Map<number, number>>, playedWeeks: number[], rand: () => number) {
   for (let i = 0; i < 60; i++) { const r = playBracket(weeks, playedWeeks, rand); if (r) return r; }

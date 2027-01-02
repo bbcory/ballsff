@@ -15,6 +15,9 @@
     "rank": "Play Blind Rank in",
     "mystery": "Play Mystery Player in"
   },
+  "approved": [
+    "random-week-bracket"
+  ],
   "templates": {
     "app-spotlight": "more",
     "beat-my-score": "higher",

@@ -47,7 +47,7 @@ def plan(f):
         race = stop + 0.18
         done = race + RACE[KIND[k]] * f * (1.15 if k == 6 else 1)
         at.append(dict(t=t, spin=t + lead, stop=stop, race=race, done=done))
-        t = done + HOLD[KIND[k]] * f * (1.1 if k == 6 else 1)
+        t = done + HOLD[KIND[k]] * f * (1.1 if k == 6 else 1) + (0.5 if k == 6 else 0)
         at[-1]["end"] = t
     return at, call, t, t + CHAMP
 
@@ -111,26 +111,28 @@ for k, (a, b, _, pa, pb, win) in enumerate(LOG):
               (f'<div class="word {side} {"up" if word == "UPSET" else ""}" id="w{k}" style="font-size:{gothic(word, 400, 132)}px">{word}</div>' if word else "") + "</div>")
 
 # ── the bracket below ──
-Y0, RW = 1040, 59
+Y0, RW = 1038, 66
 y1 = {p: Y0 + i * RW for i, p in enumerate(ORDER1)}
 y2 = [(y1[ORDER1[2 * i]] + y1[ORDER1[2 * i + 1]]) / 2 - 4 for i in range(4)]
 y3 = [(y2[0] + y2[1]) / 2, (y2[2] + y2[3]) / 2]
-C1, C2, C3 = (50, 300), (392, 262), (696, 262)
+C1, C2, C3 = (50, 318), (408, 262), (708, 246)
 won = [g[5] for g in LOG]
 
 
 def cell(id_, p, x, w, y, h, seed=True):
     nm, c = last(P[p]["name"]).upper(), full(P[p]["team"])
     return (f'<div class="ce" id="{id_}" style="left:{x}px; top:{y:.0f}px; width:{w}px; height:{h}px; background:{shade(c, .62)}; border-left:10px solid {trim(P[p]["team"]) if trim(P[p]["team"]) != "#ffffff" else shade(c, 1.3)}">' +
-            (f'<i>{p + 1}</i>' if seed else "") + f'<span style="font-size:{gothic(nm, w - (78 if seed else 34), h - 6)}px">{E(nm)}</span></div>')
+            (f'<i>{p + 1}</i>' if seed else "") + f'<span style="font-size:{gothic(nm, w - (84 if seed else 34), h - 5)}px">{E(nm)}</span></div>')
 
 
-lines = "".join(f'<path d="M350 {y1[ORDER1[2 * i]] + 26} H371 V{y1[ORDER1[2 * i + 1]] + 26} H350 M371 {y2[i] + 30} H392"/>' for i in range(4))
-lines += "".join(f'<path d="M654 {y2[2 * i] + 30} H675 V{y2[2 * i + 1] + 30} H654 M675 {y3[i] + 30} H696"/>' for i in range(2))
+r1, m2, r2 = C1[0] + C1[1], (C1[0] + C1[1] + C2[0]) // 2, C2[0] + C2[1]
+m3 = (r2 + C3[0]) // 2
+lines = "".join(f'<path d="M{r1} {y1[ORDER1[2 * i]] + 29} H{m2} V{y1[ORDER1[2 * i + 1]] + 29} H{r1} M{m2} {y2[i] + 33} H{C2[0]}"/>' for i in range(4))
+lines += "".join(f'<path d="M{r2} {y2[2 * i] + 33} H{m3} V{y2[2 * i + 1] + 33} H{r2} M{m3} {y3[i] + 33} H{C3[0]}"/>' for i in range(2))
 below = (f'<svg id="ln" viewBox="0 0 1080 1920" width="1080" height="1920"><g fill="none" stroke="{GOLD}" stroke-opacity=".6" stroke-width="5">{lines}</g></svg>' +
-         "".join(cell(f"a{p}", p, C1[0], C1[1], y1[p], 53) for p in ORDER1) +
-         "".join(f'<div class="ho" style="left:{C2[0]}px; top:{y:.0f}px; width:{C2[1]}px; height:61px"></div>' for y in y2) + "".join(f'<div class="ho" style="left:{C3[0]}px; top:{y:.0f}px; width:{C3[1]}px; height:61px"></div>' for y in y3) +
-         "".join(cell(f"n{i}", won[i], C2[0], C2[1], y2[i], 61, False) for i in range(4)) + "".join(cell(f"n{4 + i}", won[4 + i], C3[0], C3[1], y3[i], 61, False) for i in range(2)))
+         "".join(cell(f"a{p}", p, C1[0], C1[1], y1[p], 59) for p in ORDER1) +
+         "".join(f'<div class="ho" style="left:{C2[0]}px; top:{y:.0f}px; width:{C2[1]}px; height:67px"></div>' for y in y2) + "".join(f'<div class="ho" style="left:{C3[0]}px; top:{y:.0f}px; width:{C3[1]}px; height:67px"></div>' for y in y3) +
+         "".join(cell(f"n{i}", won[i], C2[0], C2[1], y2[i], 67, False) for i in range(4)) + "".join(cell(f"n{4 + i}", won[4 + i], C3[0], C3[1], y3[i], 67, False) for i in range(2)))
 
 # ── the champion ──
 c, cc = P[CH], full(P[CH]["team"])
@@ -169,7 +171,7 @@ css = f"""
 .stamp {{ left:50%; top:262px; font-size:134px; padding:4px 26px; background:#e5383b; color:#fff; border-radius:14px; }}
 .word {{ top:28px; width:440px; text-align:center; color:#15120a; background:{GOLD}; border-radius:14px; padding:6px 0; box-sizing:border-box; }} .word.l {{ left:70px; }} .word.r {{ left:570px; }} .word.up {{ background:#e5383b; color:#fff; }}
 #ln {{ position:absolute; left:0; top:0; }}
-.ce {{ position:absolute; box-sizing:border-box; border-radius:10px; color:#fff; display:flex; align-items:center; white-space:nowrap; font-family:"League Gothic", sans-serif; overflow:hidden; }} .ce i {{ font-style:normal; width:46px; text-align:center; font-size:46px; color:{GOLD}; }} .ce span {{ padding-left:10px; line-height:1; }}
+.ce {{ position:absolute; box-sizing:border-box; border-radius:10px; color:#fff; display:flex; align-items:center; white-space:nowrap; font-family:"League Gothic", sans-serif; overflow:hidden; }} .ce i {{ font-style:normal; width:50px; text-align:center; font-size:52px; color:{GOLD}; }} .ce span {{ padding-left:10px; line-height:1; }}
 .ho {{ position:absolute; box-sizing:border-box; border-radius:10px; border:4px dashed rgba(242,194,48,.34); }}
 #ch {{ position:absolute; left:0; top:0; width:1080px; height:1920px; overflow:hidden; }} .cb {{ position:absolute; left:50px; top:292px; width:980px; height:728px; border-radius:30px; border:12px solid {GOLD}; box-sizing:border-box; overflow:hidden; color:#fff; font-family:"League Gothic", sans-serif; white-space:nowrap; }}
 .cj {{ position:absolute; right:10px; top:-4px; }} .c1 {{ position:absolute; left:28px; top:26px; font-size:152px; line-height:1; color:{GOLD}; text-shadow:0 6px 0 rgba(0,0,0,.35); }} .c0 {{ position:absolute; left:30px; top:190px; font-size:118px; line-height:1; }}

@@ -23,7 +23,7 @@ import type { LabPlayer, LabPool } from "./lab";
 import type { Forecast } from "./prediction-engine";
 import {
   addDays, blindSlots, BUFFER_QUEUE_CAP, checkPost, daySeed, easternDay, easternToUtc, initials, LATE_ALERT_MS, LIST_TOPIC, lateWindowFor, LIMITS,
-  bracketWeeks, drawBracket, INFO_TEMPLATES, normalizeSettings, ordinal, planDay, postCast, QUEUE_AHEAD_MS, REWRITE_MS, round1, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS, writeFrom,
+  BRACKET_GAMES, bracketEight, bracketWeeks, drawBracket, INFO_TEMPLATES, normalizeSettings, ordinal, planDay, postCast, QUEUE_AHEAD_MS, REWRITE_MS, round1, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, VOICE, WRITE_AHEAD_MS, writeFrom,
   type PostAgentSettings, type PostPlatform, type PostTemplate, allowedNumbers, numbersIn,
 } from "./post-agent";
 import { spareSpot } from "./post-agent-spare";
@@ -486,7 +486,7 @@ async function bracketNumbers(built: Built | BuildFail, snap: Snapshot): Promise
   if ("fail" in built || !bios) return built;
   const ids = built.facts["ids"] as string[];
   (built.data as { players: Array<{ number?: string }> }).players.forEach((p, i) => {
-    const espn = snap.pool.players.find((x) => x.id === ids[i])?.espnId, jersey = espn ? bios[espn]?.jersey : "";
+    const espn = (snap.all ?? snap.pool.players).find((x) => x.id === ids[i])?.espnId, jersey = espn ? bios[espn]?.jersey : "";
     if (jersey) p.number = jersey;
   });
   return built;
@@ -495,22 +495,22 @@ async function bracketNumbers(built: Built | BuildFail, snap: Snapshot): Promise
 function buildBracket(row: QueueRow, snap: Snapshot, episode: number, through: number): Built | BuildFail {
   // A new position and new weeks every episode, so no two brackets are the same.
   const pos = (["RB", "WR", "QB", "TE"] as const)[episode % 4]!;
-  const players = snap.pool.players.filter((p) => p.pos === pos && p.games >= 6 && healthy(p)).sort((a, b) => b.ppg - a.ppg).slice(0, 8);
-  if (players.length < 8) return { fail: `Not enough ${pos}s with 6+ games for the bracket.` };
+  const eight = bracketEight(snap.all ?? snap.pool.players, snap.intel, pos, through), players = eight.map((x) => x.p);
+  if (players.length < 8) return { fail: `Not enough ${pos}s with ${BRACKET_GAMES}+ games for the bracket.` };
   const playedWeeks = Array.from({ length: Math.max(0, through) }, (_, i) => i + 1), men = players.map((p) => bracketWeeks(p, snap.intel, through));
   // Seven matchups, seven different weeks.
   const r = playedWeeks.length < 7 ? null : drawBracket(men.map((m) => m.points), playedWeeks, seeded(daySeed(row.day, 9 + episode * 101)));
   if (!r) return { fail: "Too few weeks played for a random-week bracket." };
   const { log, champ } = r, off = r.off.map((who, k) => (who === null ? null : { who, why: men[who]!.why(log[k]![2]) }));
   const facts = {
-    ids: players.map((p) => p.id), position: pos, seeds: players.map((p, i) => ({ seed: i + 1, ...playerFacts(p, snap.intel) })),
+    ids: players.map((p) => p.id), position: pos, seeds: players.map((p, i) => ({ seed: i + 1, ...playerFacts(p, snap.intel), ppg: round1(eight[i]!.ppg), games: eight[i]!.games })),
     games: log.map(([a, b, week, pa, pb, w], k) => ({ week, a: players[a]!.name, aPoints: pa, b: players[b]!.name, bPoints: pb, winner: players[w]!.name, ...(off[k] ? { didNotPlay: players[off[k]!.who]!.name, because: { bye: "bye week", out: "out that week", none: "no stats that week" }[off[k]!.why] } : {}) })),
     champion: players[champ]!.name,
   };
   return {
     template: "random-week-bracket",
     facts,
-    data: { position: pos, season: snap.pool.season, episode, through, players: players.map((p) => ({ name: p.name, team: p.team, ppg: round1(p.ppg), img: badge(p) })), log, champ, off },
+    data: { position: pos, season: snap.pool.season, episode, through, players: players.map((p, i) => ({ name: p.name, team: p.team, ppg: round1(eight[i]!.ppg), img: badge(p) })), log, champ, off },
     ask: `This is a "Random Week Bracket" TikTok: the top 8 ${pos}s by PPG, and each matchup is decided by a random real week of this season, nearly always one both of them played. Where one didn't, "didNotPlay" and "because" say who and why. The results are in "games"; ${players[champ]!.name} won it.
 caption: the TikTok caption, max 300 characters, never names the champion or the final score (the bracket is the reveal), asks viewers to call the winner before the final, up to three hashtags at the end.`,
   };
@@ -674,13 +674,13 @@ async function sameFormatIds(template: string, week: number, selfId: string): Pr
  *  upcoming: talks about this week's game, so only players still to play.
  *  settled:  current form or trade value, so nobody whose game is on or about to be.
  *  cohort:   season numbers under a "through Week N" label, so one group: played this week, or not yet.
- * Formats not listed read finished weeks only, are recaps with their own rule, or check players themselves.
+ * Formats not listed read finished weeks only (the week bracket counts its points a game up to there itself), are recaps with their own rule, or check players themselves.
  */
 const TIME_CLASS: Partial<Record<PostTemplate, "upcoming" | "settled" | "cohort">> = {
   // (Would You Rather compares rest-of-season numbers, which count this week's game: only players still to play it.)
   "go-nuclear": "upcoming", "sim-10000": "upcoming", "would-you-rather": "upcoming",
   take: "settled", trade: "settled", "fleece-or-fair": "settled", "birthday-picks": "settled", "guess-the-player": "settled",
-  "blind-rank": "cohort", "random-week-bracket": "cohort", "stat-shock": "cohort",
+  "blind-rank": "cohort", "stat-shock": "cohort",
 };
 
 /** The snapshot a format may pick from at this post's time, and the week its season numbers run through. */

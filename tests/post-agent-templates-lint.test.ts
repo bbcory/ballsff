@@ -44,6 +44,15 @@ describe("live video templates never hard-code labels", () => {
   }
 });
 
+describe("the ending with the coin", () => {
+  it("goes only on the templates Cory has approved with it, and the render asks that list", () => {
+    const words = JSON.parse(readFileSync(join(DIR, "lib", "outro", "words.json"), "utf8")) as { approved: string[]; templates: Record<string, string>; lines: Record<string, string> };
+    expect(readFileSync(join(DIR, "render.sh"), "utf8")).toMatch(/outro\.py" .*--approved/);
+    expect(words.approved).toEqual(["random-week-bracket"]);   // a new one only with his yes
+    for (const t of words.approved) { expect(LIVE).toContain(t); expect(words.lines[words.templates[t]!]).toBeTruthy(); }
+  });
+});
+
 const python = (() => { try { execFileSync("python3", ["--version"]); return true; } catch { return false; } })();
 
 describe.skipIf(!python)("labels follow the episode", () => {
