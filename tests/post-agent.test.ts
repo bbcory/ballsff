@@ -139,7 +139,7 @@ describe("guess the player", () => {
       expect(new Set(t.map((x) => x.template)).size).toBe(3);
       t.forEach((x) => { all.add(x.template); uses.push({ day: d, slot: x.slot, template: x.template }); });
     }
-    expect(all.size).toBe(15);
+    expect(all.size).toBe(18);
   });
   it("spots a caption that gives the name away", () => {
     expect(spoils("Who is this RB from Oklahoma State?", "Chuba Hubbard")).toBe(false);

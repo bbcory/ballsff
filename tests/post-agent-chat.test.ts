@@ -11,7 +11,7 @@ import { allowedNumbers, numbersIn } from "../src/lib/post-agent";
 import * as draftClock from "../src/lib/post-agent-videos/draft-clock";
 import * as fourDoors from "../src/lib/post-agent-videos/four-doors";
 import * as tradeChain from "../src/lib/post-agent-videos/trade-chain";
-import { lastName, seasons } from "../src/lib/post-agent-videos/chat-shared";
+import { lastName } from "../src/lib/post-agent-videos/chat-shared";
 import { input } from "./post-agent-videos/fixture";
 
 const python = (() => { try { execFileSync("python3", ["--version"]); return true; } catch { return false; } })();
@@ -61,8 +61,9 @@ describe("the story holds", () => {
     expect(d.rounds.map((x) => x.pick === -1)).toEqual([false, false, true]);
     expect(d.total).toBeCloseTo(d.rounds.reduce((a, x) => a + x.pts, 0), 1);
     expect(d.total).toBeLessThanOrEqual(d.right * 0.6);
-    const by = new Map(seasons(i).all.map((s) => [s.p.name, s.pts]));
-    for (const x of d.rounds) for (const c of x.choices) expect(by.get(c[0]!)).toBeLessThanOrEqual(x.best.pts);
+    // (By the facts, not by name: the made-up league has two players of one name.)
+    const there = (r.facts as unknown as { picks: Array<{ couldHaveHad: Array<{ seasonPoints: number }> }> }).picks;
+    d.rounds.forEach((x, k) => expect(Math.max(...there[k]!.couldHaveHad.map((c) => c.seasonPoints))).toBe(x.best.pts));
   });
   it("trade chain: up, then down, then up, and never all the way", () => {
     for (let seed = 1; seed <= 20; seed++) {

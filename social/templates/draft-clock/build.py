@@ -16,7 +16,8 @@ need(len([r for r in R if r.get("auto")]) == 1, "one pick times out")
 A = 'data-layout-allow-overlap data-layout-allow-occlusion data-layout-allow-overflow'
 TEAM = {"ARI": "#97233f", "ATL": "#a71930", "BAL": "#3a27a8", "BUF": "#0a4bbd", "CIN": "#d9420a", "DAL": "#0a47a8", "DET": "#0076b6", "GB": "#25543f",
         "LV": "#33363c", "MIA": "#00808a", "MIN": "#5b2d9a", "NE": "#0a3266", "NO": "#7d6a38", "NYG": "#1b3a8c", "NYJ": "#14704c", "PHI": "#00606a",
-        "SF": "#b80f0f", "SEA": "#0a3a63", "TB": "#c50a0a", "WAS": "#7a1c1c", "CHI": "#1a2552", "IND": "#0a4586", "LA": "#0a47a8", "KC": "#d01130"}
+        "SF": "#b80f0f", "CAR": "#0a6f9c", "CLE": "#7a3010", "DEN": "#c2480a", "HOU": "#16244a", "JAX": "#00626e", "LAC": "#0a6aa8", "LAR": "#0a47a8",
+        "PIT": "#3a3a3a", "TEN": "#2a6aa8", "WSH": "#7a1c1c", "SEA": "#0a3a63", "TB": "#c50a0a", "WAS": "#7a1c1c", "CHI": "#1a2552", "IND": "#0a4586", "LA": "#0a47a8", "KC": "#d01130"}
 fit = lambda n, big, w: min(big, int(w / max(1, len(n)) / 0.43))
 
 css = """
@@ -51,7 +52,7 @@ for r, rd in enumerate(R):
     for n in (3, 2, 1):
         html.append(f'<div class="t scr" id="k{r}_{n}" style="top:344px;font-size:200px;color:#ff3b30" {A}>0:0{n}</div>')
     for j, (name, pos, team) in enumerate(rd["choices"]):
-        html.append(f'<div class="card" id="c{r}_{j}" style="top:{620 + j * 282}px;height:262px;background:{TEAM[team]}">'
+        html.append(f'<div class="card" id="c{r}_{j}" style="top:{620 + j * 282}px;height:262px;background:{TEAM.get(team, "#33363c")}">'
                     f'<div class="t" style="width:944px;top:8px;font-size:{fit(name, 150, 880)}px" {A}>{E(name)}</div>'
                     f'<div class="i" style="width:944px;top:162px;font-size:72px" {A}>{pos} · {team}</div></div>')
     if not auto:
@@ -69,7 +70,7 @@ for r, rd in enumerate(R):
         first, last_ = name.split(" ", 1)
         body.append(f'<div class="abs scr" id="late"><div class="abs" style="background:#6e0010"></div>' + T("0:00", 220, 320)
                     + I("AUTOPICK", 640, 120)
-                    + f'<div class="card" style="top:820px;height:460px;background:{TEAM[team]}"><div class="t" style="width:944px;top:20px;font-size:150px" {A}>{E(first)}</div>'
+                    + f'<div class="card" style="top:820px;height:460px;background:{TEAM.get(team, "#33363c")}"><div class="t" style="width:944px;top:20px;font-size:150px" {A}>{E(first)}</div>'
                     f'<div class="t" style="width:944px;top:175px;font-size:{fit(last_, 240, 880)}px" {A}>{E(last_)}</div></div>'
                     + I(rd["say"], 1330, 96, "", "pill") + '</div>')
         off(f"#p{r}", t); on("#late", t)
@@ -89,7 +90,7 @@ for r, rd in enumerate(R):
         t += 0.8
         off(f"#p{r}", t)
     head = f'you took {rd["short"]}'
-    body.append(f'<div class="abs scr" id="res{r}"><div class="card" style="top:230px;height:950px;background:{TEAM[team]}"></div>'
+    body.append(f'<div class="abs scr" id="res{r}"><div class="card" style="top:230px;height:950px;background:{TEAM.get(team, "#33363c")}"></div>'
                 + T(head, 270, fit(head, 150, 880)) + T(f'{rd["pts"]:.1f}', 520, 450)
                 + I(f'in {rd["games"]} games', 1030, 96) + I("you passed on", 1215, 72)
                 + I(f'{rd["best"]["short"]}: {rd["best"]["pts"]:.1f}', 1330, 96, "", "pill") + '</div>')
