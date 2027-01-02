@@ -62,14 +62,13 @@ describe.skipIf(!python)("labels follow the episode", () => {
   it("Blind Rank of tight ends says TEs", () => {
     const html = build("blind-rank", { ...example("blind-rank"), position: "TE", season: 2027, episode: 7 });
     expect(html).toContain("5 TEs");
-    expect(html).toContain("EP 7");
     expect(html).toContain("2027");
     expect(html).not.toMatch(/WRs|\bWR\b|(?<![\w#])2026/);
   });
 
-  it("a WR bracket says WRs and its own episode", () => {
+  it("a WR bracket says WRs and its own season (no episode number: nobody types one, Jan 2027)", () => {
     const html = build("random-week-bracket", { ...example("random-week-bracket"), position: "WR", season: 2027, episode: 4 });
-    expect(html).toContain("2027 WRs · EPISODE 4");
-    expect(html).not.toMatch(/RBs|(?<![\w#])2026|EPISODE 1\b/);
+    expect(html).toContain("2027 WRs");
+    expect(html).not.toMatch(/RBs|(?<![\w#])2026|EPISODE/);
   });
 });

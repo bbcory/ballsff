@@ -1,161 +1,120 @@
-"""Perfect Season episode builder (Post Agent, Dec 2026).
+"""Perfect Season, football cards on a table: the four who matter one by one, the rest in one look, then the season in a few
+steps: the run, the loss, the record, the playoff game that ended it.
 
-The run comes from the in-app Perfect Season game (src/lib/games/perfect.ts botRun + finishRun): each pick
-is a real team-season card flipped over, then a player drafted from it, then the app's own season sim.
-No slot reels or spin visuals anywhere (Games rule: no slot-machine look). No headshots."""
-import html, json, os, sys
-OUT = sys.argv[1]
-SPEC = json.load(open(sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "example.json")))
-E = html.escape
-PICKS, GAMES = SPEC["picks"], SPEC["games"]
-N = len(GAMES)
-# Pacing (Cory, Dec 16 2026: the first version "goes way too fast"): every pick holds long enough to read the
-# card and the name, and the season speeds up early and slows down late, with a beat on every loss.
-T_DRAFT0, PICK = 0.6, 2.5
-REVEAL = 0.95  # the player's name lands on the card this long after it flips; the roster row fills right after
-pick_t = [T_DRAFT0 + k * PICK for k in range(len(PICKS))]
-# No projected record: it matched the final record and gave the ending away (Cory: it "shows the stuff before it
-# even happens"). A short "locked in" beat sits between the draft and the season instead.
-T_PROJ = T_DRAFT0 + len(PICKS) * PICK + 0.1
-T_SEASON = T_PROJ + 1.4
-game_t, t = [], T_SEASON + 0.3
-wins = 0
-SUSPENSE = None
-for k, g in enumerate(GAMES):
-    if k == N - 1 and wins == N - 1:  # one game from perfect: hold the moment
-        SUSPENSE = t; t += 2.0
-    game_t.append(t)
-    t += 0.6 if k < 8 else 0.85
-    if not g["win"]: t += 0.55
-    wins += 1 if g["win"] else 0
-T_END = t + 0.6
-TOTAL = T_END + 4.6
-PERFECT = SPEC.get("perfect", False)
+The run comes from the in-app game (src/lib/games/perfect.ts botRun + finishRun) with the app's own season sim. Slow enough to
+read every card twice (Cory, Dec 16 2026 and again Jan 1 2027: "the stuff moves too fast"). No reels or spin visuals."""
+import os, re, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
+from frame import load, need
+from bold import E, X, W, YELLOW, GREEN, RED, INK, FREE, BAR, MAIN, READ, SOURCE, full, shade, last, team_said, typed, shirt, fonts, write
 
-def nick(team):
-    w = team.split()
-    return " ".join(w[-2:]) if len(w) > 1 and w[-1].lower() == "team" else w[-1]
+OUT, S = load(__file__)
+PICKS, GAMES, PERFECT, REC = S["picks"], S["games"], S.get("perfect", False), S["record"]
+NP, NG = len(PICKS), len(GAMES)
+need(6 <= NP <= 9 and NG >= 10, "perfect season needs its picks and games")
+told = S.get("endLine", "").lower()
+CHAMP = S.get("champion", "champions" in told)
+LOST = S.get("last")
 
-def pick_row(k, p):
-    slot = {"RUSHER": "EDGE"}.get(p["slot"], p["slot"])
-    return (f'<div class="pr" id="p{k}"><div class="ps">{E(slot)}</div><div class="pb" style="background:{E(p["color"])}"></div>'
-            f'<div class="pn"><div class="q">?</div><div class="real"><div class="nm">{E(p["name"])}</div><div class="ln">{E(str(p["season"]))} {E(p["abbr"])} · {E(p["line"])}</div></div></div></div>')
 
-def card(k, p):
-    return (f'<div class="card clip" id="c{k}" data-start="{pick_t[k]:.3f}" data-duration="{PICK:.3f}" data-layout-allow-overflow>'
-            f'<div class="cf" style="background:linear-gradient(135deg,{E(p["color"])},{E(p.get("color2") or "#111")})">'
-            f'<div class="cy">{E(str(p["season"]))} · {E(p["pos"])}</div><div class="ct">{E(nick(p["team"]))}</div><div class="cr">{E(p["name"])}</div></div></div>')
+def worth(p):
+    """How much of a star's season it was, from his own stat line: 1 and up a great one, near 0 nobody's."""
+    n = [float(x.replace(",", "")) for x in re.findall(r"[\d,]+(?:\.\d+)?", p["line"])] + [0]
+    return n[0] / BAR[p["pos"]] if p["pos"] in BAR else 0.6   # (defenders: nothing to say)
 
-cells = "".join(f'<div class="g" id="g{k}"><div class="go">{"vs" if g["home"] else "@"} {E(g["opp"])}</div><div class="gs">{g["us"]}-{g["them"]}</div></div>' for k, g in enumerate(GAMES))
-end_big = f'{SPEC["record"]}' + (". PERFECT." if PERFECT else "")
-end_small = SPEC.get("endLine", "")
-scene = f'''<template>
-<style>
-#root {{ position:absolute; inset:0; background:#08080a; font-family:Inter, sans-serif; color:#fff; overflow:hidden; }}
-#wrap {{ position:absolute; left:0; top:0; width:1080px; height:1920px; transform-origin:120px 230px; transform:translate(-24px,0) scale(1.2); }}
-.pn {{ position:relative; flex:1; }}
-.q {{ font-family:"League Gothic", sans-serif; font-size:40px; color:rgba(255,255,255,.35); }}
-.real {{ position:absolute; left:0; top:50%; transform:translateY(-50%); opacity:0; }}
-#bg1 {{ position:absolute; left:-300px; top:-250px; width:1680px; height:1100px; background:radial-gradient(ellipse at center, rgba(212,175,55,.22), rgba(0,0,0,0) 60%); }}
-#bg2 {{ position:absolute; inset:0; background:repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 2px, transparent 2px 64px); }}
-#hdr {{ position:absolute; left:120px; top:250px; width:660px; }}
-#eye {{ display:flex; justify-content:space-between; gap:20px; white-space:nowrap; font-size:26px; font-weight:800; letter-spacing:.14em; color:#d4af37; }}
-#title {{ font-family:"League Gothic", sans-serif; font-size:78px; line-height:.92; margin-top:6px; }}
-#title b {{ color:#d4af37; font-weight:400; }}
-#stage {{ position:absolute; left:120px; top:446px; width:660px; height:200px; perspective:1400px; }}
-.card {{ position:absolute; inset:0; }}
-.cf {{ position:absolute; inset:0; border-radius:26px; border:4px solid rgba(255,255,255,.85); display:flex; flex-direction:column; align-items:center; justify-content:center; box-shadow:0 30px 70px rgba(0,0,0,.6); backface-visibility:hidden; }}
-.cy {{ font-size:28px; font-weight:900; letter-spacing:.2em; opacity:.85; }}
-.ct {{ font-family:"League Gothic", sans-serif; font-size:92px; line-height:.95; text-transform:uppercase; text-shadow:0 6px 24px rgba(0,0,0,.5); }}
-.cr {{ font-size:30px; font-weight:900; margin-top:4px; opacity:0; text-shadow:0 3px 12px rgba(0,0,0,.6); }}
-#lbl {{ position:absolute; left:120px; top:672px; width:660px; display:flex; justify-content:space-between; font-size:26px; font-weight:800; letter-spacing:.1em; }}
-#lbl .r {{ color:#d4af37; }}
-#roster {{ position:absolute; left:120px; top:718px; width:660px; }}
-.pr {{ position:relative; height:58px; margin-bottom:6px; display:flex; align-items:center; border-radius:14px; background:#141418; border:2px solid rgba(255,255,255,.08); opacity:.55; }}
-.ps {{ width:92px; text-align:center; font-size:22px; font-weight:900; color:#d4af37; letter-spacing:.06em; }}
-.pb {{ width:8px; height:40px; border-radius:4px; margin-right:16px; opacity:0; }}
-.nm {{ font-family:"League Gothic", sans-serif; font-size:31px; line-height:1; white-space:nowrap; }}
-.ln {{ font-size:17px; line-height:1.1; font-weight:700; color:rgba(255,255,255,.62); margin-top:1px; white-space:nowrap; }}
-#proj {{ position:absolute; left:120px; top:446px; width:660px; height:200px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:26px; border:3px solid rgba(212,175,55,.7); background:#131317; }}
-#proj .a {{ font-size:28px; font-weight:900; letter-spacing:.14em; color:#d4af37; }}
-#proj .b {{ font-family:"League Gothic", sans-serif; font-size:96px; line-height:1; }}
-#grid {{ position:absolute; left:120px; top:446px; width:660px; display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; }}
-.g {{ height:64px; border-radius:12px; background:#141418; border:2px solid rgba(255,255,255,.1); display:flex; flex-direction:column; align-items:center; justify-content:center; }}
-.go {{ font-size:16px; font-weight:800; color:rgba(255,255,255,.7); }}
-.gs {{ font-family:"League Gothic", sans-serif; font-size:28px; line-height:1.05; }}
-#rec {{ position:absolute; left:120px; top:654px; height:60px; align-items:center !important; width:660px; display:flex; justify-content:space-between; align-items:baseline; }}
-#rec .k {{ font-size:26px; font-weight:900; letter-spacing:.14em; color:#d4af37; }}
-#rec .v {{ font-family:"League Gothic", sans-serif; font-size:56px; line-height:1; color:#d4af37; }}
-#sus {{ position:absolute; left:120px; top:470px; width:660px; text-align:center; font-family:"League Gothic", sans-serif; font-size:92px; line-height:1; color:#d4af37; text-shadow:0 10px 40px rgba(0,0,0,.8); }}
-#end {{ position:absolute; left:120px; top:446px; width:660px; height:200px; border-radius:26px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:{"#d4af37" if PERFECT else "#131317"}; color:{"#111" if PERFECT else "#fff"}; border:4px solid {"#fff" if PERFECT else "rgba(229,72,77,.8)"}; }}
-#end .a {{ font-family:"League Gothic", sans-serif; font-size:{100 if PERFECT else 120}px; line-height:.95; }}
-#end .b {{ font-size:22px; font-weight:800; margin-top:6px; padding:0 20px; }}
-#cta {{ position:absolute; left:120px; top:690px; width:660px; text-align:center; padding:44px 30px; border-radius:18px; border:3px solid #d4af37; background:#131317; }}
-#cta1 {{ text-wrap:balance; font-family:"League Gothic", sans-serif; font-size:84px; line-height:.95; }}
-#cta2 {{ font-size:26px; font-weight:700; color:rgba(255,255,255,.7); margin-top:16px; }}
-#flash {{ position:absolute; inset:0; background:radial-gradient(circle at 42% 38%, rgba(255,214,102,.95), rgba(212,175,55,.4) 34%, rgba(212,175,55,0) 66%); opacity:0; }}
-</style>
-<div id="root" data-composition-id="ps" data-width="1080" data-height="1920">
-  <div id="bg1"></div><div id="bg2"></div><div id="wrap">
-  <div id="hdr"><div id="eye"><span>PERFECT SEASON · EP {SPEC.get("ep", 1)}</span><span>BB SPORTS</span></div><div id="title">CAN A RANDOM ROSTER<br>GO <b>17-0?</b></div></div>
-  <div id="stage">{"".join(card(k, p) for k, p in enumerate(PICKS))}</div>
-  <div id="lbl" class="clip" data-start="0" data-duration="{T_SEASON:.3f}"><span id="lblw">REAL TEAM-SEASONS ONLY</span><span class="r" id="lbln">0/{len(PICKS)}</span></div>
-  <div id="roster">{"".join(pick_row(k, p) for k, p in enumerate(PICKS))}</div>
-  <div id="proj" class="clip" data-start="{T_PROJ:.3f}" data-duration="{T_SEASON - T_PROJ:.3f}"><div class="a">ROSTER LOCKED</div><div class="b">PLAY ALL 17</div></div>
-  <div id="grid" class="clip" data-start="{T_SEASON:.3f}" data-duration="{T_END - T_SEASON + 0.25:.3f}">{cells}</div>
-  <div id="rec" class="clip" data-start="{T_SEASON:.3f}" data-duration="{T_END + 1.35 - T_SEASON:.3f}"><span class="k">RECORD</span><span class="v" id="recv">0-0</span></div>
-  {f'<div id="sus" class="clip" data-start="{SUSPENSE:.3f}" data-duration="1.8">ONE GAME<br>FROM PERFECT</div>' if SUSPENSE is not None else ""}
-  <div id="end" class="clip" data-start="{T_END:.3f}" data-duration="{TOTAL - T_END:.3f}"><div class="a">{E(end_big)}</div><div class="b">{E(end_small)}</div></div>
-  <div id="cta" class="clip" data-start="{T_END + 1.4:.3f}" data-duration="{TOTAL - T_END - 1.4:.3f}"><div id="cta1">Think you can draft better?</div><div id="cta2">Perfect Season is free in BB Sports Games.</div></div>
-  </div><div id="flash"></div>
-</div>
-<script>
-const tl = gsap.timeline({{ paused: true }});
-tl.fromTo("#title", {{ scale: 1.08, transformOrigin: "0% 50%" }}, {{ scale: 1, duration: 0.35, ease: "back.out(2)" }}, 0);
-const PT = {json.dumps(pick_t)}, GT = {json.dumps(game_t)}, WINS = {json.dumps([1 if g["win"] else 0 for g in GAMES])}, NP = {len(PICKS)};
-for (let k = 0; k < NP; k++) {{
-  // Team-season card flips over, then the drafted player lights up in his roster row.
-  tl.fromTo("#c" + k + " .cf", {{ rotationY: -90, scale: 0.92 }}, {{ rotationY: 0, scale: 1, duration: 0.42, ease: "back.out(1.6)" }}, PT[k]);
-  tl.to("#c" + k + " .cf", {{ y: 40, scale: 0.6, opacity: 0, duration: 0.3, ease: "power2.in" }}, PT[k] + {PICK - 0.35:.3f});
-  tl.fromTo("#c" + k + " .cr", {{ opacity: 0, y: 14 }}, {{ opacity: 1, y: 0, duration: 0.3, ease: "back.out(2)" }}, PT[k] + {REVEAL});
-  const RW = PT[k] + {REVEAL + 0.35};
-  tl.fromTo("#p" + k, {{ opacity: 0.55 }}, {{ opacity: 1, duration: 0.3 }}, RW);
-  tl.to("#p" + k + " .q", {{ opacity: 0, duration: 0.15 }}, RW);
-  tl.fromTo("#p" + k + " .pb", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.2 }}, RW);
-  tl.fromTo("#p" + k + " .real", {{ opacity: 0, x: 24 }}, {{ opacity: 1, x: 0, duration: 0.3, ease: "power3.out" }}, RW);
-  tl.fromTo("#p" + k, {{ boxShadow: "0 0 0 0 rgba(212,175,55,0)" }}, {{ boxShadow: "0 0 0 3px rgba(212,175,55,.9)", duration: 0.2, yoyo: true, repeat: 1 }}, RW);
-  tl.call(() => {{ document.getElementById("lbln").textContent = (k + 1) + "/" + NP; }}, [], RW);
-}}
-tl.fromTo("#proj", {{ opacity: 0, scale: 0.9 }}, {{ opacity: 1, scale: 1, duration: 0.3, ease: "back.out(2)" }}, {T_PROJ:.3f});
-let w = 0, l = 0;
-const recs = WINS.map((x) => {{ x ? w++ : l++; return w + "-" + l; }});
-for (let k = 0; k < GT.length; k++) {{
-  const win = WINS[k];
-  tl.fromTo("#g" + k, {{ scale: 0.6, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: 0.22, ease: "back.out(2)" }}, GT[k]);
-  tl.to("#g" + k, {{ backgroundColor: win ? "rgba(46,160,67,.35)" : "rgba(229,72,77,.45)", borderColor: win ? "#2ea043" : "#e5484d", duration: 0.15 }}, GT[k] + 0.12);
-  tl.call(() => {{ document.getElementById("recv").textContent = recs[k]; }}, [], GT[k] + 0.12);
-  if (!win) tl.fromTo("#grid", {{ x: 0 }}, {{ x: 12, duration: 0.05, yoyo: true, repeat: 5, ease: "none", immediateRender: false }}, GT[k] + 0.12);
-}}
-{f'tl.fromTo("#sus", {{ scale: 1.4, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: 0.3, ease: "back.out(2)" }}, {SUSPENSE:.3f});' if SUSPENSE is not None else ""}
-tl.fromTo("#end", {{ scale: 1.35, opacity: 0 }}, {{ scale: 1, opacity: 1, duration: 0.22, ease: "power3.out" }}, {T_END:.3f});
-tl.fromTo("#flash", {{ opacity: 0 }}, {{ opacity: {0.35 if PERFECT else 0.12}, duration: 0.05 }}, {T_END + 0.28:.3f});
-tl.to("#flash", {{ opacity: 0, duration: 0.5 }}, {T_END + 0.33:.3f});
-// The roster leaves before the ending: the invite used to land on top of the names.
-tl.to("#roster", {{ opacity: 0, y: 30, duration: 0.25 }}, {T_END + 1.1:.3f});
-tl.set("#roster", {{ visibility: "hidden" }}, {T_END + 1.36:.3f});
-tl.fromTo("#cta", {{ opacity: 0, y: 30 }}, {{ opacity: 1, y: 0, duration: 0.35, ease: "back.out(2)" }}, {T_END + 1.4:.3f});
-window.__timelines["ps"] = tl;
-</script>
-</template>'''
-os.makedirs(f"{OUT}/compositions", exist_ok=True)
-open(f"{OUT}/compositions/ps.html", "w").write(scene)
-open(f"{OUT}/index.html", "w").write(f'''<!doctype html>
-<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=1080, height=1920" />
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
-<style>* {{ margin:0; padding:0; box-sizing:border-box; }} html,body {{ width:1080px; height:1920px; overflow:hidden; background:#08080a; }} #main {{ position:relative; width:100%; height:100%; }}</style></head>
-<body><div id="main" data-composition-id="main" data-start="0" data-duration="{TOTAL:.3f}" data-width="1080" data-height="1920">
-  <div id="ps" data-composition-id="ps" data-composition-src="compositions/ps.html" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="1" data-track-kind="graphics" data-width="1080" data-height="1920"></div>
-  <audio id="mix" src="assets/mix.wav" data-start="0" data-duration="{TOTAL:.3f}" data-track-index="2" data-volume="1"></audio>
-</div><script>window.__timelines = window.__timelines || {{}}; window.__timelines["main"] = gsap.timeline({{ paused: true }});</script></body></html>''')
-json.dump({"total": TOTAL, "picks": pick_t, "proj": T_PROJ, "season": T_SEASON, "games": game_t, "wins": [1 if g["win"] else 0 for g in GAMES], "suspense": SUSPENSE, "end": T_END, "perfect": PERFECT}, open(f"{OUT}/cues.json", "w"))
-print("total", round(TOTAL, 2))
+
+order = sorted(range(NP), key=lambda k: -worth(PICKS[k]))
+good, bad = order[:2], order[-2:]
+four = [good[0], bad[1], good[1], bad[0]]   # a star, a nobody, a star, a nobody
+rest = [k for k in range(NP) if k not in four]
+low = lambda p: last(p["name"]).lower()
+SAY = [f"ok, {low(PICKS[four[0]])}", f"{low(PICKS[four[1]])}?? we're cooked", f"{low(PICKS[four[2]])}. good.", f"{low(PICKS[four[3]])}. oh no"]
+T_IN, CARD, REST = 2.0, 1.75, 2.6
+pt = [T_IN + k * CARD for k in range(4)]
+T_R = T_IN + 4 * CARD
+T_S = T_R + REST
+# The season in steps: up to the first loss, the loss, up to the next, the record. Never more than two losses told.
+steps, w, l, run = [], 0, 0, 0
+for g in GAMES:
+    if g["win"]:
+        w, run = w + 1, run + 1
+        continue
+    l += 1
+    if l <= 2:
+        if run:
+            steps.append((w, l - 1, [f"won {run} straight" if l == 1 else f"then {run} more"] if run > 1 else ["won one"], 1.7, True))
+        steps.append((w, l, [f"lost {g['them']}-{g['us']}", f"to the {team_said(g['opp'])}"], 2.3, False))
+    run = 0
+steps.append((w, l, ["17-0. all of them." if PERFECT else f"then {run} straight" if run > 1 and l <= 2 else f"finished {REC}"], 1.9, True))
+t, at = T_S + 0.1, []
+for s in steps:
+    at.append(t); t += s[3]
+T_PO = t
+final = ["won it all."] if CHAMP else [f"lost {LOST['them']}-{LOST['us']}", f"to the {team_said(LOST['opp'])}"] if LOST else ["missed the", "playoffs."] if "missed" in told else ["no ring."]
+T_OUT = T_PO + 1.5
+TOTAL = T_OUT + 2.9
+hook = [f"{REC} and", "STILL no ring?"] if not CHAMP else [f"{REC} and a ring.", "with THESE guys?"]
+
+
+def card(k, big=True):
+    p = PICKS[k]; c = full(p["abbr"]); n = p["name"].upper()
+    w_ = 800 if big else 410
+    return (f'<div class="ph" style="background:radial-gradient(circle at 50% 40%, {shade(c, 1.45)}, {shade(c, .62)})">{shirt(p["abbr"], p["name"], "", 560 if big else 270)}<div class="yr">{p["season"]}</div></div>'
+            f'<div class="nm" style="font-size:{min(150 if big else 96, int((w_ - 60) / (len(n if big else last(p["name"])) * .42)))}px">{E(n if big else last(p["name"]).upper())}</div>')
+
+
+body = ('<div id="wood"></div>' +
+        f'<div class="clip" id="s0b" data-start="0" data-duration="{T_IN + 0.3:.3f}" {FREE}><div class="bd"><div class="fl{" s" if len(REC.split("-")[0]) > 1 else ""}">{REC.split("-")[0]}</div><div class="ds"></div><div class="fl">{REC.split("-")[1]}</div></div></div>' +
+        "".join(f'<div class="card clip" id="c{i}" data-start="{pt[i]:.3f}" data-duration="{CARD + (0.3 if i < 3 else 0.3):.3f}" {FREE}>{card(k)}</div>' for i, k in enumerate(four)) +
+        f'<div class="clip" id="rs" data-start="{T_R:.3f}" data-duration="{REST + 0.2:.3f}" {FREE}>' + "".join(f'<div class="card sm" id="r{i}" style="left:{X + (i % 2) * 430}px; top:{400 + (i // 2) * (530 if len(rest) <= 4 else 360)}px">{card(k, False)}</div>' for i, k in enumerate(rest[:4])) + "</div>" +
+        f'<div class="clip" id="ss" data-start="{T_S:.3f}" data-duration="{TOTAL - T_S:.3f}" {FREE}><div class="bd" id="bd"><div class="fl" id="fw">0</div><div class="ds"></div><div class="fl" id="fl">0</div></div></div>' +
+        typed("open", hook, 150, 112, "y", clip=(0, T_IN)) +
+        typed("rule", [f"{NP} random guys,", "one team"], 110, MAIN, clip=(T_IN, T_R - T_IN)) +
+        "".join(typed(f"sy{i}", SAY[i], 1490, MAIN, "y", clip=(pt[i] + 0.35, CARD - 0.35), up=True) for i in range(4)) +
+        typed("re", ["and these"], 200, 120, clip=(T_R, REST)) +
+        typed("can", ["can it go 17-0?"], 170, MAIN, clip=(T_S, T_PO - T_S)) +
+        typed("sim", "played in our season simulator", 1480, SOURCE, clip=(T_S, T_PO - T_S)) +
+        "".join(typed(f"st{i}", s[2], 1030, 104, "" if s[4] else "y", clip=(at[i], s[3])) for i, s in enumerate(steps)) +
+        typed("po", ["then the", "playoffs"], 110, MAIN, clip=(T_PO, TOTAL - T_PO)) + typed("end", final, 1030, 112, "y", clip=(T_OUT, TOTAL - T_OUT)) + '<div id="red"></div>')
+css = fonts(OUT, ("bebas-neue-latin-400.woff2", "Bebas Neue", 400)) + f"""
+#wood {{ position:absolute; inset:0; background-color:#c48a52; background-image:repeating-linear-gradient(90deg, rgba(94,52,20,.5) 0 6px, transparent 6px 216px), repeating-linear-gradient(91deg, rgba(255,226,180,.16) 0 9px, transparent 9px 31px, rgba(94,52,20,.1) 31px 37px, transparent 37px 58px); }}
+#wood::after {{ content:""; position:absolute; inset:0; background:radial-gradient(circle at 45% 36%, rgba(255,240,210,.38), rgba(60,28,6,.34) 82%); }}
+.card {{ position:absolute; left:100px; top:400px; width:800px; height:800px; background:#fbf6e6; border-radius:26px; padding:24px; box-sizing:border-box; box-shadow:0 26px 46px rgba(50,22,4,.5); }}
+.card.sm {{ width:410px; height:{500 if len(rest) <= 4 else 340}px; padding:14px; border-radius:18px; }}
+.ph {{ position:relative; height:604px; border-radius:14px; overflow:hidden; text-align:center; }} .sm .ph {{ height:{370 if len(rest) <= 4 else 220}px; }}
+.ph svg {{ margin-top:22px; }} .sm .ph svg {{ margin-top:10px; }}
+.yr {{ position:absolute; left:0; bottom:0; padding:0 24px; border-radius:0 20px 0 0; background:{INK}; color:#fff; font-family:"Bebas Neue"; font-size:230px; line-height:.98; }} .sm .yr {{ font-size:120px; padding:0 14px; }}
+.nm {{ height:148px; line-height:162px; text-align:center; font-family:"Bebas Neue"; color:{INK}; white-space:nowrap; }} .sm .nm {{ height:96px; line-height:110px; }}
+#ss, #s0b, #rs {{ position:absolute; inset:0; }}
+.bd {{ position:absolute; left:{X}px; top:420px; width:{W}px; height:570px; background:#15171c; border-radius:30px; box-shadow:0 26px 46px rgba(50,22,4,.5), inset 0 0 0 12px #2b2f38; display:flex; align-items:center; justify-content:center; gap:34px; }}
+#s0b .bd {{ top:520px; }}
+.fl {{ width:330px; height:450px; border-radius:20px; background:linear-gradient(180deg, #343944 0 49.4%, #0c0d10 49.4% 50.6%, #2a2e37 50.6%); color:#fff; font-family:"Bebas Neue"; font-size:430px; line-height:480px; text-align:center; letter-spacing:-.03em; }} .fl.s {{ font-size:330px; }}
+.ds {{ width:60px; height:22px; background:#fff; border-radius:6px; }}
+#red {{ position:absolute; inset:0; background:{RED}; opacity:0; }}
+"""
+js, ev = "", []
+for i in range(4):
+    lean = (-2.0, 1.6, -1.2, 2.2)[i]
+    js += f'tl.fromTo("#c{i}", {{ x: 1100, rotation: 14 }}, {{ x: 0, rotation: {lean}, duration: 0.32, ease: "power3.out" }}, {pt[i]:.3f});\n'
+    ev += [[pt[i], "swish", 0.8], [pt[i] + 0.35, "pop", 0.6]]
+for i in range(len(rest[:4])):
+    js += f'tl.fromTo("#r{i}", {{ x: {-1100 if i % 2 == 0 else 1100} }}, {{ x: 0, rotation: {(-2, 1.5, 1.2, -1.6)[i]}, duration: 0.34, ease: "power3.out" }}, {T_R + i * 0.07:.3f});\n'
+ev += [[T_R, "swish"], [T_S, "whoosh"]]
+js += f'tl.fromTo("#bd", {{ y: -1000 }}, {{ y: 0, duration: 0.3, ease: "power3.out" }}, {T_S - 0.0:.3f});\n'
+pw = pl = 0
+for i, (w, l, _, dur, ok) in enumerate(steps):
+    # the wins count up one by one inside their step, then stand
+    n = w - pw
+    for q in range(n):
+        v, u = pw + q + 1, at[i] + 0.15 + (q + 1) * min(0.11, 0.9 / n)
+        js += f'tl.set("#fw", {{ textContent: "{v}"{", fontSize: 330" if v > 9 else ""} }}, {u:.3f});\n'
+        ev.append([u, "tick", 0.8])
+    if l != pl:
+        js += f'tl.set("#fl", {{ textContent: "{l}" }}, {at[i] + 0.08:.3f});\ntl.fromTo("#red", {{ opacity: 0.8 }}, {{ opacity: 0, duration: 0.6, immediateRender: false }}, {at[i] + 0.08:.3f});\ntl.fromTo("#bd", {{ x: 0 }}, {{ x: 22, duration: 0.05, yoyo: true, repeat: 7, immediateRender: false }}, {at[i] + 0.08:.3f});\n'
+        ev += [[at[i] + 0.1, "buzz"], [at[i] + 0.1, "impact"]]
+    pw, pl = w, l
+if not CHAMP:
+    js += f'tl.fromTo("#red", {{ opacity: 0.85 }}, {{ opacity: 0, duration: 0.7, immediateRender: false }}, {T_OUT:.3f});\ntl.to("#bd", {{ rotation: -4, y: 30, duration: 0.35, ease: "bounce.out" }}, {T_OUT:.3f});\n'
+    ev.append([T_OUT, "buzz"])
+ev += [[T_PO, "riser:1.4", 0.7], [T_OUT, "impact"]] + ([[T_OUT, "crowd:2.4"]] if CHAMP else [])
+write(OUT, "ps", css, body, js, TOTAL, ev, [(T_PO, T_OUT)])

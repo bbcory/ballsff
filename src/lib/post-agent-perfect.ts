@@ -18,6 +18,9 @@ export interface PerfectEpisode {
   perfect: boolean;
   /** "Lost to the 2019 Ravens in game 6" / playoffs line; written by the code, not the model. */
   endLine: string;
+  champion: boolean;
+  /** The playoff game that ended it. */
+  last?: { opp: string; us: number; them: number };
 }
 
 export function perfectEpisode(index: PackIndex, seed: number, ep: number): PerfectEpisode | null {
@@ -54,5 +57,8 @@ export function perfectEpisode(index: PackIndex, seed: number, ep: number): Perf
     const o = spinLabel(index, g.opp);
     endLine = `First loss: game ${first + 1}, ${g.us}-${g.them} to the ${o.season} ${o.name}.${result.playoffs ? ` ${result.playoffs}.` : ""}`;
   } else endLine = result.playoffs ?? "";
-  return { ep, picks, projected: `${p.wins}-${p.losses}`, games, record: result.record, perfect: result.perfect, endLine: endLine.replace(/\.\./g, ".") };
+  // The game it ended with, when the playoffs were lost: the last thing the video shows.
+  const out = result.season.champion ? undefined : result.season.playoffs?.at(-1)?.games.at(-1), by = out && spinLabel(index, out.opp);
+  const last = out && by ? { opp: `'${String(by.season).slice(2)} ${by.abbr}`, us: out.us, them: out.them } : undefined;
+  return { ep, picks, champion: result.season.champion, ...(last ? { last } : {}), projected: `${p.wins}-${p.losses}`, games, record: result.record, perfect: result.perfect, endLine: endLine.replace(/\.\./g, ".") };
 }

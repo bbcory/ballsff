@@ -1,75 +1,80 @@
 {
-  "players": {
-    "CeeDee Lamb": {
-      "team": "DAL",
-      "img": "assets/heads/4241389.png",
-      "ppg": 22.6,
-      "pts": 293.5,
-      "gp": 13,
-      "ok": true
-    },
-    "Carnell Tate": {
-      "team": "TEN",
-      "img": "assets/heads/4871023.png",
-      "ppg": 15.2,
-      "pts": 167.1,
-      "gp": 11,
-      "ok": true
-    },
-    "Puka Nacua": {
-      "team": "LA",
-      "img": "assets/heads/4426515.png",
-      "ppg": 24.8,
-      "pts": 173.6,
-      "gp": 7,
-      "ok": true
-    },
-    "Garrett Wilson": {
-      "team": "NYJ",
-      "img": "assets/heads/4569618.png",
-      "ppg": 13.1,
-      "pts": 157.2,
-      "gp": 12,
-      "ok": true
-    },
-    "Jaxon Smith-Njigba": {
-      "team": "SEA",
-      "img": "assets/heads/4430878.png",
-      "ppg": 25.9,
-      "pts": 337.3,
-      "gp": 13,
-      "ok": true
-    }
+ "players": {
+  "Chris Olave": {
+   "team": "NO",
+   "img": "",
+   "ppg": 16.6,
+   "pts": 215.8,
+   "gp": 13,
+   "number": "12",
+   "ok": true
   },
-  "order": [
-    [
-      "CeeDee Lamb",
-      1,
-      "Easy. He's my #1."
-    ],
-    [
-      "Carnell Tate",
-      4,
-      "Rookie. #4 feels right."
-    ],
-    [
-      "Puka Nacua",
-      2,
-      "Ok... #2."
-    ],
-    [
-      "Garrett Wilson",
-      5,
-      "Bottom spot."
-    ],
-    [
-      "Jaxon Smith-Njigba",
-      3,
-      "ONLY #3 LEFT"
-    ]
+  "Christian Watson": {
+   "team": "GB",
+   "img": "",
+   "ppg": 18.2,
+   "pts": 236.6,
+   "gp": 13,
+   "number": "9",
+   "ok": true
+  },
+  "Matthew Golden": {
+   "team": "GB",
+   "img": "",
+   "ppg": 17.8,
+   "pts": 231.4,
+   "gp": 13,
+   "number": "0",
+   "ok": true
+  },
+  "Ja'Marr Chase": {
+   "team": "CIN",
+   "img": "",
+   "ppg": 19.1,
+   "pts": 248.3,
+   "gp": 13,
+   "number": "1",
+   "ok": true
+  },
+  "Tee Higgins": {
+   "team": "CIN",
+   "img": "",
+   "ppg": 17.4,
+   "pts": 191.4,
+   "gp": 11,
+   "number": "5",
+   "ok": true
+  }
+ },
+ "order": [
+  [
+   "Chris Olave",
+   2,
+   "#2 feels right."
   ],
-  "position": "WR",
-  "season": 2026,
-  "episode": 1,
-  "through": 14
+  [
+   "Christian Watson",
+   4,
+   "Putting him #4."
+  ],
+  [
+   "Matthew Golden",
+   5,
+   "#5. Next."
+  ],
+  [
+   "Ja'Marr Chase",
+   1,
+   "Gotta be #1."
+  ],
+  [
+   "Tee Higgins",
+   3,
+   "ONLY #3 LEFT"
+  ]
+ ],
+ "position": "WR",
+ "season": 2026,
+ "episode": 1,
+ "through": 14
 }

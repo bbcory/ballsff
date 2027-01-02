@@ -397,7 +397,10 @@ export function spoils(text: string, name: string) {
 export function playBracket(weeks: Array<Map<number, number>>, playedWeeks: number[], rand: () => number) {
   const log: Array<[number, number, number, number, number, number]> = [];
   const game = (a: number, b: number) => {
-    const week = playedWeeks[Math.floor(rand() * playedWeeks.length)]!;
+    // No week twice, and only weeks both of them played: a week off counted as 0 read as broken (Jan 1 2027).
+    const left = playedWeeks.filter((w) => !log.some((g) => g[2] === w)), played = left.filter((w) => weeks[a]?.has(w) && weeks[b]?.has(w));
+    const from = played.length ? played : left.length ? left : playedWeeks;
+    const week = from[Math.floor(rand() * from.length)]!;
     const pa = round1(weeks[a]?.get(week) ?? 0), pb = round1(weeks[b]?.get(week) ?? 0);
     const win = pa > pb ? a : pb > pa ? b : Math.min(a, b);
     log.push([a, b, week, pa, pb, win]);

@@ -447,18 +447,26 @@ function buildBlindRank(row: QueueRow, snap: Snapshot, recent: Set<string>, epis
   return { fail: why };
 }
 
+/** The jersey numbers, where they are known: the video draws every player's jersey. */
+async function numbered(built: Built | BuildFail, snap: Snapshot): Promise<Built | BuildFail> {
+  const bios = "fail" in built ? null : await playerBios().catch(() => null);
+  if ("fail" in built || !bios) return built;
+  for (const [name, p] of Object.entries((built.data as { players: Record<string, { number?: string }> }).players)) {
+    const espn = snap.pool.players.find((x) => x.name === name)?.espnId, jersey = espn ? bios[espn]?.jersey : "";
+    if (jersey) p.number = jersey;
+  }
+  return built;
+}
+
 function blindRankAt(pos: string, row: QueueRow, snap: Snapshot, recent: Set<string>, episode: number, through: number): Built | BuildFail {
   const pool = snap.pool.players.filter((p) => p.pos === pos && p.games >= 5 && p.ppg > 0).sort((a, b) => b.ppg - a.ppg).slice(0, pos === "QB" || pos === "TE" ? 18 : 36);
   if (pool.length < 10) return { fail: `Not enough ${pos}s with 5+ games for Blind Rank.` };
   const rand = seeded(daySeed(row.day, 77));
-  // One from each fifth of the top group, so the five are spread out and the order isn't obvious.
-  const bands = 5, size = Math.floor(pool.length / bands);
-  const chosen: LabPlayer[] = [];
-  for (let b = 0; b < bands; b++) {
-    const band = pool.slice(b * size, (b + 1) * size).filter((p) => !recent.has(p.id));
-    const p = band[Math.floor(rand() * band.length)];
-    if (p) chosen.push(p);
-  }
+  // Five who score about the same, so people fight over the order (spread out, it sorted itself: graders, Jan 1 2027).
+  const fresh = pool.slice(0, pos === "QB" || pos === "TE" ? 14 : 24).filter((p) => !recent.has(p.id));
+  const from = Math.floor(rand() * Math.max(1, fresh.length - 7));
+  const near = fresh.slice(from, from + 8), chosen: LabPlayer[] = [];
+  while (chosen.length < 5 && near.length) chosen.push(near.splice(Math.floor(rand() * near.length), 1)[0]!);
   if (chosen.length < 5) return { fail: "Couldn't find five fresh players for Blind Rank." };
   for (let i = chosen.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [chosen[i], chosen[j]] = [chosen[j]!, chosen[i]!]; }
   const slots = blindSlots(chosen.map((p) => p.value), pool.map((p) => p.value));
@@ -875,7 +883,7 @@ export async function writeDue(now = Date.now(), max = 4) {
           : template === "list" ? await buildList(row, v, fc, recent, timing, sense)
           : template === "trade" ? buildTrade(row, v, fc, recent, timing, picks, packageValue)
           : template === "fleece-or-fair" ? buildFleece(row, v, fc, recent, timing, picks, await episode(template))
-          : template === "blind-rank" ? buildBlindRank(row, v, recent, await episode(template), through)
+          : template === "blind-rank" ? await numbered(buildBlindRank(row, v, recent, await episode(template), through), v)
           : template === "random-week-bracket" ? buildBracket(row, v, await episode(template), through)
           : template === "guess-the-player" ? await buildGuess(row, v, recent, await episode(template))
           : template === "perfect-season" ? await buildPerfect(row, await episode(template))

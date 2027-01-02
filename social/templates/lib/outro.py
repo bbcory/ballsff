@@ -43,7 +43,10 @@ def add(video, out, name, over=0.0):
     at = end - over
     hold = LONG - over
     total = at + LONG
-    soft = f"gblur=sigma={w / 1080 * 16:.1f},lutyuv=y='16+(val-16)*0.3':u='128+(val-128)*0.3':v='128+(val-128)*0.3'"
+    # A dark picture is hardly dimmed, a white one well: the words are white (Jan 1: "over the bright court, less dark").
+    seen = subprocess.run([FF, "-v", "error", "-ss", f"{max(0, at - 0.1):.3f}", "-i", video, "-frames:v", "1", "-vf", "scale=1:1:flags=area,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+    dim = min(0.72, max(0.42, 60 / max(1, seen[0] if seen else 140)))
+    soft = f"gblur=sigma={w / 1080 * 16:.1f},lutyuv=y='16+(val-16)*{dim:.2f}':u='128+(val-128)*0.5':v='128+(val-128)*0.5'"
     rise = f"{h / 1920 * 40:.1f}*pow(1-min(1,max(0,(t-{at + 0.1:.3f})/0.32)),3)"
     # (All of it in the video's own color format: in RGB this ffmpeg left a black strip down the right edge, Jan 1 2027.)
     graph = ";".join([
