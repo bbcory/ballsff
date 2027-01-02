@@ -67,9 +67,9 @@ describe.skipIf(!python)("labels follow the episode", () => {
     expect(html).not.toMatch(/WRs|\bWR\b|(?<![\w#])2026/);
   });
 
-  it("a WR bracket says WRs and its own episode", () => {
+  it("a WR bracket says WRs and its own season (the episode number is no longer on it, Jan 2 2027)", () => {
     const html = build("random-week-bracket", { ...example("random-week-bracket"), position: "WR", season: 2027, episode: 4 });
-    expect(html).toContain("2027 WRs · EPISODE 4");
-    expect(html).not.toMatch(/RBs|(?<![\w#])2026|EPISODE 1\b/);
+    expect(html).toContain("2027 WRs");
+    expect(html).not.toMatch(/RBs|(?<![\w#])2026|EPISODE/);
   });
 });

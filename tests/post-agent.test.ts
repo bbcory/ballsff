@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  allowedNumbers, blindSlots, gameDayTime, INFO_TEMPLATES, checkPost, easternToUtc, initials, lateWindowFor, lateWindowMs, normalizeSettings, ordinal, planDay, playBracket, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, writeFrom,
+  allowedNumbers, blindSlots, bracketWeeks, drawBracket, gameDayTime, INFO_TEMPLATES, checkPost, easternToUtc, initials, lateWindowFor, lateWindowMs, normalizeSettings, ordinal, planDay, playBracket, seeded, spoils, summaryLine, teamAccent, teamColor, tradeStamp, writeFrom,
 } from "../src/lib/post-agent";
 
 describe("planDay", () => {
@@ -95,15 +95,53 @@ describe("checkPost", () => {
 });
 
 describe("episodes", () => {
+  // Eight men over ten weeks; each has his own bye, one is hurt for three weeks.
+  const ten = Array.from({ length: 10 }, (_, i) => i + 1);
+  const league = Array.from({ length: 8 }, (_, i) => new Map(ten.filter((w) => w !== i + 1 && !(i === 2 && w > 7)).map((w) => [w, ((i * 7 + w * 11) % 29) + i / 10])));
   it("plays a full 8-player bracket deterministically", () => {
-    const weeks = Array.from({ length: 8 }, (_, i) => new Map([[1, 10 + i], [2, 30 - i], [3, 0]]));
-    const a = playBracket(weeks, [1, 2, 3], seeded(5));
-    const b = playBracket(weeks, [1, 2, 3], seeded(5));
+    const a = drawBracket(league, ten, seeded(5))!;
+    const b = drawBracket(league, ten, seeded(5))!;
     expect(a).toEqual(b);
     expect(a.log).toHaveLength(7);
     const final = a.log[6]!;
     expect(a.champ).toBe(final[5]);
     for (const [x, y, , px, py, w] of a.log) expect(w).toBe(px > py ? x : py > px ? y : Math.min(x, y));
+  });
+  it("draws weeks both played, one exception in about a third of the brackets, never in the final, no week twice", () => {
+    let withOne = 0;
+    for (let s = 1; s <= 1500; s++) {
+      const r = drawBracket(league, ten, seeded(s * 13))!;
+      expect(new Set(r.log.map((g) => g[2])).size).toBe(7);
+      const gaps = r.log.map(([x, y, w]) => [x, y].filter((p) => !league[p]!.has(w)));
+      expect(gaps.filter((g) => g.length).length).toBeLessThanOrEqual(1);
+      expect(gaps[6]).toEqual([]);
+      // What the data says about it is what happened, and whoever played goes through.
+      r.off.forEach((who, k) => { expect(gaps[k]).toEqual(who === null ? [] : [who]); if (who !== null) expect(r.log[k]![5]).not.toBe(who); });
+      if (gaps.some((g) => g.length)) withOne++;
+    }
+    expect(withOne / 1500).toBeGreaterThan(0.27);
+    expect(withOne / 1500).toBeLessThan(0.39);
+  });
+  it("draws without looking at who wins: turned upside down, the same weeks come up in round one", () => {
+    const all = Array.from({ length: 16 }, (_, i) => i + 1), season = Array.from({ length: 8 }, (_, i) => new Map(all.filter((w) => w !== i + 5).map((w) => [w, ((i * 7 + w * 11) % 29) + i / 10])));
+    const flipped = season.map((m) => new Map([...m].map(([w, p]) => [w, 100 - p])));
+    for (let s = 1; s <= 60; s++) expect(playBracket(flipped, all, seeded(s))!.log.slice(0, 4).map((g) => g[2])).toEqual(playBracket(season, all, seeded(s))!.log.slice(0, 4).map((g) => g[2]));
+  });
+  it("says it can't when the weeks run out, instead of using one twice", () => {
+    expect(drawBracket(league, [1, 2, 3, 4, 5, 6], seeded(3))).toBeNull();
+  });
+  it("tells a bye from a man who was out, and a real 0.0 from both", () => {
+    const teams = Array.from({ length: 20 }, (_, i) => `T${i}`), games = [1, 2, 3, 4, 5].flatMap((week) => teams.filter((_, i) => i % 2 === 0).map((home) => ({ week, home, away: `T${Number(home.slice(1)) + 1}` })).filter((g) => !(week === 2 && g.home === "T0")));
+    const row = (w: number, ppr: number, team = "T0") => ({ w, ppr, team }) as never;
+    const intel = { games, usage: { a: [row(1, 12), row(5, 8)], b: [row(1, 9)], c: [row(1, 5, "T4"), row(4, 6)] }, extra: { a: { snap: { 1: 80, 4: 55, 5: 70 }, rz: {}, gl: {} }, c: { snap: { 1: 60, 4: 66 }, rz: {}, gl: {} } } };
+    const a = bracketWeeks({ id: "a", team: "T0" }, intel, 5);
+    expect([...a.points].sort((x, y) => x[0] - y[0])).toEqual([[1, 12], [4, 0], [5, 8]]);   // week 4: on the field, no ball
+    expect(a.why(2)).toBe("bye");
+    expect(a.why(3)).toBe("out");
+    // No snaps on record: nobody says "hurt".
+    expect(bracketWeeks({ id: "b", team: "T0" }, intel, 5).why(3)).toBe("none");
+    // He was traded after week 1: his old team's games count until then.
+    expect(bracketWeeks({ id: "c", team: "T0" }, intel, 5).why(2)).toBe("out");
   });
   it("places blind-rank players in five different slots, best grade highest", () => {
     const pool = Array.from({ length: 30 }, (_, i) => 99 - i * 2);

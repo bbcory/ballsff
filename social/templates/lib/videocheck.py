@@ -9,10 +9,10 @@ import numpy as np
 W, H, FPS = 108, 192, 30
 
 
-def frames(path):
-    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-vf", f"fps={FPS},scale={W}:{H}:flags=area,format=gray",
+def frames(path, fmt="gray"):
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", path, "-vf", f"fps={FPS},scale={W}:{H}:flags=area,format={fmt}",
                           "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, np.uint8).reshape(-1, H, W)
+    return np.frombuffer(raw, np.uint8).reshape(-1, H, W) if fmt == "gray" else np.frombuffer(raw, np.uint8).reshape(-1, H, W, 3).max(3)
 
 
 def problems(path):
@@ -23,6 +23,9 @@ def problems(path):
     # The background's own brightness: the empty strip down the right side and along the bottom.
     edge = np.concatenate([f[:, 150:186].reshape(len(f), -1), f[:, 20:140, 98:].reshape(len(f), -1)], axis=1)
     back = np.median(edge, axis=1)
+    # Near-black in every color: a cut from a dark red screen to a light blue one is no white flash (the bright templates, Jan 2027).
+    m = frames(path, "rgb24")
+    black = np.maximum(np.median(m[:, 150:186].reshape(len(m), -1), axis=1), np.median(m[:, 20:70, 98:].reshape(len(m), -1), axis=1))   # bottom and top: both
     out, n = [], len(f)
     i = 6
     while i < n - 12:
@@ -36,7 +39,7 @@ def problems(path):
     i = 6
     while i < n - 30:
         rise = back[i] - back[i - 1]
-        if rise > 25 and back[i - 1] < 60 and (back[i + 3:i + 30] < back[i - 1] + 4).any() :
+        if rise > 25 and back[i - 1] < 60 and black[i - 1] < 75 and (back[i + 3:i + 30] < back[i - 1] + 4).any() :
             out.append(("veil", i / FPS, f"the whole background jumps {int(rise)} lighter, then back"))
             i += 30
         i += 1

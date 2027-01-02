@@ -8,7 +8,7 @@ Five episode templates for 9:16 TikTok videos (1080x1920, 30 fps, H.264 + AAC). 
 | guess-the-player | Guess the Player | 26.0 s |
 | blind-rank | Blind Rank | 33.6 s |
 | fleece-or-fair | Fleece or Fair (trade verdict) | 19.3 s |
-| random-week-bracket | Random Week Bracket | 31.3 s |
+| random-week-bracket | Random Week Bracket | ~27-30 s |
 
 ### Batch 2 (Dec 16, 2026): ten more, picked from research on ~1,400 breakout fantasy/sports TikToks
 
@@ -81,3 +81,9 @@ Built from the app's own data with the checks in `src/lib/post-agent-videos/info
 | intel-report | Intel Report (3 things to know) | ~26 s |
 | start-sit | Start/Sit in 30 Seconds | ~30 s |
 | waiver-wire | Waiver Wire Rundown | ~29 s |
+
+### Random Week Bracket, second version (Jan 2, 2027)
+
+Cory's best TikTok so far, and "it keeps throwing people on bye". The draw (`playBracket`, `drawBracket` in `src/lib/post-agent.ts`): a week both really played, no week twice, and in about one bracket of three a single matchup (never the final) in which one of them didn't; the video then says ON BYE, WAS OUT or NO STATS, whichever is true. Nothing in the draw looks at who would win.
+
+The look: a gold reel that is already spinning in the first picture and stops hard, two team panels that fill with the points, the bracket filling below down to TikTok's bar. A close matchup runs slowly, a blowout is short, and before the final there is one pause to call it. The ending is `lib/outro.py` ("All this and more in").

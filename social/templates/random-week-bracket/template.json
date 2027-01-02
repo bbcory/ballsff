@@ -1,19 +1,21 @@
 {
   "id": "random-week-bracket",
   "title": "Random Week Bracket",
-  "what": "8-player bracket; each matchup pulls a random real week for both players and the higher score advances (byes score 0), down to a champion.",
+  "what": "8-player bracket; a big reel spins a real week of this season for each matchup, the higher score moves on, down to a champion. Nearly always a week both played; where one didn't, the video says why.",
   "formats": [
     "story"
   ],
   "size": "1080x1920",
   "fps": 30,
-  "video_seconds_sample": 31.3,
+  "video_seconds_sample": 27.7,
   "length_note": "Length is computed from the data (timings are derived in build.py), so it varies a little per episode.",
   "fields": {
-    "players": "array of 8 {name, team, ppg, img}, seeded by ppg",
+    "players": "array of 8 {name, team, ppg, number?}, seeded by ppg",
     "log": "array of 7 matches [a_index, b_index, week, a_pts, b_pts, winner_index]; first 4 are round 1, next 2 semis, last is the final",
+    "off": "array of 7: null, or {who: player index, why: bye | out | none} for the matchup in which he didn't play (at most one, never the final)",
+    "through": "last finished week (what the reel can show)",
     "champ": "index of the champion in players"
   },
-  "data_sources": "players: top 8 at a position by PPG from player_stats. Weekly points per week: player_stats.pts_ppr by week (0 for bye/inactive). Random weeks come from a seeded RNG so an episode can be rebuilt exactly.",
+  "data_sources": "players: top 8 at a position by PPG. Weekly points: the Lab's weekly usage rows; a man on the field without a stat line counts as played with 0.0. bye / out: schedule and snaps (src/lib/post-agent.ts bracketWeeks). The weeks: drawBracket, seeded, so an episode can be rebuilt exactly.",
   "example": "example.json"
 }
