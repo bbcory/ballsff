@@ -9,7 +9,6 @@ from frame import E, load, need, write
 out, ep = load(__file__)
 R = ep["rounds"]
 need(len(R) == 3, "three picks")
-need(len(ep["question"]) == 4, "four short lines")
 need(round(sum(r["pts"] for r in R), 1) == ep["total"], "total is the picks added up")
 need(round(sum(r["best"]["pts"] for r in R), 1) == ep["right"], "right is the best of each three added up")
 need(len([r for r in R if r.get("auto")]) == 1, "one pick times out")
@@ -29,6 +28,7 @@ css = """
 .card { position:absolute; left:60px; width:960px; border-radius:28px; border:8px solid #fff; box-sizing:border-box; box-shadow:0 22px 34px rgba(0,0,0,.55); }
 .pill { left:90px; width:900px; background:#fff; color:#111; border-radius:80px; line-height:160px; }
 .scr { display:none; }
+.tap { position:absolute; width:220px; height:220px; border-radius:110px; border:16px solid #fff; background:rgba(255,255,255,.55); box-sizing:border-box; display:none; }
 """
 cues, js = [], []
 def on(sel, t): js.append(f'tl.set("{sel}", {{ display:"block" }}, {t:.3f});')
@@ -42,23 +42,20 @@ cells = "".join(f'<div style="position:absolute;left:{20 + c * 106}px;top:{200 +
                 for r in range(11) for c in range(10))
 body = [f'<div class="abs" style="background:#4a2f1c"></div><div class="abs" style="filter:blur(14px);opacity:.5">{cells}</div><div class="abs" style="background:rgba(12,8,5,.55)"></div>']
 
-# --- the question
-body.append('<div class="abs" id="q">' + T(ep["question"][0], 380, 240) + T(ep["question"][1], 660, 220, "color:#ffd84d")
-            + T(ep["question"][2], 950, 220, "color:#ff4d5e") + T(ep["question"][3], 1180, 220, "color:#ff4d5e") + '</div>')
+t = 0.0
 cues.append([0.05, "impact", 1.0])
-t = 2.0
-off("#q", t); cues.append([t, "whoosh", 1.0])
-
 for r, rd in enumerate(R):
     auto = rd.get("auto")
-    html = [f'<div class="abs scr" id="p{r}">', I(f'round {rd["round"]} · pick {rd["pick_no"]}', 200, 72),
-            '<div style="position:absolute;left:350px;top:310px;width:380px;height:240px;background:#0b0b0b;border:8px solid #444;border-radius:24px"></div>']
+    html = [f'<div class="abs{" scr" if r else ""}" id="p{r}">', I(ep["headline"] if r == 0 else f'round {rd["round"]} · pick {rd["pick_no"]}', 200, 96 if r == 0 else 72),
+            '<div style="position:absolute;left:350px;top:340px;width:380px;height:240px;background:#0b0b0b;border:8px solid #444;border-radius:24px"></div>']
     for n in (3, 2, 1):
-        html.append(f'<div class="t scr" id="k{r}_{n}" style="top:314px;font-size:200px;color:#ff3b30" {A}>0:0{n}</div>')
+        html.append(f'<div class="t scr" id="k{r}_{n}" style="top:344px;font-size:200px;color:#ff3b30" {A}>0:0{n}</div>')
     for j, (name, pos, team) in enumerate(rd["choices"]):
-        html.append(f'<div class="card" id="c{r}_{j}" style="top:{600 + j * 290}px;height:262px;background:{TEAM[team]}">'
+        html.append(f'<div class="card" id="c{r}_{j}" style="top:{620 + j * 282}px;height:262px;background:{TEAM[team]}">'
                     f'<div class="t" style="width:944px;top:8px;font-size:{fit(name, 150, 880)}px" {A}>{E(name)}</div>'
                     f'<div class="i" style="width:944px;top:162px;font-size:72px" {A}>{pos} · {team}</div></div>')
+    if not auto:
+        html.append(f'<div class="tap" id="tap{r}" style="left:700px;top:{640 + rd["pick"] * 282}px"></div>')
     body.append("".join(html) + '</div>')
     on(f"#p{r}", t)
     for k, n in enumerate((3, 2, 1)):
@@ -86,6 +83,9 @@ for r, rd in enumerate(R):
                 js.append(f'tl.to("#c{r}_{o}", {{ opacity:0.15, duration:0.1 }}, {t:.3f});')
         fx(f'#c{r}_{rd["pick"]}', "scale:1.06", "scale:1", t, 0.25, "back.out(3)")
         cues.append([t, "slap", 1.0])
+        on(f"#tap{r}", t)
+        fx(f"#tap{r}", "scale:1.8", "scale:0.8", t, 0.22, "power2.in")
+        fx(f"#tap{r}", "scale:0.8, opacity:1", "scale:1.5, opacity:0", t + 0.3, 0.45)
         t += 0.8
         off(f"#p{r}", t)
     head = f'you took {rd["short"]}'
@@ -102,7 +102,7 @@ body.append('<div class="abs scr" id="end">' + I("how bad?", 210, 96) + T(f'{ep[
             + f'<div class="scr" id="cl">{I(ep["closer"], 1300, 72, "", "pill")}</div>' + I(ep["through"], 1500, 44, "color:#d8cec2") + '</div>')
 on("#end", t); cues.append([t, "slap", 0.8])
 on("#rt", t + 0.7); cues.append([t + 0.7, "ding", 1.0])
-on("#cl", t + 1.6); cues.append([t + 1.6, "pop", 1.0])
-TOTAL = t + 2.8
+on("#cl", t + 1.0); cues.append([t + 1.0, "pop", 1.0])
+TOTAL = t + 2.6
 
 write(out, "draft_clock", css, "\n".join(body), "\n".join(js), TOTAL, {"events": cues, "quiet": []})

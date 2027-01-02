@@ -126,6 +126,20 @@ function moment(f: Facts, p: Pick) {
 
 const TT = "#fantasyfootball #nfl #bbsports";
 
+function draftClock(_f: Facts, p: Pick) {
+  return { caption: fit(`${p(["Three seconds a pick. What could go wrong.", "The clock does things to people.", "Draft night, no time to think."])} ${p(["Who are you taking?", "Worst autopick you ever got?", "Which pick would you take back?"])} ${TT}`, LIMITS["draft-clock"]["caption"]!) };
+}
+
+function tradeChain(f: Facts, p: Pick) {
+  const chain = arr(f["chain"]);
+  const from = String(chain[0]?.["name"] ?? "a bench guy"), to = String(chain[chain.length - 1]?.["name"] ?? "a star");
+  return { caption: fit(`Can ${from} turn into ${to}? ${p(["Which trade do you veto?", "Would your league let this through?", "Rate the worst one."])} ${TT}`, LIMITS["trade-chain"]["caption"]!) };
+}
+
+function fourDoors(f: Facts, p: Pick) {
+  return { caption: fit(`Four ${String(f["position"] ?? "player")}s, one bust. ${p(["Pick your door before they open.", "Call your door in the comments.", "Which door are you?"])} ${TT}`, LIMITS["four-doors"]["caption"]!) };
+}
+
 function fleece(f: Facts, p: Pick) {
   const get = obj(f["youGet"]), give = obj(f["youGive"]);
   const gv = num(f["giveValue"]) ?? 0, rv = num(f["getValue"]) ?? 0, v = String(f["verdict"] ?? "FAIR");
@@ -320,6 +334,7 @@ const WRITERS: Record<PostTemplate, (f: Facts, p: Pick) => Record<string, unknow
   "fleece-or-fair": fleece, "blind-rank": blindRank, "random-week-bracket": bracket, "guess-the-player": guess, "perfect-season": perfect,
   "birthday-picks": birthdayPicks, "stat-shock": statShock, "sim-10000": sim10000, "perfect-lineup": perfectLineup, "stat-by-stat": statByStat,
   "points-replay": pointsReplay, "would-you-rather": wouldYouRather, "power-12": power12, "go-nuclear": goNuclear, "odd-one-out": oddOneOut,
+  "draft-clock": draftClock, "trade-chain": tradeChain, "four-doors": fourDoors,
   "waiver-wire": waiverWire, "start-sit": startSit, "intel-report": intelReport, "game-day": gameDay, "app-spotlight": appSpotlight,
 };
 

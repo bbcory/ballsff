@@ -608,6 +608,10 @@ async function videoExtra(snap: Snapshot, needPlays: Timing | null): Promise<Vid
       extra.bios[p.id] = { college: b.college, year: b.year, round: b.round, pick: b.pick };
     }
   }
+  // Where each player was drafted, on average (the league's own player table).
+  const conn = await db();
+  const { data: drafted } = await conn.from("nfl_players").select("id, adp_ppr").eq("is_fantasy", true).lt("adp_ppr", 250).order("adp_ppr").limit(400);
+  extra.adp = Object.fromEntries(((drafted ?? []) as Array<{ id: string; adp_ppr: number }>).map((r) => [r.id, Number(r.adp_ppr)]));
   if (needPlays) {
     const plays = await replayPlays(snap, needPlays).catch(() => null);
     if (plays) extra.plays = plays;
@@ -674,6 +678,8 @@ const TIME_CLASS: Partial<Record<PostTemplate, "upcoming" | "settled" | "cohort"
   "go-nuclear": "upcoming", "sim-10000": "upcoming", "would-you-rather": "upcoming",
   take: "settled", trade: "settled", "fleece-or-fair": "settled", "birthday-picks": "settled", "guess-the-player": "settled",
   "blind-rank": "cohort", "random-week-bracket": "cohort", "stat-shock": "cohort",
+  // (Season numbers under a "weeks 1-N" label; whole weeks only.)
+  "draft-clock": "cohort", "trade-chain": "cohort", "four-doors": "cohort",
 };
 
 /** The snapshot a format may pick from at this post's time, and the week its season numbers run through. */

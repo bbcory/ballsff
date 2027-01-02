@@ -14,8 +14,11 @@ import * as gameDay from "./game-day";
 import * as intelReport from "./intel-report";
 import * as startSit from "./start-sit";
 import * as waiverWire from "./waiver-wire";
+import * as draftClock from "./draft-clock";
+import * as tradeChain from "./trade-chain";
+import * as fourDoors from "./four-doors";
 
 export type { BuildInput, BuildResult, VideoExtra, ReplayPlay } from "./shared";
 
-export const VIDEO_BUILDERS = [birthdayPicks, statShock, sim10000, perfectLineup, statByStat, pointsReplay, wouldYouRather, power12, goNuclear, oddOneOut, gameDay, intelReport, startSit, waiverWire, appSpotlight] as const;
+export const VIDEO_BUILDERS = [birthdayPicks, statShock, sim10000, perfectLineup, statByStat, pointsReplay, wouldYouRather, power12, goNuclear, oddOneOut, gameDay, intelReport, startSit, waiverWire, appSpotlight, draftClock, tradeChain, fourDoors] as const;
 export const videoBuilder = (id: string) => VIDEO_BUILDERS.find((b) => b.id === id);

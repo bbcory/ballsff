@@ -21,6 +21,7 @@ export type PostFormat = "image" | "video";
 export type StillTemplate = "take" | "list" | "trade" | "moment";
 export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "guess-the-player" | "perfect-season"
   | "birthday-picks" | "stat-shock" | "sim-10000" | "perfect-lineup" | "stat-by-stat" | "points-replay" | "would-you-rather" | "power-12" | "go-nuclear" | "odd-one-out"
+  | "draft-clock" | "trade-chain" | "four-doors"
   | "app-spotlight" | "promo-film" | InfoTemplate;
 /** The promo templates, one of which goes out every day, in turn. Films (post-agent-films.ts) take a second promo slot. */
 export const PROMO_TEMPLATES: readonly VideoTemplate[] = ["app-spotlight"];
@@ -300,6 +301,9 @@ export const LIMITS: Record<PostTemplate, TextLimits> = {
   "go-nuclear": { caption: 300 },
   "odd-one-out": { caption: 300 },
   "app-spotlight": { caption: 300 },
+  "draft-clock": { caption: 300 },
+  "trade-chain": { caption: 300 },
+  "four-doors": { caption: 300 },
   "game-day": { caption: 300 },
   "intel-report": { caption: 300 },
   "start-sit": { caption: 300 },

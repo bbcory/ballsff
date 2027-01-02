@@ -45,11 +45,12 @@ def head(player, before):
             + text(f'{arrow}points a game', 750, 72, col if arrow else GREY))
 
 # --- the question
-screen("q", text("can i turn", 230, 96) + text(start["name"], 380, 96) + text(f'{start["ppg"]:.1f}', 500, 300, INK, "letter-spacing:-.05em")
-       + text("into", 900, 96, GREY) + text(goal["name"] + "?", 1040, 96) + text(f'{goal["ppg"]:.1f}', 1160, 300, BLUE, "letter-spacing:-.05em")
-       + text("points a game", 1520, 72, GREY), show=True)
+def tfit(s, size): return min(size, int(1000 / max(1, len(s)) / 0.58))
+screen("q", text(start["short"], 250, tfit(start["short"], 140)) + text(f'{start["ppg"]:.1f}', 400, 380, INK, "letter-spacing:-.05em")
+       + text("↓", 850, 160, GREY) + text(goal["short"] + "?", 1040, tfit(goal["short"] + "?", 140))
+       + text(f'{goal["ppg"]:.1f}', 1190, 380, BLUE, "letter-spacing:-.05em") + text(ep["through"], 1650, 44, GREY), show=True)
 cues.append([0.05, "impact", 0.9])
-t = 2.4
+t = 2.2
 off("#q", t); cues.append([t, "whoosh", 0.8])
 
 have = start
@@ -80,7 +81,7 @@ for n, s in enumerate(S):
         cues.extend([[u + 0.5, "impact", 1.0], [u + 0.55, "buzz", 0.8]])
         off(f"#{ident}m", u + 2.5)
         pop(f"#{ident}m2", u + 2.5); cues.append([u + 2.5, "pop", 0.8])
-        t = u + 3.8
+        t = u + 3.7
     else:
         t = u + 1.5
     before = have["ppg"]
@@ -91,22 +92,20 @@ screen("ask", head(have, before) + f'<div id="aw" style="display:none">{text(ask
        + f'<div class="me" id="am" style="top:910px;white-space:normal;width:720px">{E(ask["text"])}</div>'
        + f'<div class="in" id="ar" style="top:1330px;display:none">{E(ask["reply"])}</div>')
 on("#ask", t); off("#x2", t); pop("#am", t); cues.append([t, "popup", 1.0])
-t += 1.5
+t += 1.3
 no = ask["answer"].split()
-screen("lol", text(no[0], 360, 470, INK, "letter-spacing:-.05em") + text(no[1], 900, 560, RED, "letter-spacing:-.05em"))
+screen("lol", text(ask["who"] + ":", 240, 96, GREY) + text(no[0], 360, 470, INK, "letter-spacing:-.05em") + text(no[1], 900, 560, RED, "letter-spacing:-.05em"))
 pop("#lol", t, 0.6); cues.extend([[t, "impact", 1.0], [t + 0.05, "popup", 1.0]])
-t += 1.4
+t += 1.3
 off("#am", t); off("#lol", t)
 js.append(f'tl.set("#am", {{ display:"none" }}, {t:.3f});')
 on("#aw", t); pop("#ar", t); cues.append([t, "pop", 1.0])
-t += 1.4
+t += 1.2
 
-# --- the answer to the question
-screen("end", text(f'did i get {goal["short"]}?', 220, 96) + text("NO.", 340, 380, RED, "letter-spacing:-.04em")
-       + text(f'{start["ppg"]:.1f} → {have["ppg"]:.1f}', 850, 170, INK) + text("points a game", 1070, 72, GREY)
-       + text(ep["poll"][0], 1210, 72) + text(ep["poll"][1], 1310, 96, BLUE)
-       + text(ep["through"], 1480, 44, GREY))
+# --- the answer to the question, and nothing else but the vote
+screen("end", text("NO.", 330, 460, RED, "letter-spacing:-.04em")
+       + text(ep["poll"][0], 1030, min(96, int(1000 / max(1, len(ep["poll"][0])) / 0.56))) + text(ep["poll"][1], 1180, 110, BLUE))
 on("#end", t); off("#ask", t); cues.append([t, "impact", 0.9])
-TOTAL = t + 2.6
+TOTAL = t + 2.4
 
 write(out, "trade_chain", css, "\n".join(body), "\n".join(js), TOTAL, {"events": cues, "quiet": []})

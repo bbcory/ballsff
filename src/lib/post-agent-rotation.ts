@@ -26,6 +26,7 @@ export const FUN_TEMPLATES = {
   "sim-10000": { days: [3, 4, 5, 6, 0] },
   "would-you-rather": { days: [2, 3, 4, 5, 6, 0] },
   // Any day.
+  "draft-clock": {}, "trade-chain": {}, "four-doors": {},
   "fleece-or-fair": {}, "blind-rank": {}, "random-week-bracket": {}, "guess-the-player": {}, "birthday-picks": {}, "stat-shock": {},
   "stat-by-stat": { sundayNight: true }, "odd-one-out": { sundayNight: true }, "perfect-season": { sundayNight: true },
 } as const satisfies Partial<Record<VideoTemplate, Fit>>;

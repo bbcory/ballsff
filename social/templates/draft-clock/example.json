@@ -1,12 +1,6 @@
 {
  "episode": 1,
  "through": "PPR points, weeks 1-16",
- "question": [
-  "3 seconds",
-  "a pick.",
-  "how bad can",
-  "it get?"
- ],
  "rounds": [
   {
    "round": 1,
@@ -104,5 +98,6 @@
  ],
  "total": 213.3,
  "right": 908.8,
- "closer": "my dog drafts better"
+ "closer": "my dog drafts better",
+ "headline": "3 seconds a pick"
 }
