@@ -1192,7 +1192,8 @@ export async function queueDue(now = Date.now(), settings?: PostAgentSettings) {
     const linkSecs = Math.max(3600, Math.ceil((Date.parse(r.post_at) - now) / 1000) + 2 * 86_400);
     const { data: signed } = await conn.storage.from(MEDIA_BUCKET).createSignedUrl(r.media_path!, linkSecs);
     if (!signed?.signedUrl) { errors.push("Couldn't make a download link for the rendered file."); continue; }
-    if (r.template === "promo-film" && s.gameOpen && !r.checks?.["openCut"]) { await holdFilm(r.id, "rendered"); continue; }
+    // (Unless both cuts are one file: then it is the same video either way.)
+    if (r.template === "promo-film" && s.gameOpen && !r.checks?.["openCut"] && r.data?.["fileOpen"] !== r.data?.["file"]) { await holdFilm(r.id, "rendered"); continue; }
     const say = r.template === "promo-film" ? String((r.facts as { say?: unknown } | null)?.say ?? "") : "";
     const text = say ? fillCaption(say, s.gameOpen) : r.caption;
     if (text !== r.caption) await conn.from("post_queue").update({ caption: text }).eq("id", r.id);

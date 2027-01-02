@@ -36,7 +36,8 @@ import { addDays, checkPost, planDay } from "../src/lib/post-agent";
 import { FILM_REPEAT_DAYS, FILMS, fillCaption, freshFilms, type Film, type FilmUse } from "../src/lib/post-agent-films";
 import { claimRenders, queueDue } from "../src/lib/post-agent.server";
 
-const EIGHT = ["little-brother", "the-kicker", "coachs-son", "big-guy", "miss-on-purpose", "my-line", "is-he-ok", "number-1"];
+const ALL = ["little-brother", "the-kicker", "who-lamar-2026", "coachs-son", "big-guy", "who-love-2026", "miss-on-purpose", "who-puka-2026", "my-line", "is-he-ok", "who-rodgers-2023", "number-1"];
+const FANTASY = ALL.filter((id) => id.startsWith("who-"));
 const START = "2027-01-04";
 
 /** The way ensurePlan lays the days out: a fresh film takes the day's film slot. */
@@ -54,40 +55,42 @@ function month(days: number, values: Record<string, number> = {}) {
 }
 const sunday = (d: string) => new Date(`${d}T12:00:00Z`).getUTCDay() === 0;
 
-describe("the eight films", () => {
-  it("are the eight that were said yes to, from the release, with captions that pass", () => {
-    expect(FILMS.map((f) => f.id)).toEqual(EIGHT);
+describe("the twelve films", () => {
+  it("are the ones that were said yes to, in the list's order, from their releases, with captions that pass", () => {
+    expect(FILMS.map((f) => f.id)).toEqual(ALL);
     for (const f of FILMS) {
-      expect(f.file).toBe(`https://github.com/bbcory/ballsff/releases/download/films-1/${f.id}.mp4`);
-      expect(f.fileOpen).toBeUndefined();
+      const fantasy = FANTASY.includes(f.id);
+      expect(f.file).toBe(`https://github.com/bbcory/ballsff/releases/download/films-${fantasy ? 2 : 1}/${f.id}.mp4`);
+      expect(f.fileOpen).toBe(fantasy ? f.file : undefined);
       for (const c of f.captions) {
-        expect(fillCaption(c, false)).toContain("coming soon");
-        expect(checkPost("promo-film", { caption: fillCaption(c, false) }, { n: [] }, 3), c).toEqual([]);
+        if (fantasy) expect(fillCaption(c, false)).toBe(c);
+        else expect(fillCaption(c, false)).toContain("coming soon");
+        expect(checkPost("promo-film", { caption: fillCaption(c, false) }, { n: [70] }, 3), c).toEqual([]);
       }
     }
   });
-  it("come out on eight days in a row, one a day, in the list's order", () => {
-    const first = month(8);
-    expect(first.map((x) => x.film)).toEqual(EIGHT);
-    expect(new Set(first.map((x) => x.day)).size).toBe(8);
+  it("come out on twelve days in a row, one a day, in the list's order", () => {
+    const first = month(12);
+    expect(first.map((x) => x.film)).toEqual(ALL);
+    expect(new Set(first.map((x) => x.day)).size).toBe(12);
   });
   it("go out at one of the two best times every day (Sunday: 12:10, before the games)", () => {
-    for (const x of month(8)) expect(sunday(x.day) ? ["12:10"] : ["11:46", "20:36"], x.day).toContain(x.time);
+    for (const x of month(12)) expect(sunday(x.day) ? ["12:10"] : ["11:46", "20:36"], x.day).toContain(x.time);
     // When the numbers move the best hours, the films move with them, on the every-third-day turns too.
-    for (const x of month(8, { "22:24": 0.5, "16:12": 0.4 })) if (!sunday(x.day)) expect(["22:24", "16:12"], x.day).toContain(x.time);
+    for (const x of month(12, { "22:24": 0.5, "16:12": 0.4 })) if (!sunday(x.day)) expect(["22:24", "16:12"], x.day).toContain(x.time);
   });
   it("each comes again only after 42 days", () => {
     const all = month(200);
-    for (const id of EIGHT) {
+    for (const id of ALL) {
       const days = all.filter((x) => x.film === id).map((x) => Date.parse(x.day));
       expect(days.length).toBeGreaterThan(3);
       for (let i = 1; i < days.length; i++) expect((days[i]! - days[i - 1]!) / 86_400_000).toBeGreaterThanOrEqual(FILM_REPEAT_DAYS);
     }
   });
   it("stop once the game is open, unless they have an available-now cut", () => {
-    expect(freshFilms(FILMS, [], START, true)).toEqual([]);
+    expect(freshFilms(FILMS, [], START, true).map((f) => f.id)).toEqual(FANTASY);
     const one: Film[] = [...FILMS, { id: "open", file: "a.mp4", fileOpen: "b.mp4", captions: ["{when}"] }];
-    expect(freshFilms(one, [], START, true).map((f) => f.id)).toEqual(["open"]);
+    expect(freshFilms(one, [], START, true).map((f) => f.id)).toEqual([...FANTASY, "open"]);
   });
 });
 
@@ -116,6 +119,11 @@ describe("a film already written when the game opens", () => {
     expect((await queueDue(now)).queued).toBe(0);
     expect(store.sent).toHaveLength(0);
     expect(store.rows[0]!.status).toBe("planned");
+  });
+  it("is sent after when both cuts are one file", async () => {
+    store.gameOpen = true;
+    store.rows = [row("rendered", { data: { file: "x.mp4", fileOpen: "x.mp4", caption: "c" }, facts: { film: "who-puka-2026", ids: [], say: "c" }, checks: { openCut: false } })];
+    expect((await queueDue(now)).queued).toBe(1);
   });
   it("goes with its available-now cut when it has one", async () => {
     store.gameOpen = true;
