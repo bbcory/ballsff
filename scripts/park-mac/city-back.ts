@@ -37,6 +37,8 @@ for (const s of sides) {
   p.on("pageerror", (e: any) => console.log(`SUMMARY ${tag}: pageerror ${String(e).slice(0, 200)}`));
   const press = async (re: RegExp) => { const x = p.getByRole("button", { name: re }).first(); await x.waitFor({ timeout: 120000 }); await x.click({ timeout: 20000 }); };
   const dismiss = async () => { for (let i = 0; i < 8; i++) { const d = p.locator(".cr-story, [role=dialog][aria-label=Previously]").first(); if (!(await d.isVisible().catch(() => false))) return; const k = d.getByRole("button", { name: /^Skip|^Go on|^Tap/ }).first(); await k.click({ timeout: 2000 }).catch(() => d.click({ timeout: 2000 }).catch(() => undefined)); await p.waitForTimeout(600); } };
+  /** What is on the career's page: headings and buttons. */
+  const screen = async () => (await p.evaluate(() => [...document.querySelectorAll("button,h1,h2,iframe")].filter((e: any) => e.getBoundingClientRect().width).map((e: any) => e.tagName === "IFRAME" ? "(CITY)" : (e.tagName === "BUTTON" ? "[" : "<") + (e.innerText || e.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 30)).join(" "))).slice(0, 500);
   try {
     await p.goto(`http://127.0.0.1:${srv.port}/career.html?arcade=1&go=home&sport=nfl`, { timeout: 200000 });
     await p.waitForTimeout(6000);
@@ -44,18 +46,25 @@ for (const s of sides) {
     for (let n = 1; n <= ROUNDS; n++) {
       await dismiss();
       const asked = Date.now();
-      await press(/^(Go to the City|Back to the City|City|Back to City)$/);
+      const itself = p.frames().some((x: any) => x.url().includes("park-town.html"));
+      if (!itself) await press(/^(Go to the City|Back to the City|City|Back to City)$/);
       let f: any = null;
       for (let i = 0; i < 900; i++) { f = p.frames().find((x: any) => x.url().includes("park-town.html")); if (f && (await f.evaluate(() => document.title === "done" && !!(window as any).TOWN).catch(() => false))) break; f = null; await p.waitForTimeout(100); }
       if (!f) { console.log(`SUMMARY ${tag} round ${n}: THE CITY NEVER STOOD (90 s), ${mem()}`); break; }
       const stood = Date.now() - asked;
       await p.waitForTimeout(8000);
       const open = mem();
+      const at = () => (window as any).WALK ? `${(window as any).TOWN.town.at} x ${(window as any).WALK.x.toFixed(1)} z ${(window as any).WALK.z.toFixed(1)} h ${(window as any).WALK.heading.toFixed(2)}` : "no WALK";
+      console.log(`SUMMARY ${tag} round ${n}: ${itself ? "came back by itself" : "opened by the button"}, he is at ${await f.evaluate(at)}`);
+      await f.evaluate((n: number) => { const w = (window as any).WALK; if (w) (w.z -= 3 * n), (w.heading = 2.5); }, n);
+      await p.waitForTimeout(700);
+      console.log(`SUMMARY ${tag} round ${n}: leaves from ${await f.evaluate(at)}`);
       const chip = await f.evaluate(() => { const b = [...document.querySelectorAll("button")].find((e) => /^Next/.test(e.textContent || "")) as HTMLButtonElement | undefined; b?.click(); return b?.textContent || "no chip"; });
       await p.waitForTimeout(3000);
       await dismiss();
       await p.waitForTimeout(6000);
       console.log(`SUMMARY ${tag} round ${n}: stood ${stood} ms; in City ${open}; after chip ${mem()}; released ${await p.evaluate(() => (window as any).__released || 0)}; chip "${chip}"`);
+      console.log(`SUMMARY ${tag} round ${n}: on screen ${await screen()}`);
       await p.getByRole("button", { name: /^Back$/ }).first().click({ timeout: 15000 }).catch(() => console.log(`SUMMARY ${tag} round ${n}: no Back button`));
       await p.waitForTimeout(3000);
     }
