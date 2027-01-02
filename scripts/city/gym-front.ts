@@ -119,8 +119,10 @@ function room(k: Tools, x0: number, x1: number, y0: number, y1: number, z0: numb
   }
 }
 /** A basket on a wall that faces `dir` along x, bright enough for an inside. */
-function basket(k: Tools, x: number, y: number, z: number, dir: number, /** Seen from the street through a doorway: lit as a board, not as a lamp, or it is a flat white box. */ soft = false): void {
-  k.slab(x, x + dir * 0.2, y - 0.4, y + 3.1, z - 3, z + 3, CREAM, soft ? { dayGlow: c3(0.62, 0.66, 0.68), glow: c3(0.5, 0.52, 0.54) } : { dayGlow: c3(1.1, 1.08, 1), glow: c3(1.5, 1.45, 1.3) });
+function basket(k: Tools, x: number, y: number, z: number, dir: number, /** Seen from the street through a doorway: glass in a rim. Cream all over, against a cream wall, was a flat white box. */ glass = false): void {
+  const board = glass ? col("#6fa3b0") : CREAM;
+  k.slab(x, x + dir * 0.2, y - 0.4, y + 3.1, z - 3, z + 3, board, glass ? { dayGlow: board.clone().multiplyScalar(0.7), glow: board.clone().multiplyScalar(0.7) } : { dayGlow: c3(1.1, 1.08, 1), glow: c3(1.5, 1.45, 1.3) });
+  if (glass) for (const [y0, y1, z0, z1] of [[y - 0.4, y - 0.15, -3, 3], [y + 2.85, y + 3.1, -3, 3], [y - 0.4, y + 3.1, -3, -2.75], [y - 0.4, y + 3.1, 2.75, 3]] as const) k.slab(x + dir * 0.2, x + dir * 0.28, y0, y1, z + z0, z + z1, IRON);
   for (const [y0, y1, z0, z1] of [[y + 0.1, y + 0.3, -1, 1], [y + 1.5, y + 1.7, -1, 1], [y + 0.1, y + 1.7, -1.1, -0.9], [y + 0.1, y + 1.7, 0.9, 1.1]] as const) k.slab(x + dir * 0.2, x + dir * 0.28, y0, y1, z + z0, z + z1, CORAL, { dayGlow: CORAL, glow: CORAL });
   k.T.add(new THREE.TorusGeometry(0.78, 0.08, 4, 14).rotateX(Math.PI / 2), CORAL, new THREE.Matrix4().makeTranslation(x + dir * 1.2, y, z), { dayGlow: CORAL.clone().multiplyScalar(1.1), glow: c3(1.3, 0.4, 0.16) });
   for (let i = 0; i < 8; i++) {
