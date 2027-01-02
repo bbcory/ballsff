@@ -1016,6 +1016,11 @@ export async function claimRenders(limit = 4, skip: readonly string[] = [], now 
   const jobs = [];
   for (const row of ((data ?? []) as QueueRow[]).filter((r) => worthMaking(r, now) && !skip.includes(r.id)).slice(0, limit)) {
     const film = row.template === "promo-film";
+    // Fleece or Fair became three trades (Jan 2 2027). One written before that can't be drawn: its slot gets another video.
+    if (row.template === "fleece-or-fair" && !row.data?.["trades"]) {
+      await conn.from("post_queue").update({ status: "planned", attempts: 0, checks: { ...row.checks, failed: [...failedOf(row), row.template] }, error: "Written for the old Fleece or Fair video. Another video is being made.", updated_at: nowIso() }).eq("id", row.id).eq("status", "ready");
+      continue;
+    }
     if (film && gameOpen && !row.data?.["fileOpen"]) { await holdFilm(row.id, "ready"); continue; }
     const { data: claimed } = await conn.from("post_queue").update({ status: "rendering", claimed_at: nowIso(), attempts: row.attempts + 1, updated_at: nowIso(),
       // (Which cut of a film is being fetched, so one fetched before the game opened is never sent after it.)
@@ -1172,7 +1177,8 @@ export async function queueDue(now = Date.now(), settings?: PostAgentSettings) {
     const linkSecs = Math.max(3600, Math.ceil((Date.parse(r.post_at) - now) / 1000) + 2 * 86_400);
     const { data: signed } = await conn.storage.from(MEDIA_BUCKET).createSignedUrl(r.media_path!, linkSecs);
     if (!signed?.signedUrl) { errors.push("Couldn't make a download link for the rendered file."); continue; }
-    if (r.template === "promo-film" && s.gameOpen && !r.checks?.["openCut"]) { await holdFilm(r.id, "rendered"); continue; }
+    // (Unless both cuts are one file: then it is the same video either way.)
+    if (r.template === "promo-film" && s.gameOpen && !r.checks?.["openCut"] && r.data?.["fileOpen"] !== r.data?.["file"]) { await holdFilm(r.id, "rendered"); continue; }
     const say = r.template === "promo-film" ? String((r.facts as { say?: unknown } | null)?.say ?? "") : "";
     const text = say ? fillCaption(say, s.gameOpen) : r.caption;
     if (text !== r.caption) await conn.from("post_queue").update({ caption: text }).eq("id", r.id);
