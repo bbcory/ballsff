@@ -107,6 +107,7 @@ POOLS = {
     "birthday-picks": ["house", "boombap", "synthwave"],
     "blind-rank": ["halftime", "drill", "boombap"],
     "random-week-bracket": ["drumline", "trap", "house"],
+    "random-year-bracket": ["boombap", "drumline", "synthwave"],
     "stat-shock": ["drill", "halftime", "synthwave"],
     "guess-the-player": ["halftime", "synthwave", "boombap"],
     "fleece-or-fair": ["boombap", "trap", "drill"],

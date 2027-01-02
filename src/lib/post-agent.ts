@@ -10,6 +10,7 @@
  * I/O lives in post-agent.server.ts; Buffer calls in buffer.server.ts.
  */
 
+import type { LabIntel } from "./lab-boards";
 import { FUN_SLOTS, FUN_SLOTS_SEVEN, planFun, type Use } from "./post-agent-rotation";
 import { dayTimes } from "./post-agent-schedule";
 import type { Taste } from "./post-agent-learn";
@@ -19,7 +20,7 @@ export type PostFormat = "image" | "video";
 
 /** X still templates (social/stills/<id>/index.html) and TikTok video templates (social/templates/<id>/). */
 export type StillTemplate = "take" | "list" | "trade" | "moment";
-export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "guess-the-player" | "perfect-season"
+export type VideoTemplate = "fleece-or-fair" | "blind-rank" | "random-week-bracket" | "random-year-bracket" | "guess-the-player" | "perfect-season"
   | "birthday-picks" | "stat-shock" | "sim-10000" | "perfect-lineup" | "stat-by-stat" | "points-replay" | "would-you-rather" | "power-12" | "go-nuclear" | "odd-one-out"
   | "app-spotlight" | "promo-film" | InfoTemplate;
 /** The promo templates, one of which goes out every day, in turn. Films (post-agent-films.ts) take a second promo slot. */
@@ -288,6 +289,7 @@ export const LIMITS: Record<PostTemplate, TextLimits> = {
   "fleece-or-fair": { call: 44, why: 60, caption: 300 },
   "blind-rank": { reactions: 28, caption: 300 },
   "random-week-bracket": { caption: 300 },
+  "random-year-bracket": { caption: 300 },
   "guess-the-player": { caption: 300 },
   "perfect-season": { caption: 300 },
   "birthday-picks": { caption: 300 },
@@ -390,24 +392,91 @@ export function spoils(text: string, name: string) {
   return parts.some((w) => new RegExp(`(^|[^a-z])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^a-z]|$)`, "i").test(text));
 }
 
+/** Why a man has no points in a week: his team had no game; it played without him; or nothing says which (never guess). */
+export type WeekOff = "bye" | "out" | "none";
+/** How many brackets in a hundred get their one week in which somebody didn't play. */
+export const BRACKET_OFF = 1 / 5;
+
 /**
- * Random-week bracket: 8 players seeded by PPG; each matchup is played in a random week both have
- * on record (a week a player didn't play scores 0, like a bye). Ties go to the higher seed.
- * `weeks` = player index → week → PPR points.
+ * Random-week bracket: 8 players seeded by PPG; each matchup is played in a random week of this season, the higher
+ * score moves on, ties go to the higher seed. `weeks` = player index → week → PPR points, a week in which he played
+ * (0.0 counts as played); what isn't there, he didn't play.
+ *
+ * The draw (Cory, Jan 2 2027: "it keeps throwing people on bye ... wouldn't be bad every now and then but it's a lot"):
+ *  - a week in which both really played, any of them as likely as the next;
+ *  - in one bracket of five, one matchup of the first round gets a week in which one of the two didn't play, so nobody
+ *    steps into the final that way. Which bracket, matchup and week is decided before anybody has won anything. ("Only
+ *    the higher seed, and never for a man who then reaches the final" was measured too: it can only be had by throwing
+ *    brackets away for who won them, and then the man who went on free has lost his semifinal before it is played.)
+ *  - no week twice.
+ * Nothing looks at who would win. null: it can't be played by these rules (too few weeks left for a pair).
+ * `off[k]` says who didn't play in matchup k (his index), or null.
  */
 export function playBracket(weeks: Array<Map<number, number>>, playedWeeks: number[], rand: () => number) {
-  const log: Array<[number, number, number, number, number, number]> = [];
-  const game = (a: number, b: number) => {
-    const week = playedWeeks[Math.floor(rand() * playedWeeks.length)]!;
+  const log: Array<[number, number, number, number, number, number]> = [], off: Array<number | null> = [];
+  const gap = rand() < BRACKET_OFF ? Math.floor(rand() * 4) : -1;
+  const has = (p: number, w: number) => weeks[p]?.has(w) === true;
+  const game = (a: number, b: number): number | null => {
+    const left = playedWeeks.filter((w) => !log.some((g) => g[2] === w));
+    const both = left.filter((w) => has(a, w) && has(b, w)), one = log.length === gap ? left.filter((w) => has(a, w) !== has(b, w)) : [];
+    const from = one.length ? one : both;
+    if (!from.length) return null;
+    const week = from[Math.floor(rand() * from.length)]!;
     const pa = round1(weeks[a]?.get(week) ?? 0), pb = round1(weeks[b]?.get(week) ?? 0);
-    const win = pa > pb ? a : pb > pa ? b : Math.min(a, b);
+    // (Whoever played goes past somebody who didn't, with 0.0 too.)
+    const win = one.length ? (has(a, week) ? a : b) : pa > pb ? a : pb > pa ? b : Math.min(a, b);
     log.push([a, b, week, pa, pb, win]);
+    off.push(one.length ? (win === a ? b : a) : null);
     return win;
   };
-  const r1 = [game(0, 7), game(3, 4), game(1, 6), game(2, 5)];
-  const sf = [game(r1[0]!, r1[1]!), game(r1[2]!, r1[3]!)];
-  const champ = game(sf[0]!, sf[1]!);
-  return { log, champ };
+  const won: number[] = [];
+  for (const [x, y] of [[0, 7], [3, 4], [1, 6], [2, 5], [-1, -2], [-3, -4], [-5, -6]] as const) {
+    const w = x < 0 ? game(won[-x - 1]!, won[-y - 1]!) : game(x, y);
+    if (w === null) return null;
+    won.push(w);
+  }
+  return { log, champ: won[6]!, off };
+}
+
+/** Games a season needs before its points a game count for the bracket. */
+export const BRACKET_GAMES = 8;
+
+/**
+ * The bracket's eight: the best seasons at a position by points a game up to a finished week, hurt now or not (it is all
+ * about weeks already played; Jan 2 2027, Gibbs and McCaffrey were missing). Everybody in the snapshot goes in, not
+ * the pool of healthy players the other posts pick from.
+ */
+export function bracketEight<P extends { id: string; pos: string }>(everyone: readonly P[], intel: Pick<LabIntel, "usage">, pos: string, through: number): Array<{ p: P; ppg: number; games: number }> {
+  return everyone.filter((p) => p.pos === pos).map((p) => {
+    const pts = (intel.usage?.[p.id] ?? []).filter((w) => typeof w.ppr === "number" && w.w <= through).map((w) => w.ppr);
+    return { p, games: pts.length, ppg: pts.length ? pts.reduce((a, b) => a + b, 0) / pts.length : 0 };
+  }).filter((x) => x.games >= BRACKET_GAMES).sort((a, b) => b.ppg - a.ppg || (a.p.id < b.p.id ? -1 : 1)).slice(0, 8);
+}
+
+/** One bracket for a seed: a draw that runs out of weeks is thrown away and drawn again, whoever was winning it. */
+export function drawBracket(weeks: Array<Map<number, number>>, playedWeeks: number[], rand: () => number) {
+  for (let i = 0; i < 60; i++) { const r = playBracket(weeks, playedWeeks, rand); if (r) return r; }
+  return null;
+}
+
+/**
+ * A player's weeks for the bracket. Played = he has a stat line, or he was on the field without one (the weekly feed
+ * leaves out a man nobody threw to or handed the ball: 0.0, and he did play). `why` for the others: bye when his team
+ * of that time had no game, out when it had one and he took no snap, none when there is nothing to tell by.
+ */
+export function bracketWeeks(p: { id: string; team: string }, intel: Pick<LabIntel, "usage" | "games" | "extra">, upTo: number) {
+  const points = new Map<number, number>(), rows = [...(intel.usage?.[p.id] ?? [])].filter((w) => typeof w.ppr === "number").sort((a, b) => a.w - b.w);
+  for (const w of rows) if (w.w <= upTo) points.set(w.w, w.ppr);
+  const snap = intel.extra?.[p.id]?.snap;
+  const teamIn = (w: number) => ([...rows].reverse().find((r) => r.w < w && r.team) ?? rows.find((r) => r.w > w && r.team))?.team ?? p.team;
+  const why = (w: number): WeekOff => {
+    const games = (intel.games ?? []).filter((g) => g.week === w), team = teamIn(w);
+    // (A week the schedule doesn't know says nothing about anybody.)
+    if (games.length >= 8 && !games.some((g) => g.home === team || g.away === team)) return "bye";
+    return games.length >= 8 && snap && Object.keys(snap).length ? "out" : "none";
+  };
+  if (snap) for (let w = 1; w <= upTo; w++) if (!points.has(w) && (snap[String(w)] ?? 0) > 0) points.set(w, 0);
+  return { points, why };
 }
 
 /**

@@ -14,8 +14,11 @@
 import { seeded, type VideoTemplate } from "./post-agent";
 import { EXPLORE, type Taste } from "./post-agent-learn";
 
-/** Sunday = 0. Left out = any day. `sundayNight` = can be made while Sunday's games are still being counted. */
-interface Fit { days?: readonly number[]; sundayNight?: true }
+/**
+ * Sunday = 0. Left out = any day. `sundayNight` = can be made while Sunday's games are still being counted.
+ * `perWeek` = at most so many in any seven days; `family` = two of one family never go out on the same day.
+ */
+interface Fit { days?: readonly number[]; sundayNight?: true; perWeek?: number; family?: string }
 
 export const FUN_TEMPLATES = {
   // Tied to the football week.
@@ -26,7 +29,8 @@ export const FUN_TEMPLATES = {
   "sim-10000": { days: [3, 4, 5, 6, 0] },
   "would-you-rather": { days: [2, 3, 4, 5, 6, 0] },
   // Any day.
-  "fleece-or-fair": {}, "blind-rank": {}, "random-week-bracket": {}, "guess-the-player": {}, "birthday-picks": {}, "stat-shock": {},
+  "fleece-or-fair": {}, "blind-rank": {}, "random-week-bracket": { perWeek: 2, family: "bracket" }, "guess-the-player": {}, "birthday-picks": {}, "stat-shock": {},
+  "random-year-bracket": { sundayNight: true, perWeek: 1, family: "bracket" },   // (history: nothing in it is being played)
   "stat-by-stat": { sundayNight: true }, "odd-one-out": { sundayNight: true }, "perfect-season": { sundayNight: true },
 } as const satisfies Partial<Record<VideoTemplate, Fit>>;
 export type FunTemplate = keyof typeof FUN_TEMPLATES;
@@ -63,6 +67,15 @@ const fits = (t: FunTemplate, day: string, slot: number) => {
   return (!f.days || f.days.includes(d)) && (d !== 0 || !SUNDAY_NIGHT_SLOTS.includes(slot) || f.sundayNight === true);
 };
 
+/** Its own limits (perWeek, family), which hold even when a slot would stay empty. */
+export function allowed(t: FunTemplate, day: string, uses: readonly Use[]): boolean {
+  const f: Fit = FUN_TEMPLATES[t], d = dayNo(day), on = uses.filter((u) => u.template === t).map((u) => dayNo(u.day));
+  if (f.family && uses.some((u) => u.day === day && u.template !== t && isFun(u.template) && (FUN_TEMPLATES[u.template] as Fit).family === f.family)) return false;
+  // Every seven days this one would be in.
+  if (f.perWeek) for (let from = d - 6; from <= d; from++) if (on.filter((x) => x >= from && x < from + 7).length >= f.perWeek) return false;
+  return true;
+}
+
 /**
  * Every template worth trying for a slot, best first. Templates that suit the day come first at each gap; ones that
  * don't are only there so a slot isn't lost (their builders say no when the day really is wrong for them).
@@ -72,7 +85,7 @@ export function rankFun(day: string, slot: number, uses: readonly Use[], taste?:
   const known = taste && Object.keys(taste.value).length > 0;
   // One pick in three or so goes to whatever has the fewest posts, so a new one gets its chance.
   const explore = known && seeded(dayNo(day) * 131 + slot * 7 + 1)() < EXPLORE;
-  const list = ALL.map((t) => {
+  const list = ALL.filter((t) => allowed(t, day, uses)).map((t) => {
     const gap = gapTo(t, day, uses), f: Fit = FUN_TEMPLATES[t];
     // One that only suits a few days a week goes ahead of one that can wait for tomorrow.
     const wait = Math.min(gap, 14) + (f.days && f.days.length <= 3 ? 4 : 0);
@@ -114,5 +127,5 @@ export function planFun(day: string, uses: readonly Use[] = [], taste?: Taste, s
  */
 export function tryOrder(planned: string, day: string, slot: number, made: readonly Use[], stillPlanned: readonly Use[], taste?: Taste): FunTemplate[] {
   const rest = rankFun(day, slot, [...made, ...stillPlanned], taste).filter((t) => t !== planned);
-  return isFun(planned) && gapTo(planned, day, made) >= GAPS[1] ? [planned, ...rest] : rest;
+  return isFun(planned) && gapTo(planned, day, made) >= GAPS[1] && allowed(planned, day, made) ? [planned, ...rest] : rest;
 }

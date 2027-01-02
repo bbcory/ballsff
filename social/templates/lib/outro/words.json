@@ -1,0 +1,50 @@
+{
+  "name": "BB Sports and Fantasy",
+  "where": "on the App Store",
+  "lines": {
+    "soon": "Coming soon to",
+    "now": "Available now in",
+    "more": "All this and more in",
+    "league": "Run your league in",
+    "lineup": "Set your lineup in",
+    "trade": "Check your next trade in",
+    "waivers": "Find your next pickup in",
+    "stats": "Every player, every stat in",
+    "higher": "Play Higher or Lower in",
+    "season": "Play Perfect Season in",
+    "rank": "Play Blind Rank in",
+    "mystery": "Play Mystery Player in"
+  },
+  "approved": [],
+  "strip": [
+    "random-week-bracket",
+    "random-year-bracket"
+  ],
+  "templates": {
+    "app-spotlight": "more",
+    "beat-my-score": "higher",
+    "birthday-picks": "league",
+    "blind-rank": "rank",
+    "challenge-17-0": "season",
+    "draft-clock": "league",
+    "fleece-or-fair": "trade",
+    "game-day": "lineup",
+    "go-nuclear": "league",
+    "guess-the-player": "mystery",
+    "intel-report": "league",
+    "odd-one-out": "more",
+    "perfect-lineup": "lineup",
+    "perfect-season": "season",
+    "points-replay": "stats",
+    "power-12": "league",
+    "random-week-bracket": "more",
+    "random-year-bracket": "more",
+    "sim-10000": "league",
+    "start-sit": "lineup",
+    "stat-by-stat": "stats",
+    "stat-shock": "stats",
+    "trade-chain": "trade",
+    "waiver-wire": "waivers",
+    "would-you-rather": "league"
+  }
+}

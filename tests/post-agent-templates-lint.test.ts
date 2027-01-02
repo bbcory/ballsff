@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const LIVE = ["fleece-or-fair", "blind-rank", "random-week-bracket", "guess-the-player", "perfect-season", "birthday-picks", "stat-shock", "sim-10000",
+const LIVE = ["fleece-or-fair", "blind-rank", "random-week-bracket", "random-year-bracket", "guess-the-player", "perfect-season", "birthday-picks", "stat-shock", "sim-10000",
   "perfect-lineup", "stat-by-stat", "points-replay", "would-you-rather", "power-12", "go-nuclear", "odd-one-out",
   "game-day", "intel-report", "start-sit", "waiver-wire", "app-spotlight"];
 const DIR = join(__dirname, "..", "social", "templates");
@@ -44,6 +44,16 @@ describe("live video templates never hard-code labels", () => {
   }
 });
 
+describe("the ending with the coin", () => {
+  it("goes only on the templates Cory has approved with it, and the render asks that list", () => {
+    const words = JSON.parse(readFileSync(join(DIR, "lib", "outro", "words.json"), "utf8")) as { approved: string[]; strip: string[]; templates: Record<string, string>; lines: Record<string, string> };
+    expect(readFileSync(join(DIR, "render.sh"), "utf8")).toMatch(/outro\.py" .*--approved/);
+    expect(words.approved).toEqual([]);   // a new one only with his yes
+    expect(words.strip).toEqual(["random-week-bracket", "random-year-bracket"]);   // the app's name as a strip under a sharp last picture
+    for (const t of [...words.approved, ...words.strip]) { expect(LIVE).toContain(t); expect(words.lines[words.templates[t]!]).toBeTruthy(); }
+  });
+});
+
 const python = (() => { try { execFileSync("python3", ["--version"]); return true; } catch { return false; } })();
 
 describe.skipIf(!python)("labels follow the episode", () => {
@@ -67,9 +77,41 @@ describe.skipIf(!python)("labels follow the episode", () => {
     expect(html).not.toMatch(/WRs|\bWR\b|(?<![\w#])2026/);
   });
 
-  it("a WR bracket says WRs and its own episode", () => {
+  it("a WR bracket says WRs and its own season (the episode number is no longer on it, Jan 2 2027)", () => {
     const html = build("random-week-bracket", { ...example("random-week-bracket"), position: "WR", season: 2027, episode: 4 });
-    expect(html).toContain("2027 WRs · EPISODE 4");
-    expect(html).not.toMatch(/RBs|(?<![\w#])2026|EPISODE 1\b/);
+    expect(html).toContain("2027 WRs");
+    expect(html).not.toMatch(/RBs|(?<![\w#])2026|EPISODE/);
+  });
+
+  it("both brackets say the rule large at the start, name both men before the final and end sharp with the app's name", () => {
+    for (const [t, rule, both] of [["random-week-bracket", "ONE RANDOM WEEK", 2], ["random-year-bracket", "ONE RANDOM YEAR", 2]] as const) {
+      const html = build(t, example(t));
+      const el = html.match(/<div class="clip" id="rule"[^>]*data-start="0" data-duration="([\d.]+)"[\s\S]*?<\/b><\/div>/)!;
+      expect(Number(el[1])).toBeGreaterThanOrEqual(2);
+      expect(el[0]).toContain(rule);
+      expect(el[0]).toContain("PPR");
+      const ask = html.slice(html.indexOf('id="ask"'), html.indexOf('id="d0"'));
+      expect(ask.match(/class="tl"/g)).toHaveLength(both);
+      expect(html).toMatch(/id="app"[\s\S]*BB Sports and Fantasy/);
+    }
+    const year = build("random-year-bracket", example("random-year-bracket"));
+    expect(year).toContain("WRs SINCE 1999");
+    expect(year).toMatch(/(?:'|&#x27;)07 RANDY MOSS[\s\S]*BEAT (?:'|&#x27;)02 MARVIN HARRISON/);
+  });
+
+  it("a number only climbs, and never past its result", () => {
+    const html = build("random-week-bracket", example("random-week-bracket"));
+    const src = html.slice(html.indexOf("const rush ="), html.indexOf("\n};", html.indexOf("const rush =")) + 3);
+    const rush = new Function(`${src}; return rush;`)() as (kind: string, u: number, me: number, other: number) => number;
+    for (const kind of ["close", "fair", "rout", "off"]) for (const [me, other] of [[22.6, 20.2], [20.2, 22.6], [44, 19.5], [3.7, 24.8], [0, 12], [385.3, 384.2], [384.2, 385.3], [12, 12]] as const) {
+      let before = 0;
+      for (let i = 0; i <= 200; i++) {
+        const v = rush(kind, i / 200, me, other);
+        expect(v, `${kind} ${me}-${other} at ${i}`).toBeGreaterThanOrEqual(before - 1e-9);
+        expect(v).toBeLessThanOrEqual(me);
+        before = v;
+      }
+      expect(before).toBe(me);
+    }
   });
 });

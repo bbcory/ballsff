@@ -11,5 +11,6 @@ python3 "$HERE/lib/placeholders.py" "$WORK"
 python3 "$HERE/lib/layoutcheck.py" "$WORK"
 npx --yes hyperframes@0.10.45 render "$WORK" --output "$OUT" --quality delivery --fps 30
 python3 "$HERE/lib/mux.py" "$OUT" "$WORK/assets/mix.wav"
+python3 "$HERE/lib/outro.py" "$OUT" --template "$ID" --episode "$SPEC" --approved   # the coin and one line about the app: only for the templates in lib/outro/words.json "approved" (Cory's yes, one by one)
 python3 "$HERE/lib/videocheck.py" "$OUT"   # a glitchy video never leaves this machine
 echo "rendered $OUT"

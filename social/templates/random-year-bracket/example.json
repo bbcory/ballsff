@@ -1,0 +1,156 @@
+{
+ "position": "WR",
+ "since": 1999,
+ "last": 2025,
+ "players": [
+  {
+   "name": "Marvin Harrison",
+   "team": "IND",
+   "years": 9
+  },
+  {
+   "name": "Antonio Brown",
+   "team": "PIT",
+   "years": 10
+  },
+  {
+   "name": "Randy Moss",
+   "team": "MIN",
+   "years": 12
+  },
+  {
+   "name": "Tyreek Hill",
+   "team": "KC",
+   "years": 9
+  },
+  {
+   "name": "Davante Adams",
+   "team": "GB",
+   "years": 11
+  },
+  {
+   "name": "Terrell Owens",
+   "team": "SF",
+   "years": 11
+  },
+  {
+   "name": "Calvin Johnson",
+   "team": "DET",
+   "years": 9
+  },
+  {
+   "name": "Julio Jones",
+   "team": "ATL",
+   "years": 12
+  }
+ ],
+ "log": [
+  [
+   0,
+   7,
+   [
+    2004,
+    2016
+   ],
+   285.3,
+   259.9,
+   0,
+   [
+    "IND",
+    "ATL"
+   ]
+  ],
+  [
+   3,
+   4,
+   [
+    2018,
+    2017
+   ],
+   334,
+   222.5,
+   3,
+   [
+    "KC",
+    "GB"
+   ]
+  ],
+  [
+   1,
+   6,
+   [
+    2018,
+    2013
+   ],
+   323.7,
+   303.2,
+   1,
+   [
+    "PIT",
+    "DET"
+   ]
+  ],
+  [
+   2,
+   5,
+   [
+    2001,
+    2010
+   ],
+   270.3,
+   224.3,
+   2,
+   [
+    "MIN",
+    "CIN"
+   ]
+  ],
+  [
+   0,
+   3,
+   [
+    2003,
+    2016
+   ],
+   277.5,
+   219,
+   0,
+   [
+    "IND",
+    "KC"
+   ]
+  ],
+  [
+   1,
+   2,
+   [
+    2012,
+    2005
+   ],
+   173.1,
+   208.5,
+   2,
+   [
+    "PIT",
+    "OAK"
+   ]
+  ],
+  [
+   0,
+   2,
+   [
+    2002,
+    2007
+   ],
+   384.2,
+   385.3,
+   2,
+   [
+    "IND",
+    "NE"
+   ]
+  ]
+ ],
+ "champ": 2,
+ "episode": 1
+}

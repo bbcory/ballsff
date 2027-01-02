@@ -2,7 +2,7 @@
 video) plus sound effects on the visual cues.
 
 cues.json carries {"total": s, "events": [[t, kind, gain], ...], "quiet": [[t0, t1], ...]}.
-kind: tick pop popup whoosh impact ding buzz stamp swish riser:<dur> roll:<dur> crowd:<dur>
+kind: tick pop popup whoosh impact ding buzz stamp swish thump riser:<dur> roll:<dur> crowd:<dur>
 "quiet" spans drop the rhythm section (suspense); pads keep going. No music files or licenses."""
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -21,6 +21,7 @@ def event(kind, t, gain=1.0):
     elif name == "buzz": S.put(S.buzz(), t, gain)
     elif name == "stamp": S.put(S.stamp(), t, gain)
     elif name == "swish": S.put(S.swish(), t, gain)
+    elif name == "thump": S.put(S.thump(), t, gain)
     elif name == "riser": S.put(S.riser(max(0.3, d)), t, gain)
     elif name == "crowd": S.put(S.crowd(max(0.3, d), 0.14), t, gain)
     elif name == "roll":

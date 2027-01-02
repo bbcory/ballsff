@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_league/admin_/posts")({
 
 const TEMPLATE: Record<string, string> = {
   take: "Hot take", list: "List", trade: "Trade verdict", moment: "Big moment",
-  "fleece-or-fair": "Fleece or Fair", "blind-rank": "Blind Rank", "random-week-bracket": "Random Week Bracket",
+  "fleece-or-fair": "Fleece or Fair", "blind-rank": "Blind Rank", "random-week-bracket": "Random Week Bracket", "random-year-bracket": "Random Year Bracket",
   "guess-the-player": "Guess the Player", "perfect-season": "Perfect Season", "birthday-picks": "Birthday Picks", "stat-shock": "Stat Shock",
   "sim-10000": "Simmed 10,000 Times", "perfect-lineup": "Perfect Lineup", "stat-by-stat": "Stat by Stat", "points-replay": "Points Replay",
   "would-you-rather": "Would You Rather", "power-12": "Power List", "go-nuclear": "About to Go Nuclear", "odd-one-out": "Odd One Out", "promo-film": "Promo film",
@@ -27,6 +27,7 @@ const WHAT: Record<string, string> = {
   "fleece-or-fair": "Two sides of a trade, a countdown, then the value math and a verdict.",
   "blind-rank": "Five players shown one at a time, ranked blind, then the real order.",
   "random-week-bracket": "Eight players in a bracket; each matchup is decided by a random real week.",
+  "random-year-bracket": "Eight all-time names in a bracket; each matchup spins a random real season of each career.",
   "guess-the-player": "Three clues, five seconds each, then the reveal.",
   "perfect-season": "Eight random real team-seasons drafted one by one, then a 17-game season.",
   "birthday-picks": "Every jersey number 1–31 at one position; find your birthday.",
