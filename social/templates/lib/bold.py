@@ -322,8 +322,15 @@ def boxes(id_, pairs, y, h=176):
 def table(id_, rows, t, y=300, room=720):
     """All of it once more at the end, a row each: (name, its color, the word at the right, that one's color). -> html, js, events"""
     h = min(176, room // len(rows) - 14)
+    def word(w, wc):
+        """on one line; on two when one would be too small to read (NORTH DAKOTA STATE)"""
+        size, parts = gothic(w, 300, h * .72), w.split(" ")
+        if size >= 76 or len(parts) < 2 or any(x.isdigit() for x in w):   # a score stays on one line
+            return f'<b style="background:{wc}; font-size:{size}px">{E(w)}</b>'
+        two = min(((" ".join(parts[:i]), " ".join(parts[i:])) for i in range(1, len(parts))), key=lambda p: max(map(len, p)))
+        return f'<b style="background:{wc}; font-size:{min(gothic(x, 300, h * .46) for x in two)}px; line-height:{h / 2:g}px">{E(two[0])}<br>{E(two[1])}</b>'
     html = "".join(f'<div class="tr" id="{id_}{k}" style="top:{y + k * (h + 14)}px; height:{h}px; line-height:{h}px; background:{shade(c, .8)}"><span style="font-size:{gothic(n, 560, h * .8)}px">{E(n)}</span>'
-                   f'<b style="background:{wc}; font-size:{gothic(w, 300, h * .72)}px">{E(w)}</b></div>' for k, (n, c, w, wc) in enumerate(rows))
+                   f'{word(w, wc)}</div>' for k, (n, c, w, wc) in enumerate(rows))
     js = "".join(enter(f"#{id_}{k}", t + k * 0.08, x=640 if k % 2 else -640, dur=0.25) for k in range(len(rows)))
     return html, js, [[t + k * 0.08 + 0.18, "stamp", 0.7] for k in range(len(rows))]
 

@@ -63,7 +63,10 @@ for k, s in enumerate(K):
     js += f'tl.set("#p{k}0", {{ boxShadow: "inset 0 0 0 14px #ffffff" }}, {d:.3f});\n' + hit(f"#s{k}", d + 0.12, -3)
     ev += [[q["r1"], f"riser:{R1:.1f}", 0.5], [q["r1"] + R1, "pop", 0.9], [q["r2"], f"riser:{R2:.1f}", 0.8], [d, "impact", 1.1], [d + 0.27, "stamp", 1.1], [d + 0.1, "crowd:1.5", 1.1]]
 
-what = lambda s: (lambda b: (last(b["name"]).upper(), full(b["team"]), f'{b["value"]:.0f} TO {max(x["value"] for x in s["bars"] if not x.get("hero")):.0f}', GO))(next(b for b in s["bars"] if b.get("hero")))
+def score(a, b):
+    """68 TO 50; with a decimal when it would read 68 TO 68"""
+    return f"{a:.0f} TO {b:.0f}" if f"{a:.0f}" != f"{b:.0f}" else f"{a:.1f} TO {b:.1f}"
+what = lambda s: (lambda b: (last(b["name"]).upper(), full(b["team"]), score(b["value"], max(x["value"] for x in s["bars"] if not x.get("hero"))), GO))(next(b for b in s["bars"] if b.get("hero")))
 rows, js3, ev3 = table("e", [what(s) for s in K], T_END)
 body += f'<div class="clip ful" id="end" data-start="{T_END:.3f}" data-duration="{END:.3f}" {FREE}><div class="sub"><span>{E(caps(S["footnote"]))}</span></div>{rows}{say("ex", "Explain this one. Anybody?" if len(K) < 2 else "Which one is crazier?", 740, 190, 980, ACC, 2)[0]}</div>'
 html, css2, js2, ev2 = app_strip(OUT, "stat-shock", TOTAL, 1180)

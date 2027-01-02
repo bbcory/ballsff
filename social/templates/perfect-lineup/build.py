@@ -76,7 +76,7 @@ js += f'tl.set("#wt", {{ textContent: "\\u200b{worst["total"]:.1f}", color: "{RE
 js += f'tl.set("#wh0", {{ opacity: 0 }}, {T_CLUE:.3f});\ntl.set("#wh1", {{ opacity: 1 }}, {T_CLUE:.3f});\ntl.fromTo("#who", {{ scale: 1 }}, {{ scale: 1.05, duration: 0.14, yoyo: true, repeat: 1, immediateRender: false }}, {T_CLUE:.3f});\n'
 js += f'tl.fromTo("#b", {{ scale: 1.6, rotation: 8, opacity: 0 }}, {{ scale: 1, rotation: 1.4, opacity: 1, duration: 0.26, ease: "power3.in" }}, {T_B:.3f});\n'
 if not STATS:
-    js += f'tl.fromTo("#stamp", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.02 }}, {T_B + 1.2:.3f});\ntl.fromTo("#stamp", {{ scale: 2, rotation: -5 }}, {{ scale: 1, rotation: -5, duration: 0.17, ease: "power4.in", immediateRender: false }}, {T_B + 1.2:.3f});\n'
+    js += f'tl.fromTo("#stamp", {{ opacity: 0 }}, {{ opacity: 1, duration: 0.02 }}, {T_B + 1.2:.3f});\ntl.fromTo("#stamp", {{ scale: 2, rotation: -5 }}, {{ scale: 1, rotation: -5, duration: 0.17, ease: "power4.in", immediateRender: false }}, {T_B + 1.2:.3f});\ntl.set("#stamp", {{ opacity: 0 }}, {TOTAL - 1.5:.3f});\n'   # the strip stands there next
 ev += [[T_WT + 0.12, "swish"], [T_CLUE, "pop"], [T_B + 0.22, "impact"], [T_B + 1.5, "stamp"], [T_B + (2.4 if STATS else 1.5), "stamp"], [T_B + (2.4 if STATS else 1.5), "crowd:1.6"], [T_ASK, "pop"]]
 html, css2, js2, ev2 = app_strip(OUT, "perfect-lineup", TOTAL, 1310)
 write(OUT, "pl", css + css2, body + html, js + js2, TOTAL, sorted(ev + ev2, key=lambda e: e[0]), [(T_CLUE, T_B + 0.2)])

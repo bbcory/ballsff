@@ -111,7 +111,7 @@ export function build(input: BuildInput): BuildResult {
           take({ tag, value_label: label, answer: "even", ids: [a.id, b.id],
             a: { text: a.name, sub: `${pos} · ${a.team} · ${round1(a.ppg)} PPG`, value: r(a), players: [face(a)] },
             b: { text: b.name, sub: `${pos} · ${b.team} · ${round1(b.ppg)} PPG`, value: r(b), players: [face(b)] },
-            why: `${round1(Math.abs(a.ros - b.ros))} apart. Pick your fighter.` });
+            why: round1(Math.abs(a.ros - b.ros)) ? `${round1(Math.abs(a.ros - b.ros))} apart. Pick your fighter.` : "Dead even. Pick your fighter." });
           break;
         }
       }
@@ -138,7 +138,7 @@ export function build(input: BuildInput): BuildResult {
       take({ tag, value_label: label, answer: ans, ids: [qb.id, other.id],
         a: { text: qb.name, sub: `QB · ${qb.team} · ${round1(qb.ppg)} PPG`, value: r(qb), players: [face(qb)] },
         b: { text: other.name, sub: `${other.pos} · ${other.team} · ${round1(other.ppg)} PPG`, value: r(other), players: [face(other)] },
-        why: "QBs score more. RBs and WRs are scarcer." });
+        why: ans === "b" ? `The ${other.pos} scores more. Still want the QB?` : `${ans === "a" ? "The QB scores more" : "About the same"}. ${other.pos}s are harder to find.` });
     }
   }
   if (rounds.length < 3) return { fail: `Only ${rounds.length} good ${dynasty ? "dynasty" : "redraft"} rounds today.` };

@@ -63,9 +63,10 @@ for i, (p, u) in enumerate(zip(PL, at)):
         js += f'tl.fromTo("#big", {{ scale: 1.05 }}, {{ scale: 1, duration: 0.25, ease: "power2.out", immediateRender: false }}, {u + run * .8:.3f});\ntl.fromTo("#ez", {{ fill: "#ffd60a" }}, {{ fill: "{C}", duration: 0.6, immediateRender: false }}, {u + run * .8:.3f});\n'
         ev += [[u + run * .8, "impact", 1.1], [u + run * .8, "crowd:1.1", 1.1]]
     cum = new
-# the breath before the last play; then the total and what he did
-body += (f'<div class="clip ful" id="ask" data-start="{T_ASK:.3f}" data-duration="{at[-1] - T_ASK:.3f}" {FREE}><div class="big" style="left:50px; width:980px; top:1170px; font-size:212px">ONE MORE PLAY</div><div class="big" style="left:50px; width:980px; top:1420px; font-size:130px; color:{ACC}">YOUR GUESS?</div></div>'
-         f'<div class="clip ful" id="fin" data-start="{T_FIN:.3f}" data-duration="{TOTAL - T_FIN:.3f}" {FREE}><div class="stp" id="fs" style="left:50px; width:980px; top:800px; height:330px; background:{GO}; font-size:{gothic(caps(F["line"]), 1040, 200)}px; line-height:340px">{E(caps(F["line"]))}</div>'
+LINE = F["line"].replace(" · 0 TD", "")
+# the breath before the last play (or the last few: then it is not "one more"); then the total and what he did
+body += (f'<div class="clip ful" id="ask" data-start="{T_ASK:.3f}" data-duration="{at[-1] - T_ASK:.3f}" {FREE}><div class="big" style="left:50px; width:980px; top:1170px; font-size:212px">{"NOT DONE YET" if "touches" in PL[-1]["text"].lower() else "ONE MORE PLAY"}</div><div class="big" style="left:50px; width:980px; top:1420px; font-size:130px; color:{ACC}">YOUR GUESS?</div></div>'
+         f'<div class="clip ful" id="fin" data-start="{T_FIN:.3f}" data-duration="{TOTAL - T_FIN:.3f}" {FREE}><div class="stp" id="fs" style="left:50px; width:980px; top:800px; height:330px; background:{GO}; font-size:{gothic(caps(LINE), 1040, 200)}px; line-height:340px">{E(caps(LINE))}</div>'
          f'<div class="big" id="fq" style="left:50px; width:980px; top:1190px; color:{ACC}; font-size:176px">DID YOU START HIM?</div></div>')
 js += f'tl.set("#mk, #tr, #fl", {{ opacity: 0 }}, {T_FIN:.3f});\ntl.fromTo("#fs", {{ opacity: 1, scale: 1.35, rotation: -3 }}, {{ opacity: 1, scale: 1, rotation: -3, duration: 0.2, ease: "power4.in" }}, {T_FIN:.3f});\ntl.fromTo("#fq", {{ y: 40, opacity: 0 }}, {{ y: 0, opacity: 1, duration: 0.2 }}, {T_FIN + 0.9:.3f});\n'
 js += "".join(f'tl.fromTo("#ask .big", {{ scale: 1 }}, {{ scale: 1.06, duration: 0.16, yoyo: true, repeat: 1, immediateRender: false }}, {T_ASK + 0.1 + i * 0.42:.3f});\n' for i in range(3))

@@ -24,9 +24,11 @@ T_ASK = T_END + 2.2
 TOTAL = T_ASK + 1.8
 Y0, RH = 900, 120
 off = max(ORDER, key=lambda o: abs(TRUE[o[0]] - o[1]))
-closing = ["all five.", "without seeing one."] if score == 5 else [f"had {last(off[0]).lower()} {ORD[off[1]]}.", f"he's {ORD[TRUE[off[0]]]}."]
-if score < 5 and sans(closing[0], W - 36, 110) < 96:
-    closing = [f"{last(off[0]).lower()}:", f"not {ORD[off[1]]}. {ORD[TRUE[off[0]]]}."]
+him, was, is_ = last(off[0]).lower(), ORD[off[1]], ORD[TRUE[off[0]]]
+# Two lines are free between the score and the board, never three: the first way of saying it that fits is taken. (5 of 5 said "without
+# seeing one.", which broke into a third line over the board's number 1 and stopped a real post, Jan 2 2027.)
+ways = [["all five.", "no peeking."]] if score == 5 else [[f"had {him} {was}.", f"he's {is_}."], [f"{him}:", f"not {was}. {is_}."], [f"not {was}.", f"he's {is_}."]]
+closing = next((w for w in ways if all(sans(t, 930, MAIN) >= 96 for t in w)), ways[-1])
 
 
 def hook(k, n):

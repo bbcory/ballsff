@@ -58,7 +58,9 @@ for i, d in enumerate(D):
 for ident, i, color in (("ring", mine, "#ffcc33"),):
     x, y = POS[i]
     body.append(f'<div class="scr" id="{ident}" style="position:absolute;left:{x - 18}px;top:{y - 18}px;width:{W + 36}px;height:{H + 36}px;border:16px solid {color};border-radius:18px;box-sizing:border-box"></div>')
-    body.append(f'<div class="s scr" id="mw" style="left:{x}px;width:{W}px;top:{y + H - 6}px;font-size:84px;color:#111;background:#ffcc33;border-radius:18px;line-height:96px" {A}>mine</div>')
+    # a door in the top row wears it in its corner: hanging below, it covered the name on the door underneath
+    place = f"left:{x}px;width:{W}px;top:{y + H - 6}px;font-size:84px;line-height:96px" if i > 1 else f"left:{x - 18}px;width:170px;top:{y - 18}px;font-size:62px;line-height:84px"
+    body.append(f'<div class="s scr" id="mw" style="{place};color:#111;background:#ffcc33;border-radius:18px" {A}>mine</div>')
 body.append(f'<div class="s scr" id="count" style="left:435px;width:210px;height:210px;top:1470px;font-size:150px;line-height:210px;background:#111;border-radius:105px" {A}></div>')
 for n in (3, 2, 1):
     body.append(f'<div class="s scr" id="n{n}" style="left:435px;width:210px;top:1470px;font-size:150px;line-height:210px" {A}>{n}</div>')

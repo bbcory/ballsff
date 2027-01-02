@@ -63,9 +63,9 @@ for n, s in enumerate(S):
     screen(ident,
            f'<div id="{ident}a">{head(have, before)}</div><div id="{ident}b" style="display:none">{head(get, have["ppg"])}</div>'
            + text(s["from"], 900, 72, GREY, "left:90px", "")
-           + f'<div class="in" id="{ident}i" style="top:1000px">{E(s["offer"])}</div>'
-           + f'<div class="me" id="{ident}m" style="font-size:{mine(s["say"])}px;top:1320px;display:none">{E(s["say"])}</div>'
-           + (f'<div class="me" id="{ident}m2" style="font-size:{mine(s.get("after", ""))}px;top:1320px;display:none">{E(s["after"])}</div>' if s.get("after") else ""))
+           + f'<div class="in" id="{ident}i" {A} style="top:1000px">{E(s["offer"])}</div>'
+           + f'<div class="me" id="{ident}m" {A} style="font-size:{mine(s["say"])}px;top:1320px;display:none">{E(s["say"])}</div>'
+           + (f'<div class="me" id="{ident}m2" {A} style="font-size:{mine(s.get("after", ""))}px;top:1320px;display:none">{E(s["after"])}</div>' if s.get("after") else ""))
     on(f"#{ident}", t)
     if n:
         off(f"#x{n - 1}", t)
@@ -91,8 +91,8 @@ for n, s in enumerate(S):
 
 # --- the ask, LOL NO, one angry reply
 screen("ask", head(have, before) + f'<div id="aw" style="display:none">{text(ask["who"], 1225, 72, GREY, "left:90px", "")}</div>'
-       + f'<div class="me" id="am" style="top:910px;white-space:normal;width:720px">{E(ask["text"])}</div>'
-       + f'<div class="in" id="ar" style="top:1330px;display:none">{E(ask["reply"])}</div>')
+       + f'<div class="me" id="am" {A} style="top:910px;white-space:normal;width:720px">{E(ask["text"])}</div>'
+       + f'<div class="in" id="ar" {A} style="top:1330px;display:none">{E(ask["reply"])}</div>')
 on("#ask", t); off("#x2", t); pop("#am", t); cues.append([t, "popup", 1.0])
 t += 1.3
 no = ask["answer"].split()

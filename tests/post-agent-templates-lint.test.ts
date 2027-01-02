@@ -78,6 +78,43 @@ describe.skipIf(!python)("labels follow the episode", () => {
     expect(html).not.toMatch(/WRs|\bWR\b|(?<![\w#])2026/);
   });
 
+  it("Blind Rank's last words stay on two lines at every score and with any name (a 5 of 5 ran over the board and was refused, Jan 2, 2027)", () => {
+    const names = ["Jaxon Smith-Njigba", "Amon-Ra St. Brown", "Jacory Croskey-Merritt", "Marquez Valdes-Scantling", "DK Metcalf"];
+    const players = Object.fromEntries(names.map((n, i) => [n, { team: "SEA", ppg: 20 - i, ok: true }]));
+    for (const places of [[1, 2, 3, 4, 5], [5, 1, 2, 3, 4], [2, 1, 4, 5, 3], [1, 2, 5, 3, 4], [1, 5, 2, 3, 4], [2, 3, 4, 5, 1], [1, 2, 3, 5, 4]]) {
+      const html = build("blind-rank", { ...example("blind-rank"), players, order: names.map((n, i) => [n, places[i], ""]) });
+      const said = html.match(/id="fin"[\s\S]*?<\/div><\/div>/)![0];
+      expect(said.match(/<span/g), said).toHaveLength(2);
+      const size = Number(said.match(/font-size:(\d+)px/)![1]), top = Number(said.match(/top:(\d+)px/)![1]);
+      expect(top + 2 * size * 1.36).toBeLessThanOrEqual(900);
+    }
+  });
+
+  it("nothing stands over a name: the tag on a top door sits in its corner, the stamp is gone when the app strip comes (Jan 2, 2027)", () => {
+    const ep = example("four-doors");
+    // the best man always stands behind the door he would not switch to
+    const tag = (mine: number) => {
+      const sw = mine === 1 ? 2 : 1, doors = ep.doors.map((d: object, i: number) => ({ ...d, pts: i + 1 === sw ? 300 : 100 + i }));
+      return build("four-doors", { ...ep, doors, mine, switch_to: sw }).match(/id="mw" style="([^"]*)"/)![1];
+    };
+    expect(tag(1)).toContain("width:170px");
+    expect(tag(3)).not.toContain("width:170px");
+    const html = build("perfect-lineup", JSON.parse(JSON.stringify(example("perfect-lineup"), (k, v) => (k === "stats" ? undefined : v))));
+    expect(html).toContain("BEAT ALL");
+    expect(html).toMatch(/tl\.set\("#stamp", \{ opacity: 0 \}/);
+  });
+
+  it("says what is true: several touches are not one more play, and two scores never read the same (Jan 2, 2027)", () => {
+    const replay = example("points-replay"), plays = replay.plays as { text: string }[];
+    const last = (text: string) => build("points-replay", { ...replay, plays: [...plays.slice(0, -1), { ...plays[plays.length - 1], text }] });
+    expect(last("3 touches, 9 yds")).toContain("NOT DONE YET");
+    expect(last("9-yd run")).toContain("ONE MORE PLAY");
+    const shock = JSON.parse(JSON.stringify(example("stat-shock")));
+    const s = shock.shocks[0];
+    s.bars.forEach((x: { hero?: boolean; value: number }) => { x.value = x.hero ? 68.5 : 68; });
+    expect(build("stat-shock", shock)).toContain("68.5 TO 68.0");
+  });
+
   it("a WR bracket says WRs and its own season (the episode number is no longer on it, Jan 2 2027)", () => {
     const html = build("random-week-bracket", { ...example("random-week-bracket"), position: "WR", season: 2027, episode: 4 });
     expect(html).toContain("2027 WRs");
